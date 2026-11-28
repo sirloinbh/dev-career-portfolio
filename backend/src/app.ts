@@ -7,6 +7,7 @@ import { tools } from './ai-tools.js';
 import { registerApplicationProjectRoutes } from './routes/application-projects.js';
 import { registerApplicationRoutes } from './routes/applications.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
+import { registerBrandingLinkRoutes } from './routes/branding-links.js';
 import { registerCareerRoutes } from './routes/careers.js';
 import { registerCertificationRoutes } from './routes/certifications.js';
 import { registerCoverLetterQuestionRoutes } from './routes/cover-letter-questions.js';
@@ -72,6 +73,7 @@ export function createApp(
   registerApplicationProjectRoutes(app, pool);
   registerAttachmentRoutes(app, pool);
   registerShareLinkRoutes(app, pool);
+  registerBrandingLinkRoutes(app, pool);
   registerDashboardRoutes(app, pool, today);
   registerDataTransferRoutes(app, pool);
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.

@@ -3,6 +3,7 @@
 // when the table and the registered routes differ.
 import { applicationProjectsInput } from './routes/application-projects.js';
 import { applicationInput } from './routes/applications.js';
+import { brandingLinkInput } from './routes/branding-links.js';
 import { careerInput } from './routes/careers.js';
 import { certificationInput } from './routes/certifications.js';
 import { questionsInput } from './routes/cover-letter-questions.js';
@@ -29,6 +30,18 @@ export const operations: Record<string, Operation> = {
     body: ['DataExport', importFile],
     status: [200, 400],
   },
+  'GET /api/branding-links': { summary: 'List branding links in the chosen order', status: [200] },
+  'POST /api/branding-links': {
+    summary: 'Add a branding link (SNS or web address)',
+    body: ['BrandingLink', brandingLinkInput],
+    status: [201, 400],
+  },
+  'PUT /api/branding-links/:id': {
+    summary: 'Replace a branding link',
+    body: ['BrandingLink', brandingLinkInput],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/branding-links/:id': { summary: 'Delete a branding link', status: [204, 400, 404] },
   'GET /api/dashboard': {
     summary:
       'Summarize item counts, upcoming deadlines, expiring certifications and recent changes',
