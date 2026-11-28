@@ -87,6 +87,10 @@ async function seed(pool: Pool) {
      VALUES ((SELECT id FROM certifications LIMIT 1), '자격증.pdf', 'application/pdf', $1, $2)`,
     [bytes.length, bytes],
   );
+  await pool.query(
+    `INSERT INTO branding_links (platform, label, url, sort_order)
+     VALUES ('github', '깃허브', 'https://github.com/example', 0), ('blog', '기술 블로그', 'https://blog.example.com', 1)`,
+  );
 }
 
 const exportAll = async (call: Call) => {

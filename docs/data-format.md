@@ -22,7 +22,8 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
     "application_status_history": [],
     "project_skills": [],
     "application_projects": [],
-    "attachments": []
+    "attachments": [],
+    "branding_links": []
   }
 }
 ```
@@ -30,6 +31,7 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 - `format` and `version` identify the file. A file with another format or version is refused. A change to the columns or their meaning needs a new `version`.
 - `tables` has one key per table, in the order a table comes after the tables it points to. Each value is a list of rows. A row is an object whose keys are the database column names (`snake_case`) and whose values are the stored values: text, numbers, `true`/`false`, `null`, lists of text (`projects.technologies`), dates as `YYYY-MM-DD`, timestamps as ISO 8601 text. Ids and links (`projects.career_id`, `cover_letter_questions.application_id`, `interviews.application_id`, `application_projects.project_id`) are kept as they are, so links survive the round trip.
 - Attachments (#227): the `attachments` table is exported like any other, except that the `data` column (the file's bytes, `bytea`) is written as **base64 text**, so one export file restores every uploaded file. On import, `data` must be valid base64 text (anything else is a 400) and is turned back into bytes. Each file is at most 5 MB (about 6.7 MB as base64).
+- Branding links (#298): `branding_links` is exported like any other table (`platform`, `label`, `url`, `sort_order`).
 - Text is UTF-8 JSON, so Korean text survives unchanged.
 
 ## What is not in the file
