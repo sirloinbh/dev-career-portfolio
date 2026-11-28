@@ -56,7 +56,7 @@ function serve(links: Link[]) {
               role: 'Backend',
               summary: 'Payments',
               contributions: null,
-              repositoryUrl: null,
+              repositoryUrl: 'https://github.com/acme/settlement',
               serviceUrl: null,
               skills: ['TypeScript'],
             },
@@ -124,6 +124,11 @@ test('the public page shows the shared items without the sign-in or the app menu
   expect(await within(main).findByRole('heading', { name: 'For Acme' })).toBeTruthy();
   expect(within(main).getByText('Settlement')).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
+  // A project's links are real links that open safely; the missing website shows nothing.
+  const repo = within(main).getByRole('link', { name: /^Repository/ });
+  expect(repo).toHaveAttribute('href', 'https://github.com/acme/settlement');
+  expect(repo).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(within(main).queryByRole('link', { name: /^Website/ })).toBeNull();
 });
 
 test('a wrong or turned-off link says so', async () => {

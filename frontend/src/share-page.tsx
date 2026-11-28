@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { careerPeriodText } from './career-data';
+import { ExternalLink } from './components/external-link/external-link';
 import { Spinner } from './components/ui/spinner';
 import { degreeLabels, statusLabels } from './education-data';
 import { formatDate } from './lib/format';
-import { projectPeriodText } from './project-data';
+import { projectLinks, projectPeriodText } from './project-data';
 import { shareApi, type SharedPortfolio, shareKindTitles } from './share-data';
 
 // The public read-only page (#236). It sits outside the sign-in gate and calls only GET /api/share/:token.
@@ -77,10 +78,14 @@ function Portfolio({ data }: { data: SharedPortfolio }) {
               {p.skills.length > 0 ? (
                 <p className="text-caption">Skills: {p.skills.join(', ')}</p>
               ) : null}
-              {p.repositoryUrl || p.serviceUrl ? (
-                <p className="text-caption wrap-anywhere">
-                  {[p.repositoryUrl, p.serviceUrl].filter(Boolean).join(' · ')}
-                </p>
+              {projectLinks(p).length > 0 ? (
+                <div className="flex flex-wrap gap-x-4">
+                  {projectLinks(p).map((link) => (
+                    <ExternalLink key={link.label} href={link.url}>
+                      {link.label} <span className="sr-only">of {p.name}</span>
+                    </ExternalLink>
+                  ))}
+                </div>
               ) : null}
             </li>
           ))}

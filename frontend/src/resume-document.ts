@@ -1,7 +1,8 @@
 import { type Career, careerPeriodText, roleText } from './career-data';
 import { type Certification, certificationPeriodText, issuerText } from './certification-data';
+import { safeWebUrl } from './components/external-link/web-link';
 import { degreeLabels, type Education, gpaText, periodText, statusLabels } from './education-data';
-import { type Project, projectPeriodText, projectRoleText } from './project-data';
+import { type Project, projectLinks, projectPeriodText, projectRoleText } from './project-data';
 import { groupSkillsByLevel, proficiencyName, type Skill, skillCategoryLabels } from './skill-data';
 
 // The resume document (#234): picks the chosen items from the five resume lists and turns them into one structure.
@@ -43,6 +44,8 @@ type ResumeEntry = {
   blocks: { label: string; text: string }[];
   /** Names shown as a comma list, such as the skills a project used. */
   tags: string[];
+  /** Labelled web addresses, such as a project's Repository and Website (#295). */
+  links: { label: string; url: string }[];
 };
 
 export type ResumeSection = { key: ResumeSectionKey; title: string; entries: ResumeEntry[] };
@@ -68,6 +71,7 @@ export function buildResume(data: ResumeData, selection: ResumeSelection): Resum
           { label: 'Achievements', text: career.achievements },
         ].filter((block): block is { label: string; text: string } => filled(block.text)),
         tags: [],
+        links: [],
       })),
     },
     {
@@ -87,6 +91,7 @@ export function buildResume(data: ResumeData, selection: ResumeSelection): Resum
           { label: 'Contributions', text: project.contributions },
         ].filter((block): block is { label: string; text: string } => filled(block.text)),
         tags: project.skillIds.flatMap((id) => skillNames.get(id) ?? []),
+        links: projectLinks(project),
       })),
     },
     {
@@ -102,6 +107,7 @@ export function buildResume(data: ResumeData, selection: ResumeSelection): Resum
         ].filter(Boolean),
         blocks: filled(education.memo) ? [{ label: 'Notes', text: education.memo }] : [],
         tags: [],
+        links: [],
       })),
     },
     {
@@ -112,6 +118,7 @@ export function buildResume(data: ResumeData, selection: ResumeSelection): Resum
         meta: [issuerText(certification), certificationPeriodText(certification)].filter(Boolean),
         blocks: filled(certification.memo) ? [{ label: 'Notes', text: certification.memo }] : [],
         tags: [],
+        links: [],
       })),
     },
     {
@@ -126,6 +133,7 @@ export function buildResume(data: ResumeData, selection: ResumeSelection): Resum
           ),
           blocks: [],
           tags: [],
+          links: [],
         })),
       ),
     },
@@ -143,6 +151,7 @@ export function resumeMarkdown(sections: readonly ResumeSection[]) {
       if (entry.meta.length > 0) lines.push('', `_${entry.meta.join(' · ')}_`);
       for (const block of entry.blocks) lines.push('', `**${block.label}**`, '', block.text.trim());
       if (entry.tags.length > 0) lines.push('', `**Technologies**: ${entry.tags.join(', ')}`);
+      for (const link of entry.links) lines.push('', `**${link.label}**: <${link.url}>`);
     }
   }
   return `${lines.join('\n')}\n`;
@@ -155,6 +164,14 @@ const escapeHtml = (text: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+
+/** An address as a link when it is a web address, else as plain escaped text. */
+function linkHtml(url: string) {
+  const safe = safeWebUrl(url);
+  return safe
+    ? `<a href="${escapeHtml(safe)}" rel="noopener noreferrer">${escapeHtml(safe)}</a>`
+    : escapeHtml(url);
+}
 
 /**
  * A complete page for the browser print dialog (PDF through "Save as PDF"). Every typed text is escaped, and the page
@@ -177,6 +194,7 @@ ${entry.blocks
   )
   .join('\n')}
 ${entry.tags.length > 0 ? `<p class="label">Technologies</p>\n<p>${escapeHtml(entry.tags.join(', '))}</p>` : ''}
+${entry.links.map((link) => `<p><span class="label">${escapeHtml(link.label)}: </span>${linkHtml(link.url)}</p>`).join('\n')}
 </article>`,
   )
   .join('\n')}

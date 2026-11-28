@@ -5,6 +5,7 @@ import { applicationList } from './application-data';
 import { applicationProjectsApi } from './application-projects-data';
 import { type Career, careerList } from './career-data';
 import { type Certification, certificationList } from './certification-data';
+import { ExternalLink } from './components/external-link/external-link';
 import { downloadBlob } from './components/file-field/download-blob';
 import { Button } from './components/ui/button';
 import { Label } from './components/ui/label';
@@ -283,6 +284,14 @@ function Preview({ sections }: { sections: readonly ResumeSection[] }) {
                   {entry.tags.join(', ')}
                 </p>
               ) : null}
+              {entry.links.map((link) => (
+                <p key={link.label} className="text-body-sm wrap-anywhere">
+                  <span className="font-medium">{link.label}: </span>
+                  <ExternalLink href={link.url} className="min-h-0 pointer-coarse:min-h-0">
+                    {link.url}
+                  </ExternalLink>
+                </p>
+              ))}
             </div>
           ))}
         </section>
