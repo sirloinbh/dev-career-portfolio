@@ -36,7 +36,6 @@ export function ItemUl({ label, children }: { label?: string; children: ReactNod
 export function ItemListPage<Row extends { id: number | string }>({
   list,
   title,
-  description,
   noun,
   addLabel,
   addTo,
@@ -50,7 +49,6 @@ export function ItemListPage<Row extends { id: number | string }>({
   /** The list's path and rows (a module-level constant from the entity's `*-data.ts`). */
   list: ListQuery<Row>;
   title: string;
-  description: string;
   /** The word in "Loading <noun>" and "Could not load <noun>.": "career", "skills". */
   noun: string;
   addLabel: string;
@@ -94,7 +92,7 @@ export function ItemListPage<Row extends { id: number | string }>({
 
   return (
     <section aria-labelledby="page-title" aria-busy={firstLoad} className="flex flex-col gap-6">
-      <PageHeader title={title} description={description} headingRef={heading} />
+      <PageHeader title={title} headingRef={heading} />
       {/* Always mounted, so screen readers hear the text change from loading to the count. */}
       <p role="status" className="sr-only">
         {firstLoad ? `Loading ${noun}` : ''}

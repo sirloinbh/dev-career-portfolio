@@ -195,15 +195,6 @@ test('every field is sent as typed, and the status comes from the list', async (
   expect(item).toHaveTextContent('Due Nov 1, 2026');
 });
 
-test('the deadline hint says an empty date means no deadline', async () => {
-  fakeApi([]);
-  open('/applications/new');
-  await screen.findByRole('heading', { level: 1, name: 'Add application' });
-  expect(field('Deadline')).toHaveAccessibleDescription(
-    'Leave it empty if there is no deadline. The list shows "No deadline".',
-  );
-});
-
 test('the server message is shown under the field it is about, and focus moves there', async () => {
   const api = fakeApi([]);
   open('/applications/new');

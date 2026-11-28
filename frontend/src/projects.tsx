@@ -172,7 +172,6 @@ export function ProjectList({ paths }: { paths: ProjectPaths }) {
     <ItemListPage<Project>
       list={projectList}
       title="Projects"
-      description="See the projects you worked on, newest start first."
       noun="projects"
       addLabel="Add project"
       addTo={paths.create}
@@ -227,12 +226,7 @@ function ProjectFields({
   const textField = (
     field: TextField,
     label: string,
-    {
-      placeholder,
-      maxLength = 100,
-      type = 'text',
-      hint,
-    }: { placeholder: string; maxLength?: number; type?: 'text' | 'url'; hint?: string },
+    { maxLength = 100, type = 'text' }: { maxLength?: number; type?: 'text' | 'url' },
   ) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
@@ -247,20 +241,14 @@ function ProjectFields({
         value={form[field]}
         onValueChange={set(field)}
         known={known[field]}
-        placeholder={placeholder}
-        {...(hint ? describe(field, `${fieldId(field)}-hint`) : describe(field))}
+        {...describe(field)}
       />
-      {hint ? (
-        <p id={`${fieldId(field)}-hint`} className="text-caption break-keep text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
       {errorFor(field)}
     </div>
   );
 
   /** A multi-line text area for the summary and contributions. */
-  const longField = (field: TextField, label: string, placeholder: string, maxLength: number) => (
+  const longField = (field: TextField, label: string, maxLength: number) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
       <textarea
@@ -270,7 +258,6 @@ function ProjectFields({
         className={cn(controlClass, maxLength > 500 ? 'min-h-24 py-2' : 'min-h-16 py-2')}
         value={form[field]}
         onChange={(e) => set(field)(e.target.value)}
-        placeholder={placeholder}
         {...describe(field)}
       />
       {errorFor(field)}
@@ -288,7 +275,7 @@ function ProjectFields({
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
-      {textField('name', 'Project name', { placeholder: 'e.g. Order settlement automation' })}
+      {textField('name', 'Project name', {})}
       <div className="flex flex-col gap-2">
         <Label htmlFor={fieldId('careerId')}>Career</Label>
         <select
@@ -308,11 +295,8 @@ function ProjectFields({
         {errorFor('careerId')}
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        {textField('organization', 'Organization', {
-          placeholder: 'e.g. School, side project',
-          hint: 'Used only when no career is chosen above.',
-        })}
-        {textField('role', 'Role', { placeholder: 'e.g. Backend development' })}
+        {textField('organization', 'Organization', {})}
+        {textField('role', 'Role', {})}
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
@@ -334,38 +318,23 @@ function ProjectFields({
             type="date"
             value={form.endDate}
             onChange={(e) => set('endDate')(e.target.value)}
-            {...describe('endDate', `${fieldId('endDate')}-hint`)}
+            {...describe('endDate')}
           />
-          {/* #33: an empty end date is how a running project is saved; there is no status field. */}
-          <p
-            id={`${fieldId('endDate')}-hint`}
-            className="text-caption break-keep text-muted-foreground"
-          >
-            Leave it empty if the project is still running. The list shows &quot;Ongoing&quot;.
-          </p>
           {errorFor('endDate')}
         </div>
       </div>
-      {longField('summary', 'Summary', 'What the project was, in a sentence or two', 500)}
-      {longField(
-        'contributions',
-        'Contributions',
-        'Your part and results you can state in numbers',
-        2000,
-      )}
+      {longField('summary', 'Summary', 500)}
+      {longField('contributions', 'Contributions', 2000)}
       <ProjectSkillPicker
         value={form.skillIds}
         onChange={(ids) => setForm((current) => ({ ...current, skillIds: ids }))}
         error={errorFor('skillIds')}
       />
       {textField('repositoryUrl', 'Repository link', {
-        placeholder: 'e.g. https://github.com/user/repository',
         maxLength: 500,
         type: 'url',
-        hint: 'Use an address that starts with http:// or https://.',
       })}
       {textField('serviceUrl', 'Service link', {
-        placeholder: 'e.g. https://service.example.com',
         maxLength: 500,
         type: 'url',
       })}
@@ -380,7 +349,6 @@ export function NewProject({ paths }: { paths: ProjectPaths }) {
       paths={paths}
       listPath={projectList.path}
       texts={{ noun: 'project', backLabel: 'Project list' }}
-      description="Project name and start date are all you need. The rest can stay empty."
       initial={emptyProjectForm}
       create={async (form) => (await projectApi.create(toProjectInput(form))).project.name}
       Fields={ProjectFields}

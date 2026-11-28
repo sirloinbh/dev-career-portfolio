@@ -138,15 +138,6 @@ test('a new career with no end date is sent as a job still held and listed as Cu
   expect(item).toHaveTextContent('선임 개발자 · Contract');
 });
 
-test('the end date hint says an empty date means a job still held', async () => {
-  fakeApi([]);
-  open('/careers/new');
-  await screen.findByRole('heading', { level: 1, name: 'Add career' });
-  expect(field('End date')).toHaveAccessibleDescription(
-    'Leave it empty if you still work here. The list shows "Current".',
-  );
-});
-
 test('the server message is shown under the field it is about, and focus moves there', async () => {
   const api = fakeApi([]);
   open('/careers/new');

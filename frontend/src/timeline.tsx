@@ -87,10 +87,7 @@ export function TimelinePage({ paths }: { paths: TimelinePaths }) {
   const count = clusters?.flat().reduce((sum, item) => sum + 1 + item.projects.length, 0) ?? 0;
   return (
     <section aria-labelledby="page-title" aria-busy={firstLoad} className="flex flex-col gap-6">
-      <PageHeader
-        title="Timeline"
-        description="Careers, education, and projects on one time axis, newest first. Items that overlap sit side by side."
-      />
+      <PageHeader title="Timeline" />
       <p role="status" className="sr-only">
         {firstLoad ? 'Loading the timeline' : ''}
         {clusters ? `${String(count)} ${count === 1 ? 'entry' : 'entries'}` : ''}

@@ -401,14 +401,10 @@ test('Add question stops at ten questions', async () => {
   );
   await openForm();
   const addButton = screen.getByRole('button', { name: 'Add question' });
-  expect(addButton).toHaveAccessibleDescription(
-    '9 of 10 questions. The order here is the saved order.',
-  );
+  expect(addButton).toHaveAccessibleDescription('9 of 10 questions');
   fireEvent.click(addButton);
   expect(addButton).toBeDisabled();
-  expect(addButton).toHaveAccessibleDescription(
-    '10 of 10 questions. The order here is the saved order.',
-  );
+  expect(addButton).toHaveAccessibleDescription('10 of 10 questions');
 });
 
 test('an application without questions can start one, or save none', async () => {

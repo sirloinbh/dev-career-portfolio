@@ -41,10 +41,7 @@ export function DashboardScreen({ paths, health }: { paths: DashboardPaths; heal
   const data = query.data;
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <PageHeader
-        title="Dashboard"
-        description="A personal portfolio service for organizing your career, projects, and skill growth"
-      />
+      <PageHeader title="Dashboard" />
       <p
         role={health.state === 'error' ? 'alert' : 'status'}
         className={

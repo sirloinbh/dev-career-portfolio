@@ -93,7 +93,6 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
     <ItemListPage<Certification>
       list={certificationList}
       title="Certifications"
-      description="See your certifications and exam results, newest first."
       noun="certifications"
       addLabel="Add certification"
       addTo={paths.create}
@@ -148,12 +147,7 @@ function CertificationFields({
     setForm((current) => ({ ...current, [field]: value }));
 
   /** A one-line text input with its label and the server's message about it. */
-  const textField = (
-    field: keyof CertificationForm,
-    label: string,
-    placeholder: string,
-    maxLength: number,
-  ) => (
+  const textField = (field: keyof CertificationForm, label: string, maxLength: number) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
       <TextControl
@@ -163,7 +157,6 @@ function CertificationFields({
         value={form[field]}
         onValueChange={set(field)}
         known={known[field]}
-        placeholder={placeholder}
         {...describe(field)}
       />
       {errorFor(field)}
@@ -181,8 +174,8 @@ function CertificationFields({
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
-      {textField('name', 'Certification name', 'e.g. Engineer Information Processing', 100)}
-      {textField('issuer', 'Issuer', 'e.g. Human Resources Development Service', 100)}
+      {textField('name', 'Certification name', 100)}
+      {textField('issuer', 'Issuer', 100)}
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor={fieldId('acquiredDate')}>Date earned</Label>
@@ -203,22 +196,12 @@ function CertificationFields({
             type="date"
             value={form.expiryDate}
             onChange={(e) => set('expiryDate')(e.target.value)}
-            {...describe('expiryDate', `${fieldId('expiryDate')}-hint`)}
+            {...describe('expiryDate')}
           />
-          {/* #35: an empty expiry date is how a certification that never expires is saved. */}
-          <p
-            id={`${fieldId('expiryDate')}-hint`}
-            className="text-caption break-keep text-muted-foreground"
-          >
-            Leave it empty if the certification does not expire. The list shows &quot;No
-            expiry&quot;.
-          </p>
           {errorFor('expiryDate')}
         </div>
       </div>
-      <div className="sm:max-w-xs">
-        {textField('score', 'Score or grade', 'e.g. 905, Grade 1, IH', 50)}
-      </div>
+      <div className="sm:max-w-xs">{textField('score', 'Score or grade', 50)}</div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fieldId('memo')}>Notes</Label>
         <textarea
@@ -228,7 +211,6 @@ function CertificationFields({
           className={cn(controlClass, 'min-h-24 py-2')}
           value={form.memo}
           onChange={(e) => set('memo')(e.target.value)}
-          placeholder="Renewal plans, exam subjects, and other notes"
           {...describe('memo')}
         />
         {errorFor('memo')}
@@ -244,7 +226,6 @@ export function NewCertification({ paths }: { paths: CertificationPaths }) {
       paths={paths}
       listPath={certificationList.path}
       texts={{ noun: 'certification', backLabel: 'Certification list' }}
-      description="Certification name, issuer, and date earned are all you need. The rest can stay empty."
       initial={emptyCertificationForm}
       create={async (form) =>
         (await certificationApi.create(toCertificationInput(form))).certification.name

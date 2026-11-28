@@ -92,10 +92,7 @@ export function ShareScreen() {
 
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <PageHeader
-        title="Share"
-        description="Make a read-only link to chosen items. Anyone with the link can open it without signing in; turn it off any time."
-      />
+      <PageHeader title="Share" />
       <Notice notice={message} />
       {created ? (
         <div className="flex flex-col gap-2 rounded-xl border p-4">

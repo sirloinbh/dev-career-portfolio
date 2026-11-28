@@ -96,14 +96,12 @@ test('New shows the title and the back link, saves, and returns to the list', as
       paths={paths}
       texts={texts}
       listPath={thingList.path}
-      description="Name is all you need."
       initial={{ name: '' }}
       create={create}
       Fields={Fields}
     />,
   );
   expect(screen.getByRole('heading', { level: 1, name: 'Add thing' })).toBeInTheDocument();
-  expect(screen.getByText('Name is all you need.')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Thing list/ })).toHaveAttribute('href', '/things');
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Things' })).toBeInTheDocument();

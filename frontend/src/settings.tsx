@@ -87,7 +87,7 @@ export function SettingsScreen({ health }: { health: Health }) {
 
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <PageHeader title="Settings" description="App settings and data management" />
+      <PageHeader title="Settings" />
       <p
         role={health.state === 'error' ? 'alert' : 'status'}
         className={
