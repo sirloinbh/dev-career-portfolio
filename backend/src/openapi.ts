@@ -4,6 +4,7 @@
 import { applicationFormTextInput } from './routes/application-forms.js';
 import { applicationProjectsInput } from './routes/application-projects.js';
 import { applicationInput } from './routes/applications.js';
+import { brandingLinkInput } from './routes/branding-links.js';
 import { careerInput } from './routes/careers.js';
 import { certificationInput } from './routes/certifications.js';
 import { questionsInput } from './routes/cover-letter-questions.js';
@@ -11,6 +12,7 @@ import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
 import { interviewInput } from './routes/interviews.js';
 import { projectInput } from './routes/projects.js';
+import { searchQuery } from './routes/search.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
@@ -30,6 +32,18 @@ export const operations: Record<string, Operation> = {
     body: ['DataExport', importFile],
     status: [200, 400],
   },
+  'GET /api/branding-links': { summary: 'List branding links in the chosen order', status: [200] },
+  'POST /api/branding-links': {
+    summary: 'Add a branding link (SNS or web address)',
+    body: ['BrandingLink', brandingLinkInput],
+    status: [201, 400],
+  },
+  'PUT /api/branding-links/:id': {
+    summary: 'Replace a branding link',
+    body: ['BrandingLink', brandingLinkInput],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/branding-links/:id': { summary: 'Delete a branding link', status: [204, 400, 404] },
   'GET /api/dashboard': {
     summary:
       'Summarize item counts, upcoming deadlines, expiring certifications and recent changes',
@@ -74,6 +88,13 @@ export const operations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'DELETE /api/projects/:id': { summary: 'Delete a project', status: [204, 400, 404] },
+
+  'GET /api/search': {
+    summary:
+      'Search education, careers, projects, skills, certifications and job applications for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+    query: searchQuery,
+    status: [200, 400],
+  },
 
   'GET /api/skills': { summary: 'List skills by category, strongest first', status: [200] },
   'POST /api/skills': {

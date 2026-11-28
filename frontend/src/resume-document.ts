@@ -2,7 +2,7 @@ import { type Career, careerPeriodText, roleText } from './career-data';
 import { type Certification, certificationPeriodText, issuerText } from './certification-data';
 import { degreeLabels, type Education, gpaText, periodText, statusLabels } from './education-data';
 import { type Project, projectPeriodText, projectRoleText } from './project-data';
-import { groupSkills, proficiencyName, type Skill, skillCategoryLabels } from './skill-data';
+import { groupSkillsByLevel, proficiencyName, type Skill, skillCategoryLabels } from './skill-data';
 
 // The resume document (#234): picks the chosen items from the five resume lists and turns them into one structure.
 // The screen draws that structure, and the same structure becomes Markdown and a print page, so the three always agree.
@@ -117,11 +117,11 @@ export function buildResume(data: ResumeData, selection: ResumeSelection): Resum
     {
       key: 'skills',
       title: resumeSectionTitles.skills,
-      // Grouped by category like the Skills screen, so the same skills read in the same order.
-      entries: groupSkills(chosen('skills', data.skills).slice()).flatMap((group) =>
+      // Grouped by level, Expert first, like the Skills screen's Level view (#296).
+      entries: groupSkillsByLevel(chosen('skills', data.skills).slice()).flatMap((group) =>
         group.skills.map((skill) => ({
           heading: skill.name,
-          meta: [skillCategoryLabels[group.category], proficiencyName(skill.proficiency)].filter(
+          meta: [skillCategoryLabels[skill.category], proficiencyName(skill.proficiency)].filter(
             Boolean,
           ),
           blocks: [],

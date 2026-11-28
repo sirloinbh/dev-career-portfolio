@@ -31,6 +31,7 @@ export const dataTables = [
   { name: 'attachments', order: 'id', identity: true },
   // After applications. Its file bytes travel as base64 text too (#301).
   { name: 'application_forms', order: 'id', identity: true },
+  { name: 'branding_links', order: 'id', identity: true },
 ] as const;
 
 // bytea columns. to_jsonb would write them as "\\x..." hex; the file carries base64 instead, which is the common

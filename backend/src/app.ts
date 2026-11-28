@@ -8,6 +8,7 @@ import { registerApplicationFormRoutes } from './routes/application-forms.js';
 import { registerApplicationProjectRoutes } from './routes/application-projects.js';
 import { registerApplicationRoutes } from './routes/applications.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
+import { registerBrandingLinkRoutes } from './routes/branding-links.js';
 import { registerCareerRoutes } from './routes/careers.js';
 import { registerCertificationRoutes } from './routes/certifications.js';
 import { registerCoverLetterQuestionRoutes } from './routes/cover-letter-questions.js';
@@ -16,6 +17,7 @@ import { importPath, registerDataTransferRoutes } from './routes/data.js';
 import { registerEducationRoutes } from './routes/educations.js';
 import { registerInterviewRoutes } from './routes/interviews.js';
 import { registerProjectRoutes } from './routes/projects.js';
+import { registerSearchRoutes } from './routes/search.js';
 import { registerPublicShareRoutes, registerShareLinkRoutes } from './routes/share.js';
 import { registerSkillRoutes } from './routes/skills.js';
 import { setInt8Parser } from './standard/db.js';
@@ -66,6 +68,7 @@ export function createApp(
   registerCareerRoutes(app, pool);
   registerProjectRoutes(app, pool);
   registerSkillRoutes(app, pool);
+  registerSearchRoutes(app, pool);
   registerCertificationRoutes(app, pool);
   registerApplicationRoutes(app, pool, today);
   registerCoverLetterQuestionRoutes(app, pool);
@@ -74,6 +77,7 @@ export function createApp(
   registerAttachmentRoutes(app, pool);
   registerApplicationFormRoutes(app, pool);
   registerShareLinkRoutes(app, pool);
+  registerBrandingLinkRoutes(app, pool);
   registerDashboardRoutes(app, pool, today);
   registerDataTransferRoutes(app, pool);
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
