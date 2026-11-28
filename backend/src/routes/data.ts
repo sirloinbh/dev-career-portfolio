@@ -29,12 +29,14 @@ export const dataTables = [
   { name: 'application_projects', order: 'application_id, project_id', identity: false },
   // After certifications and projects. Its bytes travel as base64 text (#227, see binaryColumns).
   { name: 'attachments', order: 'id', identity: true },
+  // After applications. Its file bytes travel as base64 text too (#301).
+  { name: 'application_forms', order: 'id', identity: true },
   { name: 'branding_links', order: 'id', identity: true },
 ] as const;
 
 // bytea columns. to_jsonb would write them as "\\x..." hex; the file carries base64 instead, which is the common
 // text form for bytes and a third smaller.
-const binaryColumns: Record<string, string> = { attachments: 'data' };
+const binaryColumns: Record<string, string> = { attachments: 'data', application_forms: 'data' };
 
 // Tables that are not records of the user: the audit log is history of tool calls, and
 // schema_migrations belongs to the migration runner. Neither is exported or replaced.
