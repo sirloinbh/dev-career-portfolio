@@ -2,6 +2,7 @@ import { Briefcase, FolderKanban, GraduationCap, History } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { careerList } from './career-data';
+import { ExternalLink } from './components/external-link/external-link';
 import { Badge } from './components/ui/badge';
 import { EmptyState } from './components/ui/empty-state';
 import { PageHeader } from './components/ui/page-header';
@@ -56,6 +57,15 @@ function EntryCard({
       </h2>
       {item.detail ? <p className="text-body-sm wrap-anywhere break-keep">{item.detail}</p> : null}
       <p className="text-body-sm text-muted-foreground">{item.periodText}</p>
+      {item.links.length > 0 ? (
+        <div className="flex flex-wrap gap-x-4">
+          {item.links.map((link) => (
+            <ExternalLink key={link.label} href={link.url}>
+              {link.label} <span className="sr-only">of {item.title}</span>
+            </ExternalLink>
+          ))}
+        </div>
+      ) : null}
       {item.projects.length > 0 ? (
         <ul aria-label={`Projects at ${item.title}`} className="flex flex-col gap-2 pt-1">
           {item.projects.map((project) => (

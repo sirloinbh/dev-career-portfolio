@@ -1,6 +1,6 @@
 import { type Career, careerPeriodText } from './career-data';
 import { type Education, periodText as educationPeriodText } from './education-data';
-import { type Project, projectPeriodText } from './project-data';
+import { type Project, projectLinks, projectPeriodText } from './project-data';
 
 // The timeline (#240): careers, education, and projects on one time axis, newest first. Pure rules; timeline.tsx draws them.
 
@@ -22,6 +22,8 @@ export type TimelineEntry = {
   ongoing: boolean;
   /** Projects done at this career, newest start first. Only careers have any. */
   projects: TimelineEntry[];
+  /** Repository and Website of a project; empty for the other kinds (#295). */
+  links: { label: string; url: string }[];
 };
 
 /** Entries whose periods overlap, shown side by side. */
@@ -49,6 +51,7 @@ const entry = (
   end: end ?? (ongoingWithoutEnd && today > start ? today : start),
   ongoing: end === null && ongoingWithoutEnd,
   projects: [],
+  links: [],
 });
 
 /** Newest start first; for the same start the one that ended later comes first, then the title. */
@@ -81,8 +84,8 @@ const educationEntry = (e: Education, today: string) =>
     e.status === 'enrolled' || e.status === 'on_leave',
   );
 
-const projectEntry = (p: Project, today: string) =>
-  entry(
+const projectEntry = (p: Project, today: string): TimelineEntry => ({
+  ...entry(
     'project',
     p.id,
     p.name,
@@ -91,7 +94,9 @@ const projectEntry = (p: Project, today: string) =>
     p.startDate,
     p.endDate,
     today,
-  );
+  ),
+  links: projectLinks(p),
+});
 
 /** Groups newest-first entries into runs where each entry overlaps the ones before it. */
 export function clusterOverlaps(entries: readonly TimelineEntry[]): TimelineCluster[] {

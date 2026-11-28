@@ -108,6 +108,41 @@ test('the menu leads to the timeline, which shows every kind newest first with p
   );
 });
 
+test('a project row shows its links, and only the ones it has', async () => {
+  serve({
+    careers: [career(1, 'Hanbit Soft', '2020-01-01', null)],
+    educations: [],
+    projects: [
+      {
+        ...project,
+        repositoryUrl: 'https://github.com/acme/pay',
+        serviceUrl: 'https://pay.example',
+      },
+      { ...project, id: 8, name: 'Search', serviceUrl: 'https://search.example' },
+      { ...project, id: 9, name: 'Quiet' },
+    ],
+  });
+  window.history.replaceState(null, '', '/timeline');
+  render(<App />);
+  const both = await screen.findByLabelText('Project: Payments');
+  expect(within(both).getByRole('link', { name: /^Repository/ })).toHaveAttribute(
+    'href',
+    'https://github.com/acme/pay',
+  );
+  expect(within(both).getByRole('link', { name: /^Website/ })).toHaveAttribute(
+    'rel',
+    'noopener noreferrer',
+  );
+  const one = screen.getByLabelText('Project: Search');
+  expect(within(one).queryByRole('link', { name: /^Repository/ })).toBeNull();
+  expect(within(one).getByRole('link', { name: /^Website/ })).toBeInTheDocument();
+  expect(
+    within(screen.getByLabelText('Project: Quiet')).queryByRole('link', {
+      name: /^(Repository|Website)/,
+    }),
+  ).toBeNull();
+});
+
 test('overlapping entries share one group', async () => {
   serve({
     careers: [career(1, 'Job A', '2018-01-01', '2021-12-31')],

@@ -1,6 +1,7 @@
 // The API's operation table. The document is built by the managed standard/openapi.ts from Zod schemas
 // (z.toJSONSchema). `npm run openapi -w backend` writes docs/openapi.json; a test fails when it is out of date or
 // when the table and the registered routes differ.
+import { applicationFormTextInput } from './routes/application-forms.js';
 import { applicationProjectsInput } from './routes/application-projects.js';
 import { applicationInput } from './routes/applications.js';
 import { brandingLinkInput } from './routes/branding-links.js';
@@ -204,6 +205,34 @@ export const operations: Record<string, Operation> = {
     produces: 'application/pdf, image/png, image/jpeg or image/webp',
   },
   'DELETE /api/attachments/:id': { summary: 'Delete an attached file', status: [204, 400, 404] },
+
+  'GET /api/application-forms': {
+    summary: 'List the uploaded application forms with their extracted text (not the file bytes)',
+    status: [200],
+  },
+  'POST /api/application-forms': {
+    summary:
+      'Upload an application form: multipart form with one "file" field, PDF, PNG, JPEG or WebP, at most 5 MB. A PDF\'s text is extracted; an image or scanned PDF gets empty text',
+    status: [201, 400],
+  },
+  'GET /api/application-forms/:id': {
+    summary: 'Read one application form with its extracted text',
+    status: [200, 400, 404],
+  },
+  'PUT /api/application-forms/:id': {
+    summary: 'Replace the text of an application form (and optionally its application link)',
+    body: ['ApplicationFormText', applicationFormTextInput],
+    status: [200, 400, 404],
+  },
+  'GET /api/application-forms/:id/file': {
+    summary: 'Download the uploaded form file',
+    status: [200, 400, 404],
+    produces: 'application/pdf, image/png, image/jpeg or image/webp',
+  },
+  'DELETE /api/application-forms/:id': {
+    summary: 'Delete an application form and its file',
+    status: [204, 400, 404],
+  },
 
   'GET /api/applications/:id/projects': {
     summary: 'List the ids of the projects an application highlights, newest project first',
