@@ -15,7 +15,6 @@ test(
   { skip: !url },
   async (t) => {
     const pool = new Pool({ connectionString: url });
-    t.after(() => pool.end());
     await lockPortfolio(t);
     await pool.query('DELETE FROM skills');
     await pool.query('DELETE FROM applications');
@@ -28,6 +27,7 @@ test(
     t.after(async () => {
       await pool.query('DELETE FROM skills WHERE id = $1', [skill.rows[0]?.id]);
       await pool.query('DELETE FROM applications WHERE id = $1', [application.rows[0]?.id]);
+      await pool.end();
     });
     await withApi(pool, async (call) => {
       const found = (await call('/api/search?q=ZQ311')).data.results as Result[];
