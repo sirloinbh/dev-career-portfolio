@@ -119,12 +119,19 @@ const inTransaction = <T>(pool: Pool, run: (client: PoolClient) => Promise<T>) =
     throw linkError(error);
   });
 
+/** The projects in the order the list shows them. `limit` bounds the result for callers that need it (the AI tool). */
+export async function listProjects(db: Pick<Pool, 'query'>, limit?: number) {
+  const { rows } = await db.query<ProjectRow>(
+    `SELECT ${columns} FROM projects
+     ORDER BY start_date DESC, projects.id DESC${limit === undefined ? '' : ' LIMIT $1'}`,
+    limit === undefined ? [] : [limit],
+  );
+  return rows;
+}
+
 export function registerProjectRoutes(app: Express, pool: Pool) {
   app.get('/api/projects', async (_req, res) => {
-    const { rows } = await pool.query<ProjectRow>(
-      `SELECT ${columns} FROM projects ORDER BY start_date DESC, projects.id DESC`,
-    );
-    res.json({ projects: rows });
+    res.json({ projects: await listProjects(pool) });
   });
 
   app.post('/api/projects', async (req, res) => {

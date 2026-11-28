@@ -69,6 +69,23 @@ export function groupSkills<T extends Skill>(skills: T[]) {
     .filter((group) => group.skills.length > 0);
 }
 
+/**
+ * The skills grouped by level, Expert (5) down to Beginner (1); empty levels are left out (#296).
+ * Within a group the given order is kept. A value outside 1–5 cannot exist (the database allows only 1–5).
+ */
+export function groupSkillsByLevel<T extends Skill>(skills: T[]) {
+  return [...proficiencyLevels]
+    .reverse()
+    .map((level) => ({
+      level,
+      skills: skills.filter((skill) => skill.proficiency === level.value),
+    }))
+    .filter((group) => group.skills.length > 0);
+}
+
+/** How the Skills list groups its rows; the choice is kept in the address as `group=level` (#296). */
+export type SkillGrouping = 'category' | 'level';
+
 /** "Proficiency 4 of 5, Advanced": the proficiency read out in full. */
 export function proficiencyText(proficiency: number) {
   const name = proficiencyName(proficiency);

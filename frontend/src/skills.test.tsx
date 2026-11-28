@@ -2,7 +2,13 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
-import { groupSkills, proficiencyText, type Skill, type SkillWithUsage } from './skill-data';
+import {
+  groupSkills,
+  groupSkillsByLevel,
+  proficiencyText,
+  type Skill,
+  type SkillWithUsage,
+} from './skill-data';
 import { findLive, getLive } from './test/live';
 
 // All skills here are made up for the test.
@@ -82,6 +88,54 @@ test('skills are grouped by category in the fixed order, empty categories left o
   ).toEqual(['TypeScript', 'Go']);
   expect(screen.queryByRole('heading', { name: /프레임워크/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: /Tool/ })).not.toBeInTheDocument();
+});
+
+test('the Level view groups every skill under one level with its meaning, Expert first', async () => {
+  const ruby = skill(5, 'Ruby', 'language', 3);
+  serve({ status: 200, body: { skills: [docker, ruby, typescript, go, postgres] } });
+  openSkills();
+  await screen.findByRole('heading', { level: 2, name: 'Language 3 entries' });
+  fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'level' } });
+  expect(window.location.search).toBe('?group=level');
+  expect(
+    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+  ).toEqual([
+    'Expert (5/5) 1 entry',
+    'Advanced (4/5) 1 entry',
+    'Working (3/5) 2 entries',
+    'Basic (2/5) 1 entry',
+  ]);
+  // The meaning is shown, empty levels are left out, and each skill appears once with its category.
+  expect(screen.getByText('I can solve hard problems and teach the team')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /Beginner/ })).not.toBeInTheDocument();
+  expect(screen.getAllByRole('listitem', { name: /./ })).toHaveLength(5);
+  const working = groupList('Working (3/5) 2 entries');
+  expect(
+    within(working)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual(['Ruby', 'Go']);
+  expect(within(working).getAllByText('Language')).toHaveLength(2);
+});
+
+test('the Level view is restored from the address and the default stays by category', async () => {
+  serve({ status: 200, body: { skills: [typescript, postgres] } });
+  window.history.replaceState(null, '', '/skills?group=level');
+  render(<App />);
+  expect(await screen.findByRole('heading', { level: 2, name: /^Expert/ })).toBeInTheDocument();
+  expect(screen.getByLabelText('Group by')).toHaveValue('level');
+  fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'category' } });
+  expect(window.location.search).toBe('');
+  expect(await screen.findByRole('heading', { level: 2, name: /^Language/ })).toBeInTheDocument();
+});
+
+test('groupSkillsByLevel orders the levels from Expert to Beginner and skips empty ones', () => {
+  const groups = groupSkillsByLevel([go, docker, typescript]);
+  expect(groups.map((group) => [group.level.name, group.skills.length])).toEqual([
+    ['Expert', 1],
+    ['Working', 1],
+    ['Basic', 1],
+  ]);
 });
 
 test('a skill shows its proficiency as dots, a short count and a full sentence', async () => {

@@ -41,12 +41,19 @@ const columns = `id, company, department, position, employment_type AS "employme
 
 const notFoundError = () => new HttpError(404, 'Career not found');
 
+/** The careers in the order the list shows them. `limit` bounds the result for callers that need it (the AI tool). */
+export async function listCareers(db: Pick<Pool, 'query'>, limit?: number) {
+  const { rows } = await db.query<CareerRow>(
+    `SELECT ${columns} FROM careers
+     ORDER BY start_date DESC, careers.id DESC${limit === undefined ? '' : ' LIMIT $1'}`,
+    limit === undefined ? [] : [limit],
+  );
+  return rows;
+}
+
 export function registerCareerRoutes(app: Express, pool: Pool) {
   app.get('/api/careers', async (_req, res) => {
-    const { rows } = await pool.query<CareerRow>(
-      `SELECT ${columns} FROM careers ORDER BY start_date DESC, careers.id DESC`,
-    );
-    res.json({ careers: rows });
+    res.json({ careers: await listCareers(pool) });
   });
 
   app.post('/api/careers', async (req, res) => {
