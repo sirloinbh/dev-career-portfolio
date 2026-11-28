@@ -142,15 +142,6 @@ test('a new certification with no expiry date is sent as null and listed as No e
   expect(await screen.findByText("Added '정보처리기사'")).toBeInTheDocument();
 });
 
-test('the expiry date hint says an empty date means it never expires', async () => {
-  fakeApi([]);
-  open('/certifications/new');
-  await screen.findByRole('heading', { level: 1, name: 'Add certification' });
-  expect(field('Expiry date')).toHaveAccessibleDescription(
-    'Leave it empty if the certification does not expire. The list shows "No expiry".',
-  );
-});
-
 test('the server message is shown under the field it is about, and focus moves there', async () => {
   const api = fakeApi([]);
   open('/certifications/new');

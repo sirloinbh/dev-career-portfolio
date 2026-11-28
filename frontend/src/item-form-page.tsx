@@ -33,7 +33,6 @@ export function NewItemPage<Form>({
   paths,
   texts,
   listPath,
-  description,
   initial,
   create,
   Fields,
@@ -42,8 +41,6 @@ export function NewItemPage<Form>({
   texts: Texts;
   /** The list's API path, refreshed after the save so the list shows the new row. */
   listPath: string;
-  /** What the person must fill in. */
-  description: string;
   initial: Form;
   /** Saves the form and returns the name shown in "Added '…'". */
   create: (form: Form) => Promise<string>;
@@ -59,11 +56,7 @@ export function NewItemPage<Form>({
   };
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <PageHeader
-        title={`Add ${texts.noun}`}
-        description={description}
-        backTo={{ to: paths.list, label: texts.backLabel }}
-      />
+      <PageHeader title={`Add ${texts.noun}`} backTo={{ to: paths.list, label: texts.backLabel }} />
       <Fields initial={initial} submitLabel="Add" cancelTo={paths.list} onSubmit={onSubmit} />
     </section>
   );
@@ -105,7 +98,6 @@ export function EditItemPage<Form, Item extends { id: number }>({
     <section aria-labelledby="page-title" aria-busy={loading} className="flex flex-col gap-6">
       <PageHeader
         title={`Edit ${texts.noun}`}
-        description="Change what you need, then save."
         backTo={{ to: paths.list, label: texts.backLabel }}
       />
       {/* Always mounted, so screen readers hear the text appear and go. */}

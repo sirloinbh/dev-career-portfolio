@@ -128,7 +128,6 @@ test('the five steps each say what they mean, and none is chosen for a new skill
   open('/skills/new');
   await screen.findByRole('heading', { level: 1, name: 'Add skill' });
   const group = screen.getByRole('group', { name: 'Proficiency' });
-  expect(group).toHaveAccessibleDescription('Choose the step closest to what you can do today.');
   const radios = within(group).getAllByRole('radio');
   expect(radios.map((radio) => radio.getAttribute('value'))).toEqual(['1', '2', '3', '4', '5']);
   expect(radios.every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);

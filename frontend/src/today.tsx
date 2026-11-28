@@ -72,10 +72,7 @@ export function TodayPage({ paths }: { paths: ApplicationPaths }) {
   const count = groups ? groups.overdue.length + groups.today.length + groups.soon.length : 0;
   return (
     <section aria-labelledby="page-title" aria-busy={firstLoad} className="flex flex-col gap-6">
-      <PageHeader
-        title="Today"
-        description={`Applications still in drafting that are overdue, due today, or due in the next ${String(todayWindowDays)} days.`}
-      />
+      <PageHeader title="Today" />
       <p role="status" className="sr-only">
         {firstLoad ? 'Loading applications' : ''}
         {groups

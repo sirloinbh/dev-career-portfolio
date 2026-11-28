@@ -101,7 +101,6 @@ export function EducationList({ paths }: { paths: EducationPaths }) {
     <ItemListPage<Education>
       list={educationList}
       title="Education"
-      description="See your schools, majors, and study periods, newest enrollment first."
       noun="education"
       addLabel="Add education"
       addTo={paths.create}
@@ -171,7 +170,6 @@ function EducationFields({
           onValueChange={set('school')}
           options={knownSchool}
           listLabel="Earlier schools"
-          placeholder="e.g. Hanguk University"
           {...describe('school')}
         />
         {errorFor('school')}
@@ -186,7 +184,6 @@ function EducationFields({
           onValueChange={set('major')}
           options={knownMajor}
           listLabel="Earlier majors"
-          placeholder="e.g. Computer Science"
           {...describe('major')}
         />
         {errorFor('major')}
@@ -262,16 +259,8 @@ function EducationFields({
             disabled={enrolled}
             value={form.endDate}
             onChange={(e) => set('endDate')(e.target.value)}
-            {...describe('endDate', `${fieldId('endDate')}-hint`)}
+            {...describe('endDate')}
           />
-          <p
-            id={`${fieldId('endDate')}-hint`}
-            className="text-caption break-keep text-muted-foreground"
-          >
-            {enrolled
-              ? 'Leave the graduation date empty while enrolled.'
-              : 'Leave it empty if a leave or withdrawal has no set date.'}
-          </p>
           {errorFor('endDate')}
         </div>
       </div>
@@ -286,8 +275,7 @@ function EducationFields({
             autoComplete="off"
             value={form.gpa}
             onChange={(e) => set('gpa')(e.target.value)}
-            placeholder="e.g. 3.75"
-            {...describe('gpa', `${fieldId('gpa')}-hint`)}
+            {...describe('gpa')}
           />
           {errorFor('gpa')}
         </div>
@@ -299,17 +287,10 @@ function EducationFields({
             autoComplete="off"
             value={form.gpaScale}
             onChange={(e) => set('gpaScale')(e.target.value)}
-            placeholder="e.g. 4.5"
-            {...describe('gpaScale', `${fieldId('gpa')}-hint`)}
+            {...describe('gpaScale')}
           />
           {errorFor('gpaScale')}
         </div>
-        <p
-          id={`${fieldId('gpa')}-hint`}
-          className="text-caption break-keep text-muted-foreground sm:col-span-2"
-        >
-          Enter the GPA and maximum GPA together, or leave both empty. Up to two decimal places.
-        </p>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fieldId('memo')}>Notes</Label>
@@ -320,7 +301,6 @@ function EducationFields({
           className={cn(controlClass, 'min-h-24 py-2')}
           value={form.memo}
           onChange={(e) => set('memo')(e.target.value)}
-          placeholder="Capstone project, awards, thesis, etc."
           {...describe('memo')}
         />
         {errorFor('memo')}
@@ -336,7 +316,6 @@ export function NewEducation({ paths }: { paths: EducationPaths }) {
       paths={paths}
       listPath={educationList.path}
       texts={{ noun: 'education', backLabel: 'Education list' }}
-      description="School, degree, status, and enrollment date are all you need. The rest can stay empty."
       initial={emptyEducationForm}
       create={async (form) => (await educationApi.create(toEducationInput(form))).education.school}
       Fields={EducationFields}

@@ -21,7 +21,6 @@ function setup(load: () => Promise<Row[]>, removeRow = vi.fn(() => Promise.resol
         <ItemListPage<Row>
           list={thingList}
           title="Things"
-          description="Your things."
           noun="things"
           addLabel="Add thing"
           addTo="/things/new"

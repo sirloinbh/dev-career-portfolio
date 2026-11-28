@@ -84,7 +84,6 @@ export function ApplicationQuestions({ paths }: { paths: ApplicationPaths }) {
       <PageHeader
         backTo={{ to: paths.list, label: 'Application list' }}
         title={application?.companyName ?? 'Cover letter questions'}
-        description="Cover letter questions and answers for this application, in the order they were saved."
       />
       {application ? <ApplicationSummary application={application} /> : null}
       {/* Always mounted, so screen readers hear the text change from loading to the count. */}

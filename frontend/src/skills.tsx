@@ -133,7 +133,6 @@ export function SkillList({ paths }: { paths: SkillPaths }) {
     <ItemListPage<SkillWithUsage>
       list={skillList}
       title="Skills"
-      description="See the technologies you can work with, by category."
       noun="skills"
       addLabel="Add skill"
       addTo={paths.create}
@@ -190,7 +189,7 @@ function SkillFields({
   );
   const set = (field: keyof SkillForm) => (value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
-  const proficiency = describe('proficiency', `${fieldId('proficiency')}-hint`);
+  const proficiency = describe('proficiency');
   const invalid = proficiency['aria-invalid'] === true;
 
   return (
@@ -210,7 +209,6 @@ function SkillFields({
           autoComplete="off"
           value={form.name}
           onChange={(e) => set('name')(e.target.value)}
-          placeholder="e.g. TypeScript"
           {...describe('name')}
         />
         {errorFor('name')}
@@ -235,12 +233,6 @@ function SkillFields({
       {/* Native radios: arrow keys move between steps; each is named by its step, described by its criterion. */}
       <fieldset className="flex flex-col gap-2" aria-describedby={proficiency['aria-describedby']}>
         <legend className="mb-2 text-body-sm font-medium">Proficiency</legend>
-        <p
-          id={`${fieldId('proficiency')}-hint`}
-          className="text-caption break-keep text-muted-foreground"
-        >
-          Choose the step closest to what you can do today.
-        </p>
         <div className="flex flex-col gap-1">
           {proficiencyLevels.map((level, index) => {
             // The first radio carries the field id, so a message about the field moves focus here.
@@ -295,7 +287,6 @@ function SkillFields({
           className={cn(controlClass, 'min-h-20 py-2')}
           value={form.memo}
           onChange={(e) => set('memo')(e.target.value)}
-          placeholder="Where you used it, for how long, etc."
           {...describe('memo')}
         />
         {errorFor('memo')}
@@ -311,7 +302,6 @@ export function NewSkill({ paths }: { paths: SkillPaths }) {
       paths={paths}
       listPath={skillList.path}
       texts={{ noun: 'skill', backLabel: 'Skill list' }}
-      description="Choose a skill name, category, and proficiency. Notes can stay empty."
       initial={emptySkillForm}
       create={async (form) => (await skillApi.create(toSkillInput(form))).skill.name}
       Fields={SkillFields}

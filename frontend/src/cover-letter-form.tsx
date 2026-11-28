@@ -130,7 +130,6 @@ function QuestionsForm({
               const field = (name: 'question' | 'charLimit' | 'answer') =>
                 fieldId(`${draft.key}:${name}`);
               const countId = `${field('answer')}-count`;
-              const limitHintId = `${field('charLimit')}-hint`;
               const limit = typedLimit(draft.charLimit);
               const over = limit !== null && answerLength(draft.answer) > limit;
               const titleId = `${field('question')}-title`;
@@ -160,7 +159,6 @@ function QuestionsForm({
                       className={cn(controlClass, 'min-h-16 py-2')}
                       value={draft.question}
                       onChange={(e) => update(draft.key, 'question', e.target.value)}
-                      placeholder="e.g. Why do you want to join us?"
                       {...describe(`${draft.key}:question`)}
                     />
                     {errorFor(`${draft.key}:question`)}
@@ -173,12 +171,8 @@ function QuestionsForm({
                       autoComplete="off"
                       value={draft.charLimit}
                       onChange={(e) => update(draft.key, 'charLimit', e.target.value)}
-                      placeholder="e.g. 1000"
-                      {...describe(`${draft.key}:charLimit`, limitHintId)}
+                      {...describe(`${draft.key}:charLimit`)}
                     />
-                    <p id={limitHintId} className="text-caption break-keep text-muted-foreground">
-                      The posting&apos;s limit, spaces included. Leave it empty if there is none.
-                    </p>
                     {errorFor(`${draft.key}:charLimit`)}
                   </div>
                   <div className="flex flex-col gap-2">
@@ -285,7 +279,7 @@ function QuestionsForm({
             Add question
           </Button>
           <p id="question-count-hint" className="text-caption text-muted-foreground">
-            {drafts.length} of {maxQuestions} questions. The order here is the saved order.
+            {drafts.length} of {maxQuestions} questions
           </p>
         </div>
       </fieldset>
@@ -313,7 +307,6 @@ export function EditQuestions({ paths }: { paths: ApplicationPaths }) {
       <PageHeader
         backTo={{ to: paths.questions(id), label: 'Questions' }}
         title={application ? `Edit questions: ${application.companyName}` : 'Edit questions'}
-        description="Write the questions and answers, put them in order, then save them all at once."
       />
       {!valid ? <Notice notice={{ kind: 'error', text: invalidAddressText }} /> : null}
       {/* Always mounted, so screen readers hear the text appear and go. */}

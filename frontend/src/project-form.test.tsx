@@ -168,19 +168,6 @@ test('a new project with no end date is sent as running and listed as Ongoing', 
   expect(await screen.findByText("Added '주문 정산 자동화'")).toBeInTheDocument();
 });
 
-test('the hints say how to leave a project running and how to write the links', async () => {
-  fakeApi([]);
-  open('/projects/new');
-  await screen.findByRole('heading', { level: 1, name: 'Add project' });
-  expect(field('End date')).toHaveAccessibleDescription(
-    'Leave it empty if the project is still running. The list shows "Ongoing".',
-  );
-  expect(field('Repository link')).toHaveAccessibleDescription(
-    'Use an address that starts with http:// or https://.',
-  );
-  expect(field('Repository link')).toHaveAttribute('type', 'url');
-});
-
 test('the server message is shown under the field it is about, and focus moves there', async () => {
   const api = fakeApi([]);
   open('/projects/new');

@@ -108,7 +108,6 @@ export function ProjectSkillPicker({
                 void add();
               }
             }}
-            placeholder="e.g. Terraform"
           />
           <Button type="button" variant="outline" disabled={adding} onClick={() => void add()}>
             Add skill

@@ -191,17 +191,6 @@ test('choosing Enrolled drops a half-typed graduation date instead of sending it
   });
 });
 
-test('the grade fields are described by their shared hint', async () => {
-  fakeApi([]);
-  open('/educations/new');
-  await screen.findByRole('heading', { level: 1, name: 'Add education' });
-  for (const name of ['GPA', 'Maximum GPA']) {
-    expect(field(name)).toHaveAccessibleDescription(
-      expect.stringContaining('Enter the GPA and maximum GPA together, or leave both empty'),
-    );
-  }
-});
-
 test('choosing Enrolled clears and locks the graduation date', async () => {
   fakeApi([]);
   open('/educations/new');

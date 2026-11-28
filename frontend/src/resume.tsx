@@ -243,10 +243,7 @@ export function ResumeScreen() {
 
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <PageHeader
-        title="Resume"
-        description="Pick what to include and get a resume as Markdown or a print-ready page."
-      />
+      <PageHeader title="Resume" />
       {content}
     </section>
   );

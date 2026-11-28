@@ -113,7 +113,6 @@ export function FindEarlierAnswers({
               value={typed}
               maxLength={100}
               autoComplete="off"
-              placeholder="e.g. motivation"
               onChange={(e) => setTyped(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {

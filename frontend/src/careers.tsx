@@ -170,7 +170,6 @@ export function CareerList({ paths }: { paths: CareerPaths }) {
     <ItemListPage<Career>
       list={careerList}
       title="Career"
-      description="See your employers and roles, newest start first."
       noun="career"
       addLabel="Add career"
       addTo={paths.create}
@@ -219,7 +218,7 @@ function CareerFields({
     setForm((current) => ({ ...current, [field]: value }));
 
   /** A one-line text input with its label and the server's message about it. */
-  const textField = (field: keyof CareerForm, label: string, placeholder: string) => (
+  const textField = (field: keyof CareerForm, label: string) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
       <TextControl
@@ -229,7 +228,6 @@ function CareerFields({
         value={form[field]}
         onValueChange={set(field)}
         known={known[field]}
-        placeholder={placeholder}
         {...describe(field)}
       />
       {errorFor(field)}
@@ -237,7 +235,7 @@ function CareerFields({
   );
 
   /** A multi-line text area for duties and achievements. */
-  const longField = (field: keyof CareerForm, label: string, placeholder: string) => (
+  const longField = (field: keyof CareerForm, label: string) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
       <textarea
@@ -247,7 +245,6 @@ function CareerFields({
         className={cn(controlClass, 'min-h-24 py-2')}
         value={form[field]}
         onChange={(e) => set(field)(e.target.value)}
-        placeholder={placeholder}
         {...describe(field)}
       />
       {errorFor(field)}
@@ -265,10 +262,10 @@ function CareerFields({
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
-      {textField('company', 'Company', 'e.g. Hanbit Soft')}
+      {textField('company', 'Company')}
       <div className="grid gap-5 sm:grid-cols-2">
-        {textField('department', 'Department', 'e.g. Platform team')}
-        {textField('position', 'Job title', 'e.g. Senior developer')}
+        {textField('department', 'Department')}
+        {textField('position', 'Job title')}
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fieldId('employmentType')}>Employment type</Label>
@@ -307,20 +304,13 @@ function CareerFields({
             type="date"
             value={form.endDate}
             onChange={(e) => set('endDate')(e.target.value)}
-            {...describe('endDate', `${fieldId('endDate')}-hint`)}
+            {...describe('endDate')}
           />
-          {/* #32: an empty end date is how a job still held is saved; there is no status field. */}
-          <p
-            id={`${fieldId('endDate')}-hint`}
-            className="text-caption break-keep text-muted-foreground"
-          >
-            Leave it empty if you still work here. The list shows &quot;Current&quot;.
-          </p>
           {errorFor('endDate')}
         </div>
       </div>
-      {longField('duties', 'Duties', 'Services, role, and technologies used')}
-      {longField('achievements', 'Achievements', 'Results you can state in numbers')}
+      {longField('duties', 'Duties')}
+      {longField('achievements', 'Achievements')}
       {actions({ submitLabel, cancelTo })}
     </form>
   );
@@ -332,7 +322,6 @@ export function NewCareer({ paths }: { paths: CareerPaths }) {
       paths={paths}
       listPath={careerList.path}
       texts={{ noun: 'career', backLabel: 'Career list' }}
-      description="Company, employment type, and start date are all you need. The rest can stay empty."
       initial={emptyCareerForm}
       create={async (form) => (await careerApi.create(toCareerInput(form))).career.company}
       Fields={CareerFields}

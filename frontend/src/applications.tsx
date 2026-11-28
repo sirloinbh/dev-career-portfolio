@@ -155,7 +155,6 @@ export function ApplicationList({ paths }: { paths: ApplicationPaths }) {
       list={applicationList}
       tools={applicationTools}
       title="Cover letters"
-      description="See the companies you applied to by hiring stage (drafting, submitted, document passed, interviews, offer, rejected, withdrawn), earliest deadline first within each stage. Drafts past their deadline come after the other drafts."
       noun="applications"
       addLabel="Add application"
       addTo={paths.create}
@@ -217,7 +216,6 @@ function ApplicationFields({
   const textField = (
     field: 'companyName' | 'position' | 'postingUrl',
     label: string,
-    placeholder: string,
     maxLength: number,
     type = 'text',
   ) => (
@@ -231,7 +229,6 @@ function ApplicationFields({
         value={form[field]}
         onValueChange={set(field)}
         known={known[field]}
-        placeholder={placeholder}
         {...describe(field)}
       />
       {errorFor(field)}
@@ -249,15 +246,9 @@ function ApplicationFields({
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
-      {textField('companyName', 'Company name', 'e.g. Hanbit Soft', 100)}
-      {textField('position', 'Position', 'e.g. Backend developer', 100)}
-      {textField(
-        'postingUrl',
-        'Job posting link',
-        'e.g. https://careers.example.com/jobs/12',
-        500,
-        'url',
-      )}
+      {textField('companyName', 'Company name', 100)}
+      {textField('position', 'Position', 100)}
+      {textField('postingUrl', 'Job posting link', 500, 'url')}
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor={fieldId('deadline')}>Deadline</Label>
@@ -267,15 +258,8 @@ function ApplicationFields({
             type="date"
             value={form.deadline}
             onChange={(e) => set('deadline')(e.target.value)}
-            {...describe('deadline', `${fieldId('deadline')}-hint`)}
+            {...describe('deadline')}
           />
-          {/* #36: an empty deadline is how an application without one is saved. */}
-          <p
-            id={`${fieldId('deadline')}-hint`}
-            className="text-caption break-keep text-muted-foreground"
-          >
-            Leave it empty if there is no deadline. The list shows &quot;No deadline&quot;.
-          </p>
           {errorFor('deadline')}
         </div>
         <div className="flex flex-col gap-2">
@@ -305,7 +289,6 @@ function ApplicationFields({
           className={cn(controlClass, 'min-h-24 py-2')}
           value={form.memo}
           onChange={(e) => set('memo')(e.target.value)}
-          placeholder="Interview stages, contacts, and other notes"
           {...describe('memo')}
         />
         {errorFor('memo')}
@@ -321,7 +304,6 @@ export function NewApplication({ paths }: { paths: ApplicationPaths }) {
       paths={paths}
       listPath={applicationList.path}
       texts={{ noun: 'application', backLabel: 'Application list' }}
-      description="Company name and status are all you need. The rest can stay empty."
       initial={emptyApplicationForm}
       create={async (form) =>
         (await applicationApi.create(toApplicationInput(form))).application.companyName

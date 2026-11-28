@@ -74,7 +74,7 @@ function InterviewFields({
     await refresh();
     onDone();
   };
-  const textarea = (field: 'questions' | 'retrospective', label: string, placeholder: string) => (
+  const textarea = (field: 'questions' | 'retrospective', label: string) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
       <textarea
@@ -84,7 +84,6 @@ function InterviewFields({
         className={cn(controlClass, 'min-h-24 py-2')}
         value={form[field]}
         onChange={(e) => set(field)(e.target.value)}
-        placeholder={placeholder}
         {...describe(field)}
       />
       {errorFor(field)}
@@ -151,8 +150,8 @@ function InterviewFields({
           {errorFor('time')}
         </div>
       </div>
-      {textarea('questions', 'Questions asked', 'Questions the interviewers asked')}
-      {textarea('retrospective', 'Retrospective', 'What went well, what to do differently')}
+      {textarea('questions', 'Questions asked')}
+      {textarea('retrospective', 'Retrospective')}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>
           {id === undefined ? 'Add interview' : 'Save interview'}
