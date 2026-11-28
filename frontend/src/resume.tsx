@@ -2,6 +2,7 @@ import { Download, Printer } from 'lucide-react';
 import { useState } from 'react';
 
 import { applicationList } from './application-data';
+import { ApplicationFormUpload } from './application-form-upload';
 import { applicationProjectsApi } from './application-projects-data';
 import { type Career, careerList } from './career-data';
 import { type Certification, certificationList } from './certification-data';
@@ -245,6 +246,7 @@ export function ResumeScreen() {
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
       <PageHeader title="Resume" />
       {content}
+      <ApplicationFormUpload />
     </section>
   );
 }

@@ -87,6 +87,12 @@ async function seed(pool: Pool) {
      VALUES ((SELECT id FROM certifications LIMIT 1), '자격증.pdf', 'application/pdf', $1, $2)`,
     [bytes.length, bytes],
   );
+  // An application form keeps its bytes and its text through the same round trip (#301).
+  await pool.query(
+    `INSERT INTO application_forms (application_id, filename, content_type, size_bytes, data, extracted_text)
+     VALUES ((SELECT id FROM applications LIMIT 1), '지원서.pdf', 'application/pdf', $1, $2, '지원 동기는?')`,
+    [bytes.length, bytes],
+  );
 }
 
 const exportAll = async (call: Call) => {
@@ -126,6 +132,7 @@ test(
       assert.equal(before.tables.educations?.[0]?.school, '한국대학교');
       assert.equal(before.tables.cover_letter_questions?.length, 2);
       assert.equal(before.tables.attachments?.[0]?.data, 'JVBERi0A//6A');
+      assert.equal(before.tables.application_forms?.[0]?.data, 'JVBERi0A//6A');
       for (const table of dataTables) {
         assert.ok((before.tables[table.name]?.length ?? 0) > 0, `${table.name} has a seeded row`);
       }
