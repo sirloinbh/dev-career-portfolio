@@ -1,6 +1,6 @@
 import { Pencil, Trash2, Wrench } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
@@ -17,6 +17,7 @@ import { skillTools } from './list-tools';
 import {
   emptySkillForm,
   groupSkills,
+  groupSkillsByLevel,
   maxProficiency,
   proficiencyLevels,
   proficiencyName,
@@ -26,6 +27,7 @@ import {
   skillCategoryLabels,
   skillFieldOf,
   type SkillForm,
+  type SkillGrouping,
   skillList,
   type SkillPaths,
   type SkillWithUsage,
@@ -74,10 +76,13 @@ function SkillItem({
   skill,
   paths,
   onDelete,
+  showCategory,
 }: {
   skill: SkillWithUsage;
   paths: SkillPaths;
   onDelete: (skill: SkillWithUsage) => Promise<void>;
+  /** The level view shows the category on each skill, since the group no longer names it. */
+  showCategory: boolean;
 }) {
   const titleId = `skill-${skill.id}`;
   return (
@@ -89,6 +94,9 @@ function SkillItem({
         </h3>
         <Proficiency value={skill.proficiency} />
       </div>
+      {showCategory ? (
+        <p className="text-body-sm text-muted-foreground">{skillCategoryLabels[skill.category]}</p>
+      ) : null}
       <TextBlocks
         entries={[
           ['Notes', skill.memo],
@@ -128,6 +136,89 @@ function SkillItem({
   );
 }
 
+const groupParam = 'group';
+
+/** The "Group by" switch and the groups below it. The choice lives in the address (`?group=level`). */
+function SkillGroups({
+  rows,
+  paths,
+  onDelete,
+}: {
+  rows: SkillWithUsage[];
+  paths: SkillPaths;
+  onDelete: (skill: SkillWithUsage) => Promise<void>;
+}) {
+  const [params, setParams] = useSearchParams();
+  const grouping: SkillGrouping = params.get(groupParam) === 'level' ? 'level' : 'category';
+  const setGrouping = (next: SkillGrouping) =>
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        if (next === 'level') copy.set(groupParam, 'level');
+        else copy.delete(groupParam);
+        return copy;
+      },
+      { replace: true },
+    );
+  const groups =
+    grouping === 'level'
+      ? groupSkillsByLevel(rows).map((group) => ({
+          key: `level-${String(group.level.value)}`,
+          label: `${group.level.name} (${String(group.level.value)}/${String(maxProficiency)})`,
+          meaning: group.level.criterion,
+          skills: group.skills,
+        }))
+      : groupSkills(rows).map((group) => ({
+          key: group.category,
+          label: skillCategoryLabels[group.category],
+          meaning: null,
+          skills: group.skills,
+        }));
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Label htmlFor="skill-group-by">Group by</Label>
+        <select
+          id="skill-group-by"
+          className={cn(controlClass, 'h-9 w-auto')}
+          value={grouping}
+          onChange={(e) => setGrouping(e.target.value === 'level' ? 'level' : 'category')}
+        >
+          <option value="category">Category</option>
+          <option value="level">Level</option>
+        </select>
+      </div>
+      {groups.map((group) => (
+        // A plain group, not a landmark: six regions would crowd the landmark list, and
+        // the heading already lets a screen reader jump between groups.
+        <div key={group.key} className="flex flex-col gap-3">
+          <h2 className="flex flex-wrap items-baseline gap-x-2">
+            {group.label}{' '}
+            <span className="text-body-sm font-normal text-muted-foreground">
+              {entryCount(group.skills.length)}
+            </span>
+          </h2>
+          {group.meaning ? (
+            <p className="text-body-sm break-keep text-muted-foreground">{group.meaning}</p>
+          ) : null}
+          {/* Unnamed: the heading just above names it, and the list itself says how many items. */}
+          <ItemUl>
+            {group.skills.map((skill) => (
+              <SkillItem
+                key={skill.id}
+                skill={skill}
+                paths={paths}
+                onDelete={onDelete}
+                showCategory={grouping === 'level'}
+              />
+            ))}
+          </ItemUl>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function SkillList({ paths }: { paths: SkillPaths }) {
   return (
     <ItemListPage<SkillWithUsage>
@@ -145,26 +236,7 @@ export function SkillList({ paths }: { paths: SkillPaths }) {
       deleteName={(row) => row.name}
       removeRow={(row) => skillApi.remove(row.id)}
       tools={skillTools}
-      renderRows={(rows, onDelete) =>
-        groupSkills(rows).map((group) => (
-          // A plain group, not a landmark: six category regions would crowd the landmark list, and
-          // the heading already lets a screen reader jump between categories.
-          <div key={group.category} className="flex flex-col gap-3">
-            <h2 className="flex items-baseline gap-2">
-              {skillCategoryLabels[group.category]}{' '}
-              <span className="text-body-sm font-normal text-muted-foreground">
-                {entryCount(group.skills.length)}
-              </span>
-            </h2>
-            {/* Unnamed: the heading just above names it, and the list itself says how many items. */}
-            <ItemUl>
-              {group.skills.map((skill) => (
-                <SkillItem key={skill.id} skill={skill} paths={paths} onDelete={onDelete} />
-              ))}
-            </ItemUl>
-          </div>
-        ))
-      }
+      renderRows={(rows, onDelete) => <SkillGroups rows={rows} paths={paths} onDelete={onDelete} />}
     />
   );
 }
