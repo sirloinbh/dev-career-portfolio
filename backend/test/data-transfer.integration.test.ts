@@ -87,6 +87,12 @@ async function seed(pool: Pool) {
      VALUES ((SELECT id FROM certifications LIMIT 1), '자격증.pdf', 'application/pdf', $1, $2)`,
     [bytes.length, bytes],
   );
+  // An education's file keeps its kind through export and import (#294).
+  await pool.query(
+    `INSERT INTO attachments (education_id, kind, filename, content_type, size_bytes, data)
+     VALUES ((SELECT id FROM educations LIMIT 1), 'transcript', '성적증명서.pdf', 'application/pdf', $1, $2)`,
+    [bytes.length, bytes],
+  );
   await pool.query(
     `INSERT INTO branding_links (platform, label, url, sort_order)
      VALUES ('github', '깃허브', 'https://github.com/example', 0), ('blog', '기술 블로그', 'https://blog.example.com', 1)`,
@@ -130,6 +136,10 @@ test(
       assert.equal(before.tables.educations?.[0]?.school, '한국대학교');
       assert.equal(before.tables.cover_letter_questions?.length, 2);
       assert.equal(before.tables.attachments?.[0]?.data, 'JVBERi0A//6A');
+      assert.deepEqual(
+        before.tables.attachments?.map((a) => a.kind),
+        [null, 'transcript'],
+      );
       for (const table of dataTables) {
         assert.ok((before.tables[table.name]?.length ?? 0) > 0, `${table.name} has a seeded row`);
       }

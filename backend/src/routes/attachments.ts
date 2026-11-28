@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 
 import { HttpError, parseId } from '../standard/http.js';
 
-// Files attached to a certification or a project (#227). The bytes are stored in the database (bytea).
+// Files attached to a certification, a project or an education (#227, #294). The bytes are stored in the database (bytea).
 
 export const maxAttachmentBytes = 5 * 1024 * 1024;
 
@@ -63,7 +63,18 @@ function receiveFile(req: Request, res: Response, next: NextFunction) {
   });
 }
 
-type Owner = { path: string; table: 'certifications' | 'projects'; column: string; label: string };
+/** What an education's file is. One file of each kind is kept; a new one replaces the old (#294). */
+export const attachmentKinds = ['graduation_certificate', 'transcript'] as const;
+type AttachmentKind = (typeof attachmentKinds)[number];
+
+type Owner = {
+  path: string;
+  table: 'certifications' | 'projects' | 'educations';
+  column: string;
+  label: string;
+  /** The owner's files carry a kind, sent as `?kind=` on upload. */
+  kinds?: boolean;
+};
 
 const owners: Owner[] = [
   {
@@ -78,10 +89,23 @@ const owners: Owner[] = [
     column: 'project_id',
     label: 'Project',
   },
+  {
+    path: '/api/educations/:id/attachments',
+    table: 'educations',
+    column: 'education_id',
+    label: 'Education',
+    kinds: true,
+  },
 ];
 
-const columns = `id, filename, content_type AS "contentType", size_bytes AS "sizeBytes",
+const columns = `id, filename, content_type AS "contentType", size_bytes AS "sizeBytes", kind,
   created_at AS "createdAt"`;
+
+function parseKind(value: unknown): AttachmentKind {
+  const kind = attachmentKinds.find((known) => known === value);
+  if (!kind) throw new HttpError(400, 'Kind must be graduation_certificate or transcript');
+  return kind;
+}
 
 const notFoundError = () => new HttpError(404, 'Attachment not found');
 
@@ -111,18 +135,38 @@ export function registerAttachmentRoutes(app: Express, pool: Pool) {
 
     app.post(owner.path, receiveFile, async (req, res) => {
       const id = parseId(req.params.id, owner.label.toLowerCase());
+      const kind = owner.kinds ? parseKind(req.query.kind) : null;
       const file = req.file;
       if (!file || file.size === 0) throw new HttpError(400, 'Choose a file to upload');
       const type = sniffType(file.buffer);
       if (!type) throw new HttpError(400, 'File must be a PDF, PNG, JPEG or WebP');
       await ownerExists(id);
-      const { rows } = await pool.query(
-        `INSERT INTO attachments (${owner.column}, filename, content_type, size_bytes, data)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING ${columns}`,
-        [id, cleanFilename(file.originalname), type, file.size, file.buffer],
-      );
-      res.status(201).json({ attachment: rows[0] });
+      const insert = `INSERT INTO attachments (${owner.column}, filename, content_type, size_bytes, data, kind)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING ${columns}`;
+      const values = [id, cleanFilename(file.originalname), type, file.size, file.buffer, kind];
+      if (!kind) {
+        const { rows } = await pool.query(insert, values);
+        res.status(201).json({ attachment: rows[0] });
+        return;
+      }
+      // One file per kind: the old one goes and the new one stays, or neither change happens.
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`DELETE FROM attachments WHERE ${owner.column} = $1 AND kind = $2`, [
+          id,
+          kind,
+        ]);
+        const { rows } = await client.query(insert, values);
+        await client.query('COMMIT');
+        res.status(201).json({ attachment: rows[0] });
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
     });
   }
 
