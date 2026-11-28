@@ -2,6 +2,10 @@
 // /internal/tools; standard/tools.ts checks the signed call, the scope, and writes the audit row.
 import { z } from 'zod/v4';
 
+import { listCareers } from './routes/careers.js';
+import { listCertifications } from './routes/certifications.js';
+import { listEducations } from './routes/educations.js';
+import { listProjects } from './routes/projects.js';
 import { type Db, listSkills } from './routes/skills.js';
 import { defineTool } from './standard/tools.js';
 
@@ -18,5 +22,47 @@ export const tools = [
     action: 'read',
     entity: 'skill',
     run: async ({ limit }, { db }: { db: Db }) => ({ result: await listSkills(db, limit) }),
+  }),
+  defineTool({
+    name: 'list_careers',
+    description:
+      'List the registered careers (at most 200, default 50) with company, department, job title, employment type, dates, duties and achievements, newest start first.',
+    input: listInput,
+    access: 'read',
+    action: 'read',
+    entity: 'career',
+    run: async ({ limit }, { db }: { db: Db }) => ({ result: await listCareers(db, limit) }),
+  }),
+  defineTool({
+    name: 'list_educations',
+    description:
+      'List the registered educations (at most 200, default 50) with school, major, degree, status, dates, GPA and notes, newest start first.',
+    input: listInput,
+    access: 'read',
+    action: 'read',
+    entity: 'education',
+    run: async ({ limit }, { db }: { db: Db }) => ({ result: await listEducations(db, limit) }),
+  }),
+  defineTool({
+    name: 'list_projects',
+    description:
+      'List the registered projects (at most 200, default 50) with organization, dates, role, summary, contributions, links and skill ids, newest start first.',
+    input: listInput,
+    access: 'read',
+    action: 'read',
+    entity: 'project',
+    run: async ({ limit }, { db }: { db: Db }) => ({ result: await listProjects(db, limit) }),
+  }),
+  defineTool({
+    name: 'list_certifications',
+    description:
+      'List the registered certifications (at most 200, default 50) with issuer, date earned, expiry date, score and notes, newest first.',
+    input: listInput,
+    access: 'read',
+    action: 'read',
+    entity: 'certification',
+    run: async ({ limit }, { db }: { db: Db }) => ({
+      result: await listCertifications(db, limit),
+    }),
   }),
 ];
