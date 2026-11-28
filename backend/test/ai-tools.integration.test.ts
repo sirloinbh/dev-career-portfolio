@@ -56,7 +56,13 @@ test(
       };
       assert.deepEqual(
         tools.map((t) => [t.name, t.annotations.readOnlyHint]),
-        [['list_skills', true]],
+        [
+          ['list_skills', true],
+          ['list_careers', true],
+          ['list_educations', true],
+          ['list_projects', true],
+          ['list_certifications', true],
+        ],
       );
 
       assert.equal((await call('list_skills', null)).status, 401);
@@ -129,6 +135,93 @@ test(
     try {
       assert.equal((await fetch(`http://127.0.0.1:${address.port}/internal/tools`)).status, 404);
     } finally {
+      server.close();
+      await pool.end();
+    }
+  },
+);
+
+test(
+  'AI tools: the resume read tools return seeded rows in order and respect the limit',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async () => {
+    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const toolsPublicKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const server = createApp(pool, { toolsPublicKey }).listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const call = async (name: string, limit: number) =>
+      (await (
+        await fetch(`http://127.0.0.1:${address.port}/internal/tools/${name}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${token('dev-career-portfolio:read', name)}`,
+          },
+          body: JSON.stringify({ limit }),
+        })
+      ).json()) as { result: { id: number; startDate?: string; acquiredDate?: string }[] };
+    const tag = `AI-${randomUUID()}`;
+    const ids: Record<string, number[]> = {};
+    const seed = async (table: string, sql: string, rows: unknown[][]) => {
+      ids[table] = [];
+      for (const params of rows) {
+        const { rows: inserted } = await pool.query<{ id: number }>(sql, params);
+        ids[table]!.push(inserted[0]!.id);
+      }
+    };
+    try {
+      await seed(
+        'careers',
+        "INSERT INTO careers (company, employment_type, start_date) VALUES ($1, 'full_time', $2) RETURNING id",
+        [
+          [tag, '2001-01-01'],
+          [tag, '2001-02-01'],
+        ],
+      );
+      await seed(
+        'educations',
+        "INSERT INTO educations (school, degree, status, start_date) VALUES ($1, 'bachelor', 'graduated', $2) RETURNING id",
+        [
+          [tag, '2001-01-01'],
+          [tag, '2001-02-01'],
+        ],
+      );
+      await seed(
+        'projects',
+        'INSERT INTO projects (name, start_date) VALUES ($1, $2) RETURNING id',
+        [
+          [tag, '2001-01-01'],
+          [tag, '2001-02-01'],
+        ],
+      );
+      await seed(
+        'certifications',
+        'INSERT INTO certifications (name, issuer, acquired_date) VALUES ($1, $1, $2) RETURNING id',
+        [
+          [tag, '2001-01-01'],
+          [tag, '2001-02-01'],
+        ],
+      );
+      for (const [name, table] of [
+        ['list_careers', 'careers'],
+        ['list_educations', 'educations'],
+        ['list_projects', 'projects'],
+        ['list_certifications', 'certifications'],
+      ] as const) {
+        const all = (await call(name, 200)).result.filter((row) => ids[table]!.includes(row.id));
+        assert.deepEqual(
+          all.map((row) => row.id),
+          [...ids[table]!].reverse(),
+          `${name}: newest first`,
+        );
+        assert.equal((await call(name, 1)).result.length, 1, `${name}: limit`);
+      }
+    } finally {
+      for (const [table, list] of Object.entries(ids)) {
+        await pool.query(`DELETE FROM ${table} WHERE id = ANY($1::bigint[])`, [list]);
+      }
       server.close();
       await pool.end();
     }

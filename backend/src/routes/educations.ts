@@ -93,12 +93,19 @@ const columns = `id, school, major, degree, status, start_date AS "startDate",
 
 const notFoundError = () => new HttpError(404, 'Education not found');
 
+/** The educations in the order the list shows them. `limit` bounds the result for callers that need it (the AI tool). */
+export async function listEducations(db: Pick<Pool, 'query'>, limit?: number) {
+  const { rows } = await db.query<EducationRow>(
+    `SELECT ${columns} FROM educations
+     ORDER BY start_date DESC, educations.id DESC${limit === undefined ? '' : ' LIMIT $1'}`,
+    limit === undefined ? [] : [limit],
+  );
+  return rows;
+}
+
 export function registerEducationRoutes(app: Express, pool: Pool) {
   app.get('/api/educations', async (_req, res) => {
-    const { rows } = await pool.query<EducationRow>(
-      `SELECT ${columns} FROM educations ORDER BY start_date DESC, educations.id DESC`,
-    );
-    res.json({ educations: rows });
+    res.json({ educations: await listEducations(pool) });
   });
 
   app.post('/api/educations', async (req, res) => {

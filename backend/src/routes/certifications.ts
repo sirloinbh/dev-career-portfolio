@@ -37,14 +37,20 @@ const columns = `id, name, issuer, acquired_date AS "acquiredDate",
 
 const notFoundError = () => new HttpError(404, 'Certification not found');
 
+/** The certifications in the order the list shows them. `limit` bounds the result for callers that need it (the AI tool). */
+export async function listCertifications(db: Pick<Pool, 'query'>, limit?: number) {
+  // The same acquisition date shows the one added last first.
+  const { rows } = await db.query<CertificationRow>(
+    `SELECT ${columns} FROM certifications
+     ORDER BY acquired_date DESC, certifications.id DESC${limit === undefined ? '' : ' LIMIT $1'}`,
+    limit === undefined ? [] : [limit],
+  );
+  return rows;
+}
+
 export function registerCertificationRoutes(app: Express, pool: Pool) {
   app.get('/api/certifications', async (_req, res) => {
-    const { rows } = await pool.query<CertificationRow>(
-      // The same acquisition date shows the one added last first.
-      `SELECT ${columns} FROM certifications
-       ORDER BY acquired_date DESC, certifications.id DESC`,
-    );
-    res.json({ certifications: rows });
+    res.json({ certifications: await listCertifications(pool) });
   });
 
   app.post('/api/certifications', async (req, res) => {
