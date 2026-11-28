@@ -6,6 +6,17 @@ import { listQuery } from './list-query';
 // Projects (#33 API, #42 list, #43 form): API calls and display rules. The screens are in
 // projects.tsx.
 
+/** The links a project has, labelled "Repository" and "Website"; a blank link is left out (#295). */
+export function projectLinks(project: {
+  repositoryUrl: string | null;
+  serviceUrl: string | null;
+}): { label: string; url: string }[] {
+  return [
+    { label: 'Repository', url: project.repositoryUrl?.trim() ?? '' },
+    { label: 'Website', url: project.serviceUrl?.trim() ?? '' },
+  ].filter((link) => link.url !== '');
+}
+
 export type Project = {
   id: number;
   name: string;

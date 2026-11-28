@@ -137,6 +137,33 @@ test('Markdown has one heading per section and entry, and skips blocks that were
   expect(resumeMarkdown([])).toBe('# Resume\n');
 });
 
+test('project links reach the preview data, Markdown and print page, only the ones set', () => {
+  const linked: Project = {
+    ...project,
+    repositoryUrl: 'https://github.com/acme/pay?a=1&b=2',
+    serviceUrl: null,
+  };
+  const sections = buildResume({ ...data, projects: [linked] }, pick({ projects: [2] }));
+  expect(sections[0].entries[0].links).toEqual([
+    { label: 'Repository', url: 'https://github.com/acme/pay?a=1&b=2' },
+  ]);
+  const markdown = resumeMarkdown(sections);
+  expect(markdown).toContain('**Repository**: <https://github.com/acme/pay?a=1&b=2>');
+  expect(markdown).not.toContain('Website');
+  const html = resumeHtml(sections);
+  expect(html).toContain(
+    '<a href="https://github.com/acme/pay?a=1&amp;b=2" rel="noopener noreferrer">',
+  );
+  expect(html).not.toContain('Website');
+  // A project with no links adds nothing, and a non-web address stays plain text.
+  expect(resumeMarkdown(buildResume(data, pick({ projects: [2] })))).not.toContain('Repository');
+  const odd = buildResume(
+    { ...data, projects: [{ ...project, repositoryUrl: 'javascript:alert(1)' }] },
+    pick({ projects: [2] }),
+  );
+  expect(resumeHtml(odd)).not.toContain('<a href');
+});
+
 test('the print page escapes typed text and sets A4', () => {
   const html = resumeHtml(buildResume(data, pick({ projects: [2] })));
   expect(html).toContain('Settlement &lt;v2&gt; &amp; more');
