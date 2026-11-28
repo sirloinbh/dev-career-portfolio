@@ -5,7 +5,13 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { upload } from './attachment-upload.js';
-import { listenForFetch, lockApplications, testDatabaseUrl, withApi } from './helpers.js';
+import {
+  listenForFetch,
+  lockApplications,
+  lockPortfolio,
+  testDatabaseUrl,
+  withApi,
+} from './helpers.js';
 import { makePdf } from './make-pdf.js';
 
 const url = testDatabaseUrl();
@@ -17,6 +23,8 @@ test(
   'application forms are uploaded, read, corrected, downloaded and deleted (#301)',
   { skip: !url },
   async (t) => {
+    // application-projects.integration.test.ts clears applications under the portfolio lock only, so both are held.
+    await lockPortfolio(t);
     await lockApplications(t);
     const pool = new Pool({ connectionString: url });
     t.after(() => pool.end());
@@ -50,7 +58,7 @@ test(
         method: 'PUT',
         body: { extractedText: '1. 지원 동기를 쓰시오 (500자)', applicationId },
       });
-      assert.equal(fixed.status, 200);
+      assert.equal(fixed.status, 200, JSON.stringify(fixed.data));
       const saved = fixed.data.applicationForm as Form;
       assert.equal(saved.extractedText, '1. 지원 동기를 쓰시오 (500자)');
       assert.equal(saved.applicationId, applicationId);
@@ -117,6 +125,8 @@ test(
   'deleting an application keeps its form and clears the link (#301)',
   { skip: !url },
   async (t) => {
+    // application-projects.integration.test.ts clears applications under the portfolio lock only, so both are held.
+    await lockPortfolio(t);
     await lockApplications(t);
     const pool = new Pool({ connectionString: url });
     t.after(() => pool.end());
