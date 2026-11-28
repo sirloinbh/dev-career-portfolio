@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { types } from 'pg';
 
 import { tools } from './ai-tools.js';
+import { registerApplicationFormRoutes } from './routes/application-forms.js';
 import { registerApplicationProjectRoutes } from './routes/application-projects.js';
 import { registerApplicationRoutes } from './routes/applications.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
@@ -74,6 +75,7 @@ export function createApp(
   registerInterviewRoutes(app, pool);
   registerApplicationProjectRoutes(app, pool);
   registerAttachmentRoutes(app, pool);
+  registerApplicationFormRoutes(app, pool);
   registerShareLinkRoutes(app, pool);
   registerBrandingLinkRoutes(app, pool);
   registerDashboardRoutes(app, pool, today);

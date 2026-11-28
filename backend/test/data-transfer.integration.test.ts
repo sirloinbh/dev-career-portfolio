@@ -93,6 +93,12 @@ async function seed(pool: Pool) {
      VALUES ((SELECT id FROM educations LIMIT 1), 'transcript', '성적증명서.pdf', 'application/pdf', $1, $2)`,
     [bytes.length, bytes],
   );
+  // An application form keeps its bytes and its text through the same round trip (#301).
+  await pool.query(
+    `INSERT INTO application_forms (application_id, filename, content_type, size_bytes, data, extracted_text)
+     VALUES ((SELECT id FROM applications LIMIT 1), '지원서.pdf', 'application/pdf', $1, $2, '지원 동기는?')`,
+    [bytes.length, bytes],
+  );
   await pool.query(
     `INSERT INTO branding_links (platform, label, url, sort_order)
      VALUES ('github', '깃허브', 'https://github.com/example', 0), ('blog', '기술 블로그', 'https://blog.example.com', 1)`,
@@ -140,6 +146,7 @@ test(
         before.tables.attachments?.map((a) => a.kind),
         [null, 'transcript'],
       );
+      assert.equal(before.tables.application_forms?.[0]?.data, 'JVBERi0A//6A');
       for (const table of dataTables) {
         assert.ok((before.tables[table.name]?.length ?? 0) > 0, `${table.name} has a seeded row`);
       }

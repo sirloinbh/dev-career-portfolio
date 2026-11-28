@@ -46,7 +46,7 @@ const upload = multer({
 }).single('file');
 
 /** Runs multer and turns its errors into the API's own 400s. */
-function receiveFile(req: Request, res: Response, next: NextFunction) {
+export function receiveFile(req: Request, res: Response, next: NextFunction) {
   upload(req, res, (error: unknown) => {
     if (error instanceof multer.MulterError) {
       next(
@@ -110,7 +110,7 @@ function parseKind(value: unknown): AttachmentKind {
 const notFoundError = () => new HttpError(404, 'Attachment not found');
 
 /** RFC 5987 form, so a Korean name survives in the header. */
-const contentDisposition = (filename: string) =>
+export const contentDisposition = (filename: string) =>
   `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(filename).replace(
     /['()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
