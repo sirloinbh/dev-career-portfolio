@@ -10,6 +10,7 @@ import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
 import { interviewInput } from './routes/interviews.js';
 import { projectInput } from './routes/projects.js';
+import { searchQuery } from './routes/search.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
@@ -73,6 +74,13 @@ export const operations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'DELETE /api/projects/:id': { summary: 'Delete a project', status: [204, 400, 404] },
+
+  'GET /api/search': {
+    summary:
+      'Search education, careers, projects, skills, certifications and job applications for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+    query: searchQuery,
+    status: [200, 400],
+  },
 
   'GET /api/skills': { summary: 'List skills by category, strongest first', status: [200] },
   'POST /api/skills': {
