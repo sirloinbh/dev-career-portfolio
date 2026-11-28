@@ -15,6 +15,7 @@ import { importPath, registerDataTransferRoutes } from './routes/data.js';
 import { registerEducationRoutes } from './routes/educations.js';
 import { registerInterviewRoutes } from './routes/interviews.js';
 import { registerProjectRoutes } from './routes/projects.js';
+import { registerSearchRoutes } from './routes/search.js';
 import { registerPublicShareRoutes, registerShareLinkRoutes } from './routes/share.js';
 import { registerSkillRoutes } from './routes/skills.js';
 import { setInt8Parser } from './standard/db.js';
@@ -65,6 +66,7 @@ export function createApp(
   registerCareerRoutes(app, pool);
   registerProjectRoutes(app, pool);
   registerSkillRoutes(app, pool);
+  registerSearchRoutes(app, pool);
   registerCertificationRoutes(app, pool);
   registerApplicationRoutes(app, pool, today);
   registerCoverLetterQuestionRoutes(app, pool);

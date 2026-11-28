@@ -34,6 +34,7 @@ import { createQueryClient } from './lib/query';
 import type { ProjectPaths } from './project-data';
 import { EditProject, NewProject, ProjectList } from './projects';
 import { ResumeScreen } from './resume';
+import { searchContent } from './search-content';
 import { SettingsScreen } from './settings';
 import { ShareScreen } from './share';
 import { SharedPortfolioPage } from './share-page';
@@ -178,7 +179,12 @@ function PrivateApp() {
   return (
     <>
       <SignInGate>
-        <AppShell appName="Dev Career Portfolio" nav={nav} actions={<AccountActions />}>
+        <AppShell
+          appName="Dev Career Portfolio"
+          nav={nav}
+          actions={<AccountActions />}
+          searchContent={searchContent}
+        >
           <Routes>
             <Route path={pages.today} element={<TodayPage paths={applicationPaths} />} />
             <Route
