@@ -100,6 +100,17 @@ test('only the chosen items are built, and sections with nothing chosen are left
   expect(buildResume(data, pick({}))).toEqual([]);
 });
 
+test('skills are listed by level, Expert first, each with its category and level', () => {
+  const go: Skill = { id: 5, name: 'Go', category: 'language', proficiency: 5, memo: null };
+  const pg: Skill = { id: 6, name: 'PostgreSQL', category: 'database', proficiency: 2, memo: null };
+  const sections = buildResume({ ...data, skills: [pg, skill, go] }, pick({ skills: [3, 5, 6] }));
+  expect(sections[0].entries.map((e) => [e.heading, e.meta])).toEqual([
+    ['Go', ['Language', 'Expert']],
+    ['TypeScript', ['Language', 'Advanced']],
+    ['PostgreSQL', ['Database', 'Basic']],
+  ]);
+});
+
 test('Markdown has one heading per section and entry, and skips blocks that were not filled in', () => {
   expect(resumeMarkdown(buildResume(data, pick({ careers: [1], educations: [4] })))).toBe(
     [
