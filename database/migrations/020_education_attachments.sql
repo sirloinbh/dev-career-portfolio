@@ -16,7 +16,7 @@ ALTER TABLE attachments
   ADD CONSTRAINT attachments_kind_check
   CHECK (
     (education_id IS NULL AND kind IS NULL)
-    OR (education_id IS NOT NULL AND kind IN ('graduation_certificate', 'transcript'))
+    OR (education_id IS NOT NULL AND kind IS NOT NULL AND kind IN ('graduation_certificate', 'transcript'))
   );
 
 CREATE INDEX IF NOT EXISTS attachments_education_idx ON attachments (education_id);

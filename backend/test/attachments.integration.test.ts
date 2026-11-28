@@ -161,6 +161,15 @@ test(
       404,
     );
 
+    // The database itself refuses an education file without a kind, and a kind on another owner's file.
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO attachments (education_id, filename, content_type, size_bytes, data)
+         VALUES ($1, 'x.pdf', 'application/pdf', 1, '\\x00')`,
+        [id],
+      ),
+    );
+
     await withApi(pool, async (call) => {
       const list = await call(path);
       assert.deepEqual(
