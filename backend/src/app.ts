@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { types } from 'pg';
 
 import { tools } from './ai-tools.js';
+import { type AiService, registerAiDraftRoutes } from './routes/ai-draft.js';
 import { registerApplicationFormRoutes } from './routes/application-forms.js';
 import { registerApplicationProjectRoutes } from './routes/application-projects.js';
 import { registerApplicationRoutes } from './routes/applications.js';
@@ -37,6 +38,7 @@ export function createApp(
     requestsPerMinute?: number;
     auth?: express.RequestHandler;
     toolsPublicKey?: string;
+    aiService?: AiService;
   } = {},
 ) {
   const today = options.today ?? (() => serviceDate());
@@ -76,6 +78,7 @@ export function createApp(
   registerApplicationProjectRoutes(app, pool);
   registerAttachmentRoutes(app, pool);
   registerApplicationFormRoutes(app, pool);
+  registerAiDraftRoutes(app, options.aiService);
   registerShareLinkRoutes(app, pool);
   registerBrandingLinkRoutes(app, pool);
   registerDashboardRoutes(app, pool, today);
