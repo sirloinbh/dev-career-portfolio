@@ -44,6 +44,7 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 ## What is not in the file
 
 - `audit_log` (history of tool calls) and `schema_migrations` (the migration runner's own table).
+- The Level menu tables (#343): `goal_settings`, `goal_metrics`, `level_plans`, `level_results`, `plan_revisions`, `sub_goals` and `goal_links`. Exporting them needs a decision on the file version, because the import requires every table key and would refuse files made before them.
 
 ## Import rules
 
