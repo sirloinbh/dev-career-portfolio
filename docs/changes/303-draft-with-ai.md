@@ -27,4 +27,4 @@ User decision 2026-11-29 (option C): the backend calls shared-ai with a service 
 - `frontend/src/ai-draft.test.ts`: prompt, splitting, event handling with a stubbed `fetch` stream (text, tool call, limit, error, cut-off), the request goes to `/api/ai-draft`, a refused request shows the server message.
 - `backend/test/ai-draft.test.ts`: the prompt goes to shared-ai with the bearer token and the stream comes back unchanged, 400 for a bad body, 503/429/502 without the token in the answer, env switch.
 - `frontend/src/ai-draft-panel.test.tsx`: draft with one block per question and the notice, progress, failure and Retry, partial draft, empty answer, disabled states.
-- Browser check at 390x844 and 1440x900 with a mock API: the disabled state, layout and no horizontal overflow. A live draft was not shown because there is no AI service locally; the stub tests cover it.
+- Browser check at 390x844 and 1440x900 with a mock API (earlier round): layout and no horizontal overflow. The later transport change only removed the "deployed site only" note, so the layout is the same; a live draft was not shown because there is no AI service locally, and the stub tests cover it.
