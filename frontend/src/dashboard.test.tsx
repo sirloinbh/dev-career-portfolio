@@ -61,7 +61,7 @@ test('the dashboard shows counts, deadlines, expiries and recent changes with li
   );
   expect(within(counts).getByRole('link', { name: /Education\s*1 item$/ })).toHaveAttribute(
     'href',
-    '/educations',
+    '/profile/educations',
   );
 
   const deadlines = screen.getByRole('region', { name: 'Upcoming deadlines' });
@@ -81,7 +81,7 @@ test('the dashboard shows counts, deadlines, expiries and recent changes with li
   expect(within(recent).getByText('Skills · Nov 16, 2026')).toBeInTheDocument();
   expect(within(recent).getByRole('link', { name: /TypeScript/ })).toHaveAttribute(
     'href',
-    '/skills',
+    '/profile/skills',
   );
 
   expect(screen.queryByText('No features yet')).not.toBeInTheDocument();

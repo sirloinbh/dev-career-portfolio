@@ -151,3 +151,91 @@ test('a failed session check shows a retry instead of the app', async () => {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
 });
+
+// Every list endpoint answers an empty list, so the Profile pages open without data (#293).
+const emptyLists = () =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            today: '2026-10-26',
+            educations: [],
+            careers: [],
+            projects: [],
+            skills: [],
+            certifications: [],
+            applications: [],
+          }),
+        ),
+      ),
+    ),
+  );
+
+test('the menu has one Profile item instead of the five profile items, and Today stays first', () => {
+  emptyLists();
+  window.history.replaceState(null, '', '/');
+  render(<App />);
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const labels = within(menu)
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+  expect(labels[0]).toBe('Today');
+  expect(labels[1]).toBe('Profile');
+  for (const gone of ['Education', 'Career', 'Projects', 'Skills', 'Certifications']) {
+    expect(labels).not.toContain(gone);
+  }
+  expect(within(menu).getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
+});
+
+test('all five tabs open their lists and the add and edit pages keep the tab bar', async () => {
+  emptyLists();
+  window.history.replaceState(null, '', '/profile');
+  render(<App />);
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
+  expect(window.location.pathname).toBe('/profile/educations');
+  for (const [tab, path] of [
+    ['Education', '/profile/educations'],
+    ['Career', '/profile/careers'],
+    ['Projects', '/profile/projects'],
+    ['Skills', '/profile/skills'],
+    ['Certifications', '/profile/certifications'],
+  ]) {
+    fireEvent.click(within(tabs).getByRole('link', { name: tab ?? '' }));
+    expect(window.location.pathname).toBe(path);
+    expect(within(tabs).getByRole('link', { name: tab ?? '' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(menu).getByRole('link', { name: 'Profile' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  }
+  // An add page and an edit page keep the tab bar and mark their own tab.
+  window.history.pushState(null, '', '/profile/skills/new');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Add skill' })).toBeInTheDocument();
+  expect(within(tabs).getByRole('link', { name: 'Skills' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
+test('old addresses still work: they move to the Profile area and keep the id and the search', async () => {
+  emptyLists();
+  for (const [old, now] of [
+    ['/careers', '/profile/careers'],
+    ['/projects/new', '/profile/projects/new'],
+    ['/certifications/7/edit', '/profile/certifications/7/edit'],
+    ['/educations?q=univ', '/profile/educations?q=univ'],
+  ] as const) {
+    window.history.replaceState(null, '', old);
+    const { unmount } = render(<App />);
+    await screen.findByRole('navigation', { name: 'Profile sections' });
+    expect(window.location.pathname + window.location.search).toBe(now);
+    unmount();
+  }
+});

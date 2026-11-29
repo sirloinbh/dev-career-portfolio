@@ -131,7 +131,7 @@ const postBody = (api: { calls: Call[] }) => api.calls.find((call) => call.metho
 
 test('a new project with no end date is sent as running and listed as Ongoing', async () => {
   const api = fakeApi([]);
-  open('/projects');
+  open('/profile/projects');
   fireEvent.click(await screen.findByRole('link', { name: 'Add project' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Add project' })).toBeInTheDocument();
 
@@ -144,7 +144,7 @@ test('a new project with no end date is sent as running and listed as Ongoing', 
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
-  expect(window.location.pathname).toBe('/projects');
+  expect(window.location.pathname).toBe('/profile/projects');
   expect(postBody(api)).toEqual({
     name: '주문 정산 자동화',
     organization: '',
@@ -170,7 +170,7 @@ test('a new project with no end date is sent as running and listed as Ongoing', 
 
 test('the server message is shown under the field it is about, and focus moves there', async () => {
   const api = fakeApi([]);
-  open('/projects/new');
+  open('/profile/projects/new');
   await screen.findByRole('heading', { level: 1, name: 'Add project' });
   type('Project name', '사내 위키 검색');
   type('Start date', '2021-03-02');
@@ -188,12 +188,12 @@ test('the server message is shown under the field it is about, and focus moves t
   expect(field('Service link')).not.toHaveAttribute('aria-invalid');
   // The form keeps what was typed.
   expect(field('Project name')).toHaveValue('사내 위키 검색');
-  expect(window.location.pathname).toBe('/projects/new');
+  expect(window.location.pathname).toBe('/profile/projects/new');
 });
 
 test('a half-typed end date is sent as text the server refuses, not as running', async () => {
   const api = fakeApi([]);
-  open('/projects/new');
+  open('/profile/projects/new');
   await screen.findByRole('heading', { level: 1, name: 'Add project' });
   // A browser reads an unfinished date ("2023-12-__") as '' and flags it as bad input.
   Object.defineProperty(field('End date'), 'validity', { value: { badInput: true } });
@@ -205,14 +205,14 @@ test('a half-typed end date is sent as text the server refuses, not as running',
 
 test('a project is edited with its saved values filled in', async () => {
   const api = fakeApi([past]);
-  open('/projects');
+  open('/profile/projects');
   fireEvent.click(await screen.findByRole('link', { name: 'Edit 사내 위키 검색' }));
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Edit project' }),
   ).toBeInTheDocument();
   // The heading shows while the item loads; the fields come with the form.
   await screen.findByRole('button', { name: 'Save' });
-  expect(window.location.pathname).toBe('/projects/1/edit');
+  expect(window.location.pathname).toBe('/profile/projects/1/edit');
   expect(field('Project name')).toHaveValue('사내 위키 검색');
   expect(field('End date')).toHaveValue('2021-08-31');
   expect(await screen.findByRole('checkbox', { name: 'React' })).toBeChecked();
@@ -240,7 +240,7 @@ test('a project is edited with its saved values filled in', async () => {
 
 test('a refused edit shows the message under its field and stays on the form', async () => {
   const api = fakeApi([past]);
-  open('/projects/1/edit');
+  open('/profile/projects/1/edit');
   await screen.findByRole('heading', { level: 1, name: 'Edit project' });
   await screen.findByRole('button', { name: 'Save' });
   type('Start date', '2022-01-03');
@@ -252,12 +252,12 @@ test('a refused edit shows the message under its field and stays on the form', a
   );
   expect(api.calls.find((call) => call.method === 'PUT')?.url).toBe('/api/projects/1');
   expect(field('Start date')).toHaveValue('2022-01-03');
-  expect(window.location.pathname).toBe('/projects/1/edit');
+  expect(window.location.pathname).toBe('/profile/projects/1/edit');
 });
 
 test('saving a project deleted after the form opened says it is gone', async () => {
   const api = fakeApi([past]);
-  open('/projects/1/edit');
+  open('/profile/projects/1/edit');
   await screen.findByRole('heading', { level: 1, name: 'Edit project' });
   await screen.findByRole('button', { name: 'Save' });
   // Someone else deleted it after the form loaded.
@@ -265,12 +265,12 @@ test('saving a project deleted after the form opened says it is gone', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await findLive('alert')).toHaveTextContent('Project not found');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus());
-  expect(window.location.pathname).toBe('/projects/1/edit');
+  expect(window.location.pathname).toBe('/profile/projects/1/edit');
 });
 
 test('clearing the end date of a finished project makes it Ongoing', async () => {
   const api = fakeApi([past]);
-  open('/projects/1/edit');
+  open('/profile/projects/1/edit');
   await screen.findByRole('heading', { level: 1, name: 'Edit project' });
   await screen.findByRole('button', { name: 'Save' });
   type('End date', '');
@@ -282,7 +282,7 @@ test('clearing the end date of a finished project makes it Ongoing', async () =>
 
 test('cancelling the delete dialog keeps the project', async () => {
   const api = fakeApi([past]);
-  open('/projects');
+  open('/profile/projects');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 사내 위키 검색' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this project?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -294,7 +294,7 @@ test('cancelling the delete dialog keeps the project', async () => {
 
 test('confirming the delete removes the project and moves focus to the page title', async () => {
   const api = fakeApi([past]);
-  open('/projects');
+  open('/profile/projects');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 사내 위키 검색' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this project?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -310,7 +310,7 @@ test('confirming the delete removes the project and moves focus to the page titl
 test('a failed delete keeps the dialog open and the row on screen', async () => {
   const api = fakeApi([past]);
   api.failDeletes(503, 'Cannot connect to the database');
-  open('/projects');
+  open('/profile/projects');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 사내 위키 검색' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this project?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -338,7 +338,7 @@ test("a project is linked to a career picked in the form, and the list shows tha
     },
   ];
   const api = fakeApi([]);
-  open('/projects/new');
+  open('/profile/projects/new');
   expect(await screen.findByRole('heading', { level: 1, name: 'Add project' })).toBeInTheDocument();
 
   type('Project name', '결제 리뉴얼');
@@ -359,7 +359,7 @@ test("a project is linked to a career picked in the form, and the list shows tha
 
 test('a skill that is not in the list is added from the form and checked; a known name just gets checked', async () => {
   const api = fakeApi([]);
-  open('/projects/new');
+  open('/profile/projects/new');
   await screen.findByRole('heading', { level: 1, name: 'Add project' });
   await screen.findByRole('checkbox', { name: 'React' });
 

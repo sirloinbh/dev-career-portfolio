@@ -111,7 +111,7 @@ const type = (name: string, value: string) => fireEvent.change(field(name), { ta
 
 test('a new certification with no expiry date is sent as null and listed as No expiry', async () => {
   const api = fakeApi([]);
-  open('/certifications');
+  open('/profile/certifications');
   fireEvent.click(await screen.findByRole('link', { name: 'Add certification' }));
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Add certification' }),
@@ -126,7 +126,7 @@ test('a new certification with no expiry date is sent as null and listed as No e
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Certifications' }),
   ).toBeInTheDocument();
-  expect(window.location.pathname).toBe('/certifications');
+  expect(window.location.pathname).toBe('/profile/certifications');
   expect(api.calls.find((call) => call.method === 'POST')?.body).toEqual({
     name: '정보처리기사',
     issuer: '한국산업인력공단',
@@ -144,7 +144,7 @@ test('a new certification with no expiry date is sent as null and listed as No e
 
 test('the server message is shown under the field it is about, and focus moves there', async () => {
   const api = fakeApi([]);
-  open('/certifications/new');
+  open('/profile/certifications/new');
   await screen.findByRole('heading', { level: 1, name: 'Add certification' });
   type('Certification name', 'TOEIC');
   type('Issuer', 'ETS');
@@ -161,19 +161,19 @@ test('the server message is shown under the field it is about, and focus moves t
   expect(field('Date earned')).not.toHaveAttribute('aria-invalid');
   // The form keeps what was typed.
   expect(field('Certification name')).toHaveValue('TOEIC');
-  expect(window.location.pathname).toBe('/certifications/new');
+  expect(window.location.pathname).toBe('/profile/certifications/new');
 });
 
 test('a certification is edited with its saved values filled in', async () => {
   const api = fakeApi([toeic]);
-  open('/certifications');
+  open('/profile/certifications');
   fireEvent.click(await screen.findByRole('link', { name: 'Edit TOEIC' }));
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Edit certification' }),
   ).toBeInTheDocument();
   // The heading shows while the item loads; the fields come with the form.
   await screen.findByRole('button', { name: 'Save' });
-  expect(window.location.pathname).toBe('/certifications/1/edit');
+  expect(window.location.pathname).toBe('/profile/certifications/1/edit');
   expect(field('Certification name')).toHaveValue('TOEIC');
   expect(field('Issuer')).toHaveValue('ETS');
   expect(field('Date earned')).toHaveValue('2025-03-09');
@@ -194,7 +194,7 @@ test('a certification is edited with its saved values filled in', async () => {
 
 test('clearing the expiry date makes the certification No expiry', async () => {
   const api = fakeApi([toeic]);
-  open('/certifications/1/edit');
+  open('/profile/certifications/1/edit');
   await screen.findByRole('heading', { level: 1, name: 'Edit certification' });
   await screen.findByRole('button', { name: 'Save' });
   type('Expiry date', '');
@@ -208,7 +208,7 @@ test('clearing the expiry date makes the certification No expiry', async () => {
 
 test('editing a certification at a malformed address says the address is not valid', async () => {
   const api = fakeApi([toeic]);
-  open('/certifications/abc/edit');
+  open('/profile/certifications/abc/edit');
   expect(await findLive('alert')).toHaveTextContent('This address is not valid');
   expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   expect(screen.queryByText(/not found/i)).not.toBeInTheDocument();
@@ -217,7 +217,7 @@ test('editing a certification at a malformed address says the address is not val
 
 test('cancelling the delete dialog keeps the certification', async () => {
   const api = fakeApi([toeic]);
-  open('/certifications');
+  open('/profile/certifications');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete TOEIC' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this certification?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -229,7 +229,7 @@ test('cancelling the delete dialog keeps the certification', async () => {
 
 test('confirming the delete removes the certification and moves focus to the page title', async () => {
   const api = fakeApi([toeic]);
-  open('/certifications');
+  open('/profile/certifications');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete TOEIC' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this certification?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -247,7 +247,7 @@ test('confirming the delete removes the certification and moves focus to the pag
 test('a failed delete keeps the dialog open and the row on screen', async () => {
   const api = fakeApi([toeic]);
   api.failDeletes(503, 'Cannot connect to the database');
-  open('/certifications');
+  open('/profile/certifications');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete TOEIC' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this certification?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -260,7 +260,7 @@ test('a failed delete keeps the dialog open and the row on screen', async () => 
 
 test('a half-typed expiry date is sent as text the server refuses, not as never expiring', async () => {
   const api = fakeApi([]);
-  open('/certifications/new');
+  open('/profile/certifications/new');
   await screen.findByRole('heading', { level: 1, name: 'Add certification' });
   type('Certification name', 'TOEIC');
   type('Issuer', 'ETS');
@@ -282,7 +282,7 @@ test('a half-typed expiry date is sent as text the server refuses, not as never 
 test('a row that is already gone (404) counts as deleted', async () => {
   const api = fakeApi([toeic]);
   api.failDeletes(404, 'Certification not found');
-  open('/certifications');
+  open('/profile/certifications');
   await screen.findByRole('listitem', { name: 'TOEIC' });
   // Someone else deleted it after the list loaded.
   api.store.splice(0, 1);
@@ -301,7 +301,7 @@ test('a row that is already gone (404) counts as deleted', async () => {
 test('the form can be filled and saved with Tab and Enter alone', async () => {
   const api = fakeApi([]);
   const user = userEvent.setup();
-  open('/certifications/new');
+  open('/profile/certifications/new');
   await screen.findByRole('heading', { level: 1, name: 'Add certification' });
   // Start from the back link just above the form, as a keyboard user would.
   screen.getByRole('link', { name: 'Certification list' }).focus();
@@ -339,7 +339,7 @@ test('the form can be filled and saved with Tab and Enter alone', async () => {
 // What the Tab and Enter test relies on, checked directly so a failure says which part broke.
 test('the form is built for keyboard use: native controls in order and a submit button', async () => {
   fakeApi([]);
-  open('/certifications/new');
+  open('/profile/certifications/new');
   await screen.findByRole('heading', { level: 1, name: 'Add certification' });
   const inputs = [
     'Certification name',

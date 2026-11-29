@@ -109,7 +109,7 @@ const type = (name: string, value: string) => fireEvent.change(field(name), { ta
 
 test('a new career with no end date is sent as a job still held and listed as Current', async () => {
   const api = fakeApi([]);
-  open('/careers');
+  open('/profile/careers');
   fireEvent.click(await screen.findByRole('link', { name: 'Add career' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Add career' })).toBeInTheDocument();
 
@@ -121,7 +121,7 @@ test('a new career with no end date is sent as a job still held and listed as Cu
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Career' })).toBeInTheDocument();
-  expect(window.location.pathname).toBe('/careers');
+  expect(window.location.pathname).toBe('/profile/careers');
   expect(api.calls.find((call) => call.method === 'POST')?.body).toEqual({
     company: '구름데이터',
     department: '',
@@ -140,7 +140,7 @@ test('a new career with no end date is sent as a job still held and listed as Cu
 
 test('the server message is shown under the field it is about, and focus moves there', async () => {
   const api = fakeApi([]);
-  open('/careers/new');
+  open('/profile/careers/new');
   await screen.findByRole('heading', { level: 1, name: 'Add career' });
   type('Company', '한빛소프트');
   type('Start date', '2023-03-02');
@@ -156,17 +156,17 @@ test('the server message is shown under the field it is about, and focus moves t
   expect(field('Start date')).not.toHaveAttribute('aria-invalid');
   // The form keeps what was typed.
   expect(field('Company')).toHaveValue('한빛소프트');
-  expect(window.location.pathname).toBe('/careers/new');
+  expect(window.location.pathname).toBe('/profile/careers/new');
 });
 
 test('a career is edited with its saved values filled in', async () => {
   const api = fakeApi([past]);
-  open('/careers');
+  open('/profile/careers');
   fireEvent.click(await screen.findByRole('link', { name: 'Edit 한빛소프트' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Edit career' })).toBeInTheDocument();
   // The heading shows while the item loads; the fields come with the form.
   await screen.findByRole('button', { name: 'Save' });
-  expect(window.location.pathname).toBe('/careers/1/edit');
+  expect(window.location.pathname).toBe('/profile/careers/1/edit');
   expect(field('Company')).toHaveValue('한빛소프트');
   expect(field('Employment type')).toHaveValue('full_time');
   expect(field('End date')).toHaveValue('2023-12-29');
@@ -183,7 +183,7 @@ test('a career is edited with its saved values filled in', async () => {
 
 test('clearing the end date of a past job makes it Current', async () => {
   const api = fakeApi([past]);
-  open('/careers/1/edit');
+  open('/profile/careers/1/edit');
   await screen.findByRole('heading', { level: 1, name: 'Edit career' });
   await screen.findByRole('button', { name: 'Save' });
   type('End date', '');
@@ -195,7 +195,7 @@ test('clearing the end date of a past job makes it Current', async () => {
 
 test('cancelling the delete dialog keeps the career', async () => {
   const api = fakeApi([past]);
-  open('/careers');
+  open('/profile/careers');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 한빛소프트' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this career?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -207,7 +207,7 @@ test('cancelling the delete dialog keeps the career', async () => {
 
 test('confirming the delete removes the career and moves focus to the page title', async () => {
   const api = fakeApi([past]);
-  open('/careers');
+  open('/profile/careers');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 한빛소프트' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this career?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -223,7 +223,7 @@ test('confirming the delete removes the career and moves focus to the page title
 test('a failed delete keeps the dialog open and the row on screen', async () => {
   const api = fakeApi([past]);
   api.failDeletes(503, 'Cannot connect to the database');
-  open('/careers');
+  open('/profile/careers');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 한빛소프트' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this career?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -237,7 +237,7 @@ test('a failed delete keeps the dialog open and the row on screen', async () => 
 test('a row that is already gone (404) counts as deleted', async () => {
   const api = fakeApi([past]);
   api.failDeletes(404, 'Career not found');
-  open('/careers');
+  open('/profile/careers');
   await screen.findByRole('listitem', { name: '한빛소프트' });
   // Someone else deleted it after the list loaded.
   api.store.splice(0, 1);
@@ -252,7 +252,7 @@ test('a row that is already gone (404) counts as deleted', async () => {
 
 test('a half-typed end date is sent as text the server refuses, not as a job still held', async () => {
   const api = fakeApi([]);
-  open('/careers/new');
+  open('/profile/careers/new');
   await screen.findByRole('heading', { level: 1, name: 'Add career' });
   type('Company', '한빛소프트');
   type('Start date', '2023-03-02');

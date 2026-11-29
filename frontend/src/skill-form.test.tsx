@@ -99,7 +99,7 @@ const level = (name: RegExp) => screen.getByRole('radio', { name });
 
 test('a new skill is sent with its category and chosen proficiency, and listed', async () => {
   const api = fakeApi([]);
-  open('/skills');
+  open('/profile/skills');
   fireEvent.click(await screen.findByRole('link', { name: 'Add skill' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Add skill' })).toBeInTheDocument();
 
@@ -125,7 +125,7 @@ test('a new skill is sent with its category and chosen proficiency, and listed',
 
 test('the five steps each say what they mean, and none is chosen for a new skill', async () => {
   fakeApi([]);
-  open('/skills/new');
+  open('/profile/skills/new');
   await screen.findByRole('heading', { level: 1, name: 'Add skill' });
   const group = screen.getByRole('group', { name: 'Proficiency' });
   const radios = within(group).getAllByRole('radio');
@@ -141,7 +141,7 @@ test('the five steps each say what they mean, and none is chosen for a new skill
 
 test('choosing any proficiency step removes the proficiency message', async () => {
   const api = fakeApi([]);
-  open('/skills/new');
+  open('/profile/skills/new');
   await screen.findByRole('heading', { level: 1, name: 'Add skill' });
   api.refuseNext(
     400,
@@ -158,7 +158,7 @@ test('choosing any proficiency step removes the proficiency message', async () =
 
 test('no proficiency chosen: the server message is tied to the steps and focus goes to the first', async () => {
   const api = fakeApi([]);
-  open('/skills/new');
+  open('/profile/skills/new');
   await screen.findByRole('heading', { level: 1, name: 'Add skill' });
   fireEvent.change(field('Skill name'), { target: { value: 'Rust' } });
   api.refuseNext(
@@ -182,7 +182,7 @@ test('no proficiency chosen: the server message is tied to the steps and focus g
 
 test('a taken name (409) is shown under the name field, not as a general error', async () => {
   const api = fakeApi([go]);
-  open('/skills/new');
+  open('/profile/skills/new');
   await screen.findByRole('heading', { level: 1, name: 'Add skill' });
   fireEvent.change(field('Skill name'), { target: { value: 'go' } });
   fireEvent.click(level(/^2 · /));
@@ -196,7 +196,7 @@ test('a taken name (409) is shown under the name field, not as a general error',
 
 test('the generic unique-violation 409 is shown under the skill name', async () => {
   const api = fakeApi([]);
-  open('/skills/new');
+  open('/profile/skills/new');
   await screen.findByRole('heading', { level: 1, name: 'Add skill' });
   // The only unique value of a skill is its name (backend/src/standard/http.ts answers this for 23505).
   api.refuseNext(409, 'This item already exists');
@@ -208,12 +208,12 @@ test('the generic unique-violation 409 is shown under the skill name', async () 
 
 test('a skill is edited with its saved values filled in', async () => {
   const api = fakeApi([go]);
-  open('/skills');
+  open('/profile/skills');
   fireEvent.click(await screen.findByRole('link', { name: 'Edit Go' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Edit skill' })).toBeInTheDocument();
   // The heading shows while the item loads; the fields come with the form.
   await screen.findByRole('button', { name: 'Save' });
-  expect(window.location.pathname).toBe('/skills/1/edit');
+  expect(window.location.pathname).toBe('/profile/skills/1/edit');
   expect(field('Skill name')).toHaveValue('Go');
   expect(field('Category')).toHaveValue('language');
   expect(level(/^3 · /)).toBeChecked();
@@ -237,7 +237,7 @@ test('a skill is edited with its saved values filled in', async () => {
 
 test('cancelling the delete dialog keeps the skill', async () => {
   const api = fakeApi([go]);
-  open('/skills');
+  open('/profile/skills');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete Go' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this skill?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -249,7 +249,7 @@ test('cancelling the delete dialog keeps the skill', async () => {
 
 test('confirming the delete removes the skill and moves focus to the page title', async () => {
   const api = fakeApi([go]);
-  open('/skills');
+  open('/profile/skills');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete Go' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this skill?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -265,7 +265,7 @@ test('confirming the delete removes the skill and moves focus to the page title'
 test('a failed delete keeps the dialog open and the row on screen', async () => {
   const api = fakeApi([go]);
   api.failDeletes(503, 'Cannot connect to the database');
-  open('/skills');
+  open('/profile/skills');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete Go' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this skill?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));

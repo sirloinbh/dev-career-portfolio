@@ -1,18 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
-  Award,
-  Briefcase,
   CalendarCheck,
   FileText,
   FileUser,
-  FolderKanban,
-  GraduationCap,
   History,
   LayoutDashboard,
   Link2,
   Settings2,
   Share2,
-  Wrench,
+  UserRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, generatePath, Navigate, Route, Routes } from 'react-router';
@@ -33,6 +29,8 @@ import type { EducationPaths } from './education-data';
 import { EditEducation, EducationList, NewEducation } from './educations';
 import type { Health } from './health';
 import { createQueryClient } from './lib/query';
+import { legacyRedirects, profilePages } from './profile-pages';
+import { ProfileLayout, RedirectTo } from './profile-tabs';
 import type { ProjectPaths } from './project-data';
 import { EditProject, NewProject, ProjectList } from './projects';
 import { ResumeScreen } from './resume';
@@ -50,21 +48,22 @@ import { TodayPage } from './today';
 const pages = {
   today: '/',
   dashboard: '/dashboard',
-  educations: '/educations',
-  newEducation: '/educations/new',
-  editEducation: '/educations/:id/edit',
-  careers: '/careers',
-  newCareer: '/careers/new',
-  editCareer: '/careers/:id/edit',
-  projects: '/projects',
-  newProject: '/projects/new',
-  editProject: '/projects/:id/edit',
-  skills: '/skills',
-  newSkill: '/skills/new',
-  editSkill: '/skills/:id/edit',
-  certifications: '/certifications',
-  newCertification: '/certifications/new',
-  editCertification: '/certifications/:id/edit',
+  profile: profilePages.profile,
+  educations: profilePages.educations,
+  newEducation: profilePages.newEducation,
+  editEducation: profilePages.editEducation,
+  careers: profilePages.careers,
+  newCareer: profilePages.newCareer,
+  editCareer: profilePages.editCareer,
+  projects: profilePages.projects,
+  newProject: profilePages.newProject,
+  editProject: profilePages.editProject,
+  skills: profilePages.skills,
+  newSkill: profilePages.newSkill,
+  editSkill: profilePages.editSkill,
+  certifications: profilePages.certifications,
+  newCertification: profilePages.newCertification,
+  editCertification: profilePages.editCertification,
   applications: '/applications',
   newApplication: '/applications/new',
   applicationQuestions: '/applications/:id',
@@ -135,11 +134,8 @@ const timelinePaths: TimelinePaths = {
 // Main menu (LNB) items, in display order.
 const nav: NavItem[] = [
   { to: pages.today, label: 'Today', icon: CalendarCheck },
-  { to: pages.educations, label: 'Education', icon: GraduationCap },
-  { to: pages.careers, label: 'Career', icon: Briefcase },
-  { to: pages.projects, label: 'Projects', icon: FolderKanban },
-  { to: pages.skills, label: 'Skills', icon: Wrench },
-  { to: pages.certifications, label: 'Certifications', icon: Award },
+  // One item for the five profile tabs; it is marked on every address under /profile (#293).
+  { to: pages.profile, label: 'Profile', icon: UserRound },
   { to: pages.timeline, label: 'Timeline', icon: History },
   { to: pages.applications, label: 'Cover letters', icon: FileText },
   { to: pages.resume, label: 'Resume', icon: FileUser },
@@ -196,30 +192,40 @@ function PrivateApp() {
               element={<DashboardScreen paths={dashboardPaths} health={health} />}
             />
             <Route path={pages.timeline} element={<TimelinePage paths={timelinePaths} />} />
-            <Route path={pages.educations} element={<EducationList paths={educationPaths} />} />
-            <Route path={pages.newEducation} element={<NewEducation paths={educationPaths} />} />
-            <Route path={pages.editEducation} element={<EditEducation paths={educationPaths} />} />
-            <Route path={pages.careers} element={<CareerList paths={careerPaths} />} />
-            <Route path={pages.newCareer} element={<NewCareer paths={careerPaths} />} />
-            <Route path={pages.editCareer} element={<EditCareer paths={careerPaths} />} />
-            <Route path={pages.projects} element={<ProjectList paths={projectPaths} />} />
-            <Route path={pages.newProject} element={<NewProject paths={projectPaths} />} />
-            <Route path={pages.editProject} element={<EditProject paths={projectPaths} />} />
-            <Route path={pages.skills} element={<SkillList paths={skillPaths} />} />
-            <Route path={pages.newSkill} element={<NewSkill paths={skillPaths} />} />
-            <Route path={pages.editSkill} element={<EditSkill paths={skillPaths} />} />
-            <Route
-              path={pages.certifications}
-              element={<CertificationList paths={certificationPaths} />}
-            />
-            <Route
-              path={pages.newCertification}
-              element={<NewCertification paths={certificationPaths} />}
-            />
-            <Route
-              path={pages.editCertification}
-              element={<EditCertification paths={certificationPaths} />}
-            />
+            {/* Old top-level addresses move to the Profile area, keeping the id and the search (#293). */}
+            <Route path={pages.profile} element={<Navigate to={pages.educations} replace />} />
+            {legacyRedirects.map(([from, to]) => (
+              <Route key={from} path={from} element={<RedirectTo to={to} />} />
+            ))}
+            <Route element={<ProfileLayout />}>
+              <Route path={pages.educations} element={<EducationList paths={educationPaths} />} />
+              <Route path={pages.newEducation} element={<NewEducation paths={educationPaths} />} />
+              <Route
+                path={pages.editEducation}
+                element={<EditEducation paths={educationPaths} />}
+              />
+              <Route path={pages.careers} element={<CareerList paths={careerPaths} />} />
+              <Route path={pages.newCareer} element={<NewCareer paths={careerPaths} />} />
+              <Route path={pages.editCareer} element={<EditCareer paths={careerPaths} />} />
+              <Route path={pages.projects} element={<ProjectList paths={projectPaths} />} />
+              <Route path={pages.newProject} element={<NewProject paths={projectPaths} />} />
+              <Route path={pages.editProject} element={<EditProject paths={projectPaths} />} />
+              <Route path={pages.skills} element={<SkillList paths={skillPaths} />} />
+              <Route path={pages.newSkill} element={<NewSkill paths={skillPaths} />} />
+              <Route path={pages.editSkill} element={<EditSkill paths={skillPaths} />} />
+              <Route
+                path={pages.certifications}
+                element={<CertificationList paths={certificationPaths} />}
+              />
+              <Route
+                path={pages.newCertification}
+                element={<NewCertification paths={certificationPaths} />}
+              />
+              <Route
+                path={pages.editCertification}
+                element={<EditCertification paths={certificationPaths} />}
+              />
+            </Route>
             <Route
               path={pages.applications}
               element={<ApplicationList paths={applicationPaths} />}

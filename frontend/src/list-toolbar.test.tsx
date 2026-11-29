@@ -47,7 +47,7 @@ test('careers: search in Korean, filter by employment type, sort, and keep it in
     { ...base, id: 2, company: 'Acme', employmentType: 'intern', startDate: '2018-01-01' },
     { ...base, id: 3, company: 'Beta', employmentType: 'full_time', startDate: '2020-01-01' },
   ]);
-  open('/careers');
+  open('/profile/careers');
   const list = await screen.findByRole('list', { name: 'Career list' });
   expect(titles(list)).toEqual(['한빛소프트', 'Acme', 'Beta']);
 
@@ -88,7 +88,7 @@ test('a reload keeps the choices: the URL query is read on open', async () => {
       achievements: null,
     },
   ]);
-  open('/careers?sort=company');
+  open('/profile/careers?sort=company');
   const list = await screen.findByRole('list', { name: 'Career list' });
   expect(titles(list)).toEqual(['Abe', 'Zed']);
   expect(screen.getByLabelText('Sort by')).toHaveValue('company');
@@ -108,7 +108,7 @@ test('no match shows a message with a way back; an empty list shows no toolbar',
       achievements: null,
     },
   ]);
-  open('/careers');
+  open('/profile/careers');
   await screen.findByRole('list', { name: 'Career list' });
   fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'zzz' } });
   expect(screen.getByRole('heading', { name: 'No entries match' })).toBeInTheDocument();
@@ -131,7 +131,7 @@ test('educations: filter by status and sort by school', async () => {
     { ...base, id: 2, school: 'Alpha U', status: 'graduated', startDate: '2015-03-02' },
     { ...base, id: 3, school: 'Mid U', status: 'graduated', startDate: '2010-03-02' },
   ]);
-  open('/educations');
+  open('/profile/educations');
   await screen.findByRole('list', { name: 'Education list' });
   choose('Status', 'graduated');
   choose('Sort by', 'school');
@@ -156,7 +156,7 @@ test('projects: the year filter offers the years the projects ran in', async () 
     { ...base, id: 1, name: 'Old one', startDate: '2019-05-01', endDate: '2019-09-01' },
     { ...base, id: 2, name: 'New one', startDate: '2021-05-01', endDate: '2021-09-01' },
   ]);
-  open('/projects');
+  open('/profile/projects');
   await screen.findByRole('list', { name: 'Project list' });
   expect(
     within(screen.getByLabelText('Year'))
@@ -197,7 +197,7 @@ test('skills: filter by category and sort inside the groups', async () => {
       usedMonths: 0,
     },
   ]);
-  open('/skills');
+  open('/profile/skills');
   await screen.findByRole('heading', { level: 2, name: 'Language 2 entries' });
   choose('Sort by', 'weakest');
   const group = screen.getByRole('heading', { level: 2, name: 'Language 2 entries' })
@@ -219,7 +219,7 @@ test('certifications: filter by status on the service date and sort by expiry', 
     { ...base, id: 2, name: 'Soon', expiryDate: '2026-12-01' },
     { ...base, id: 3, name: 'Past', expiryDate: '2026-11-02' },
   ]);
-  open('/certifications');
+  open('/profile/certifications');
   await screen.findByRole('list', { name: 'Certification list' });
   choose('Status', 'expired');
   expect(titles(screen.getByRole('list', { name: 'Certification list' }))).toEqual(['Past']);

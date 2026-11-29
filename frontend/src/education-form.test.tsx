@@ -108,7 +108,7 @@ const type = (name: string, value: string) => fireEvent.change(field(name), { ta
 
 test('a new education is sent to the API and appears in the list', async () => {
   const api = fakeApi([]);
-  open('/educations');
+  open('/profile/educations');
   fireEvent.click(await screen.findByRole('link', { name: 'Add education' }));
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Add education' }),
@@ -121,7 +121,7 @@ test('a new education is sent to the API and appears in the list', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Education' })).toBeInTheDocument();
-  expect(window.location.pathname).toBe('/educations');
+  expect(window.location.pathname).toBe('/profile/educations');
   expect(api.calls.find((call) => call.method === 'POST')?.body).toEqual({
     school: '한빛대학교 소프트웨어대학원',
     major: '',
@@ -141,7 +141,7 @@ test('a new education is sent to the API and appears in the list', async () => {
 
 test('the server message is shown under the field it is about, and focus moves there', async () => {
   const api = fakeApi([]);
-  open('/educations/new');
+  open('/profile/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
   type('School', '한빛대학교');
   type('Enrollment date', '2019-03-02');
@@ -159,12 +159,12 @@ test('the server message is shown under the field it is about, and focus moves t
   expect(field('Enrollment date')).not.toHaveAttribute('aria-invalid');
   // The form keeps what was typed.
   expect(field('School')).toHaveValue('한빛대학교');
-  expect(window.location.pathname).toBe('/educations/new');
+  expect(window.location.pathname).toBe('/profile/educations/new');
 });
 
 test('a half-typed graduation date is sent as text the server refuses, not as no date', async () => {
   const api = fakeApi([]);
-  open('/educations/new');
+  open('/profile/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
   // A browser reads an unfinished date ("2019-02-__") as '' and flags it as bad input.
   Object.defineProperty(field('Graduation date'), 'validity', { value: { badInput: true } });
@@ -177,7 +177,7 @@ test('a half-typed graduation date is sent as text the server refuses, not as no
 
 test('choosing Enrolled drops a half-typed graduation date instead of sending it', async () => {
   const api = fakeApi([]);
-  open('/educations/new');
+  open('/profile/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
   // A disabled date input still reports its unfinished parts as bad input.
   Object.defineProperty(field('Graduation date'), 'validity', { value: { badInput: true } });
@@ -193,7 +193,7 @@ test('choosing Enrolled drops a half-typed graduation date instead of sending it
 
 test('choosing Enrolled clears and locks the graduation date', async () => {
   fakeApi([]);
-  open('/educations/new');
+  open('/profile/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
   type('Graduation date', '2019-02-20');
   fireEvent.change(field('Status'), { target: { value: 'enrolled' } });
@@ -203,14 +203,14 @@ test('choosing Enrolled clears and locks the graduation date', async () => {
 
 test('an education is edited with its saved values filled in', async () => {
   const api = fakeApi([university]);
-  open('/educations');
+  open('/profile/educations');
   fireEvent.click(await screen.findByRole('link', { name: 'Edit 한빛대학교' }));
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Edit education' }),
   ).toBeInTheDocument();
   // The heading shows while the item loads; the fields come with the form.
   await screen.findByRole('button', { name: 'Save' });
-  expect(window.location.pathname).toBe('/educations/1/edit');
+  expect(window.location.pathname).toBe('/profile/educations/1/edit');
   expect(field('School')).toHaveValue('한빛대학교');
   expect(field('GPA')).toHaveValue('3.75');
   expect(field('Maximum GPA')).toHaveValue('4.5');
@@ -226,7 +226,7 @@ test('an education is edited with its saved values filled in', async () => {
 
 test('cancelling the delete dialog keeps the education', async () => {
   const api = fakeApi([university]);
-  open('/educations');
+  open('/profile/educations');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 한빛대학교' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this education?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -237,7 +237,7 @@ test('cancelling the delete dialog keeps the education', async () => {
 
 test('confirming the delete removes the education and moves focus to the page title', async () => {
   const api = fakeApi([university]);
-  open('/educations');
+  open('/profile/educations');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 한빛대학교' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this education?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -254,7 +254,7 @@ test('confirming the delete removes the education and moves focus to the page ti
 test('a failed delete keeps the dialog open and the row on screen', async () => {
   const api = fakeApi([university]);
   api.failDeletes(503, 'Cannot connect to the database');
-  open('/educations');
+  open('/profile/educations');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 한빛대학교' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this education?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -268,7 +268,7 @@ test('a failed delete keeps the dialog open and the row on screen', async () => 
 test('a row that is already gone (404) counts as deleted', async () => {
   const api = fakeApi([university]);
   api.failDeletes(404, 'Education not found');
-  open('/educations');
+  open('/profile/educations');
   await screen.findByRole('listitem', { name: '한빛대학교' });
   // Someone else deleted it after the list loaded.
   api.store.splice(0, 1);
@@ -281,7 +281,7 @@ test('a row that is already gone (404) counts as deleted', async () => {
 
 test('text that is not a number reaches the server as typed', async () => {
   const api = fakeApi([]);
-  open('/educations/new');
+  open('/profile/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
   type('GPA', '3..5');
   type('Maximum GPA', '4.5');
@@ -296,7 +296,7 @@ test('text that is not a number reaches the server as typed', async () => {
 
 test('a GPA without its maximum shows the error under Maximum GPA', async () => {
   const api = fakeApi([]);
-  open('/educations/new');
+  open('/profile/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
   type('GPA', '3.5');
   api.refuseNext(validation(['gpaScale', 'Maximum GPA is required when GPA is entered']));
@@ -311,7 +311,7 @@ test('a GPA without its maximum shows the error under Maximum GPA', async () => 
 
 test('choosing Enrolled also clears a message about the graduation date', async () => {
   const api = fakeApi([]);
-  open('/educations/new');
+  open('/profile/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
   type('Graduation date', '2015-02-20');
   api.refuseNext(

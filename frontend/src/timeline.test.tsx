@@ -92,15 +92,15 @@ test('the menu leads to the timeline, which shows every kind newest first with p
   // Each entry links to its edit screen.
   expect(screen.getByRole('link', { name: 'Edit Hanbit Soft' })).toHaveAttribute(
     'href',
-    '/careers/1/edit',
+    '/profile/careers/1/edit',
   );
   expect(screen.getByRole('link', { name: 'Edit Payments' })).toHaveAttribute(
     'href',
-    '/projects/7/edit',
+    '/profile/projects/7/edit',
   );
   expect(screen.getByRole('link', { name: 'Edit Test U' })).toHaveAttribute(
     'href',
-    '/educations/3/edit',
+    '/profile/educations/3/edit',
   );
   expect(within(menu).getByRole('link', { name: 'Timeline' })).toHaveAttribute(
     'aria-current',

@@ -50,7 +50,7 @@ const groupList = (heading: string) =>
   ).getByRole('list');
 
 function openSkills() {
-  window.history.replaceState(null, '', '/skills');
+  window.history.replaceState(null, '', '/profile/skills');
   render(<App />);
 }
 
@@ -59,10 +59,17 @@ test('the main menu leads to the skill list', async () => {
   window.history.replaceState(null, '', '/');
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
-  fireEvent.click(within(menu).getByRole('link', { name: 'Skills' }));
-  expect(window.location.pathname).toBe('/skills');
+  // One Profile item opens the first tab; the other areas are tabs above the list (#293).
+  fireEvent.click(within(menu).getByRole('link', { name: 'Profile' }));
+  const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
+  fireEvent.click(within(tabs).getByRole('link', { name: 'Skills' }));
+  expect(window.location.pathname).toBe('/profile/skills');
   expect(await screen.findByRole('heading', { level: 1, name: 'Skills' })).toBeInTheDocument();
-  expect(within(menu).getByRole('link', { name: 'Skills' })).toHaveAttribute(
+  expect(within(menu).getByRole('link', { name: 'Profile' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(within(tabs).getByRole('link', { name: 'Skills' })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -120,7 +127,7 @@ test('the Level view groups every skill under one level with its meaning, Expert
 
 test('the Level view is restored from the address and the default stays by category', async () => {
   serve({ status: 200, body: { skills: [typescript, postgres] } });
-  window.history.replaceState(null, '', '/skills?group=level');
+  window.history.replaceState(null, '', '/profile/skills?group=level');
   render(<App />);
   expect(await screen.findByRole('heading', { level: 2, name: /^Expert/ })).toBeInTheDocument();
   expect(screen.getByLabelText('Group by')).toHaveValue('level');

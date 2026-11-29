@@ -51,7 +51,7 @@ function serve(educations: { status: number; body: object } | 'offline') {
 }
 
 function openEducations() {
-  window.history.replaceState(null, '', '/educations');
+  window.history.replaceState(null, '', '/profile/educations');
   render(<App />);
 }
 
@@ -59,10 +59,17 @@ test('the main menu leads to the education list', async () => {
   serve({ status: 200, body: { educations: [] } });
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
-  fireEvent.click(within(menu).getByRole('link', { name: 'Education' }));
-  expect(window.location.pathname).toBe('/educations');
+  // One Profile item opens the first tab; the other areas are tabs above the list (#293).
+  fireEvent.click(within(menu).getByRole('link', { name: 'Profile' }));
+  const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
+  fireEvent.click(within(tabs).getByRole('link', { name: 'Education' }));
+  expect(window.location.pathname).toBe('/profile/educations');
   expect(await screen.findByRole('heading', { level: 1, name: 'Education' })).toBeInTheDocument();
-  expect(within(menu).getByRole('link', { name: 'Education' })).toHaveAttribute(
+  expect(within(menu).getByRole('link', { name: 'Profile' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(within(tabs).getByRole('link', { name: 'Education' })).toHaveAttribute(
     'aria-current',
     'page',
   );
