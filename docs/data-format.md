@@ -24,6 +24,7 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
     "application_projects": [],
     "attachments": [],
     "application_forms": [],
+    "resume_drafts": [],
     "branding_links": []
   }
 }
@@ -34,6 +35,7 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 - Attachments (#227): the `attachments` table is exported like any other, except that the `data` column (the file's bytes, `bytea`) is written as **base64 text**, so one export file restores every uploaded file. On import, `data` must be valid base64 text (anything else is a 400) and is turned back into bytes. Each file is at most 5 MB (about 6.7 MB as base64).
 - Application forms (#301): the `application_forms` table (uploaded form file, its extracted or pasted text, optional `application_id`) is exported like attachments: `data` is base64 text and must be valid base64 on import. A form's `application_id` stays as it is, so the link survives the round trip.
 - Branding links (#298): `branding_links` is exported like any other table (`platform`, `label`, `url`, `sort_order`).
+- Resume drafts (#304): `resume_drafts` holds the saved AI draft of a form, one row per question (`application_form_id`, `position`, `question`, `answer`, `ai_written`). It is exported like any other table and comes after `application_forms`.
 - Text is UTF-8 JSON, so Korean text survives unchanged.
 
 ## What is not in the file

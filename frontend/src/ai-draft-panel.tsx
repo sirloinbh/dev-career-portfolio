@@ -10,13 +10,41 @@ import {
 } from './ai-draft';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
+import { useRefreshList } from './list-query';
+import {
+  maxDraftBlocks,
+  resumeDraftApi,
+  type ResumeDraftBlock,
+  resumeDraftPath,
+  useResumeDraft,
+} from './resume-draft-data';
+import { ResumeDraftEditor } from './resume-draft-editor';
 
 // "Draft with AI" for one uploaded form (#303): streams an answer per question from the form's text and shows it
 // below. Nothing is saved here; the notice says so.
 
+/** The finished answer as draft blocks: at most the server's ten, each marked as AI-written. */
+function toBlocks(text: string): ResumeDraftBlock[] {
+  return splitDraft(text)
+    .slice(0, maxDraftBlocks)
+    .map((block, index) => ({
+      question: block.question || `Answer ${String(index + 1)}`,
+      answer: block.answer,
+      aiWritten: true,
+    }));
+}
+
 type Status = 'idle' | 'running' | 'done' | 'failed';
 
-export function AiDraftPanel({ formText, stream }: { formText: string; stream?: DraftStream }) {
+export function AiDraftPanel({
+  formId,
+  formText,
+  stream,
+}: {
+  formId: number;
+  formText: string;
+  stream?: DraftStream;
+}) {
   // The default is read once: it depends only on the address.
   const source = useMemo(() => stream ?? defaultDraftStream(), [stream]);
   const [status, setStatus] = useState<Status>('idle');
@@ -24,6 +52,13 @@ export function AiDraftPanel({ formText, stream }: { formText: string; stream?: 
   const [tools, setTools] = useState<string[]>([]);
   const [problem, setProblem] = useState('');
   const abort = useRef<AbortController | null>(null);
+  const savedDraft = useResumeDraft(formId);
+  const refreshSaved = useRefreshList(resumeDraftPath(formId));
+  // The blocks of a draft that finished streaming and is not saved yet; null shows the saved draft instead.
+  const [generated, setGenerated] = useState<{ run: number; blocks: ResumeDraftBlock[] } | null>(
+    null,
+  );
+  const runs = useRef(0);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -33,6 +68,7 @@ export function AiDraftPanel({ formText, stream }: { formText: string; stream?: 
     const controller = new AbortController();
     abort.current = controller;
     setStatus('running');
+    setGenerated(null);
     setText('');
     setTools([]);
     setProblem('');
@@ -51,6 +87,8 @@ export function AiDraftPanel({ formText, stream }: { formText: string; stream?: 
       if (controller.signal.aborted) return;
       if (received.trim() === '')
         throw new DraftError('The AI service sent an empty answer. Try again.');
+      runs.current += 1;
+      setGenerated({ run: runs.current, blocks: toBlocks(received) });
       setStatus('done');
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -67,6 +105,7 @@ export function AiDraftPanel({ formText, stream }: { formText: string; stream?: 
   };
 
   const blocks = splitDraft(text);
+  const savedBlocks = savedDraft.data?.blocks ?? [];
   const hasText = formText.trim() !== '';
 
   return (
@@ -117,7 +156,7 @@ export function AiDraftPanel({ formText, stream }: { formText: string; stream?: 
           </Button>
         </div>
       ) : null}
-      {blocks.length > 0 ? (
+      {(status === 'running' || status === 'failed') && blocks.length > 0 ? (
         <article aria-label="AI draft" className="flex flex-col gap-3 rounded-xl border p-3">
           <p className="text-caption break-keep text-muted-foreground">
             {status === 'failed'
@@ -134,6 +173,38 @@ export function AiDraftPanel({ formText, stream }: { formText: string; stream?: 
             </div>
           ))}
         </article>
+      ) : null}
+      {status !== 'running' && status !== 'failed' && generated ? (
+        <ResumeDraftEditor
+          key={`generated-${String(generated.run)}`}
+          initial={generated.blocks}
+          saved={undefined}
+          savedAt={undefined}
+          stream={source}
+          onSave={async (next) => {
+            await resumeDraftApi.save(formId, next);
+            await refreshSaved();
+            setGenerated(null);
+          }}
+          onDelete={undefined}
+        />
+      ) : null}
+      {status !== 'running' && status !== 'failed' && !generated && savedBlocks.length > 0 ? (
+        <ResumeDraftEditor
+          key={`saved-${savedBlocks.map((b) => b.updatedAt).join()}`}
+          initial={savedBlocks}
+          saved={savedBlocks}
+          savedAt={savedBlocks[0]?.updatedAt}
+          stream={source}
+          onSave={async (next) => {
+            await resumeDraftApi.save(formId, next);
+            await refreshSaved();
+          }}
+          onDelete={async () => {
+            await resumeDraftApi.remove(formId);
+            await refreshSaved();
+          }}
+        />
       ) : null}
     </section>
   );

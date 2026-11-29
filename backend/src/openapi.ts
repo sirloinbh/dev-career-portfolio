@@ -12,6 +12,7 @@ import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
 import { interviewInput } from './routes/interviews.js';
 import { projectInput } from './routes/projects.js';
+import { resumeDraftInput } from './routes/resume-drafts.js';
 import { searchQuery } from './routes/search.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
@@ -228,6 +229,19 @@ export const operations: Record<string, Operation> = {
     summary: 'Download the uploaded form file',
     status: [200, 400, 404],
     produces: 'application/pdf, image/png, image/jpeg or image/webp',
+  },
+  'GET /api/application-forms/:id/draft': {
+    summary: 'Read the saved AI draft of an application form (empty list when none)',
+    status: [200, 400, 404],
+  },
+  'PUT /api/application-forms/:id/draft': {
+    summary: 'Replace the saved draft of an application form: up to 10 question and answer blocks',
+    body: ['ResumeDraft', resumeDraftInput],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/application-forms/:id/draft': {
+    summary: 'Delete the saved draft of an application form',
+    status: [204, 400, 404],
   },
   'DELETE /api/application-forms/:id': {
     summary: 'Delete an application form and its file',
