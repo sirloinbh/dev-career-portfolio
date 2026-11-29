@@ -4,7 +4,7 @@ import { z } from 'zod/v4';
 // `list_earned_certifications` (cert-manager#239). The route only knows this small interface, so tests pass a stub and
 // the real call can be wired once shared-ai accepts a service caller.
 
-export type EarnedCertification = {
+type EarnedCertification = {
   /** The key stored in certifications.cert_manager_id. */
   externalId: string;
   name: string;
@@ -50,7 +50,7 @@ const earnedAnswer = z.object({
 });
 
 /** The tool has no id today, so the key is name and issuer; an `id` in the answer wins once the tool sends one. */
-export const keyOf = (item: { id?: string | number; name: string; issuer: string }) =>
+const keyOf = (item: { id?: string | number; name: string; issuer: string }) =>
   item.id !== undefined ? `id:${String(item.id)}` : `${item.name}|${item.issuer}`;
 
 /** Reads the tool answer. Items that cannot be copied (no name or no valid pass date) are counted, not guessed. */
