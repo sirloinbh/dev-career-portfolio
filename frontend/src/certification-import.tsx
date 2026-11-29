@@ -1,9 +1,9 @@
-import { Download } from 'lucide-react';
 import { useState } from 'react';
 
 import { certificationApi, certificationList, importResultText } from './certification-data';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
+import { DownloadIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
 import { useRefreshList } from './list-query';
 
@@ -44,7 +44,7 @@ export function CertManagerImport() {
       </p>
       <div>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void run()}>
-          <Download aria-hidden />
+          <DownloadIcon aria-hidden />
           {busy ? 'Importing…' : failed ? 'Try again' : 'Import from Cert Manager'}
         </Button>
       </div>
