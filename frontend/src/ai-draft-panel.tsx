@@ -17,7 +17,6 @@ import { Notice } from './components/ui/notice';
 type Status = 'idle' | 'running' | 'done' | 'failed';
 
 export function AiDraftPanel({ formText, stream }: { formText: string; stream?: DraftStream }) {
-  // The default is read once: it depends only on the address.
   const source = useMemo(() => stream ?? defaultDraftStream(), [stream]);
   const [status, setStatus] = useState<Status>('idle');
   const [text, setText] = useState('');
@@ -28,7 +27,6 @@ export function AiDraftPanel({ formText, stream }: { formText: string; stream?: 
   useEffect(() => () => abort.current?.abort(), []);
 
   const run = async () => {
-    if (!source) return;
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
@@ -78,17 +76,12 @@ export function AiDraftPanel({ formText, stream }: { formText: string; stream?: 
             Stop
           </Button>
         ) : (
-          <Button size="sm" disabled={!source || !hasText} onClick={() => void run()}>
+          <Button size="sm" disabled={!hasText} onClick={() => void run()}>
             <Sparkles aria-hidden />
             {status === 'idle' ? 'Draft with AI' : 'Draft again'}
           </Button>
         )}
-        {!source ? (
-          <span className="text-caption text-muted-foreground">
-            The AI service is available on the deployed site only.
-          </span>
-        ) : null}
-        {source && !hasText ? (
+        {!hasText ? (
           <span className="text-caption text-muted-foreground">
             Add the form&apos;s text first.
           </span>

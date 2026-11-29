@@ -1,6 +1,4 @@
-import { aiOrigin, ChatError, streamChat } from './lib/ai-chat';
-import { AI_SHELL } from './lib/ai-config';
-import { ROOT_DOMAIN } from './lib/auth-config';
+import { type ChatEvent, parseEventBlock } from './lib/ai-chat';
 
 // Drafting answers to an application form with the AI (#303): the prompt, the split of the answer into one block per
 // question, and the stream source. The screen is in ai-draft-panel.tsx and takes any DraftStream, so a test passes a
@@ -66,32 +64,71 @@ export function splitDraft(text: string): DraftBlock[] {
   return blocks.length === 0 && loose ? [{ question: '', answer: loose }] : blocks;
 }
 
-/** Streams through shared-ai with the shared session cookie, the way the AI shell does (needs the deployed domain). */
-export function chatDraftStream(origin: string): DraftStream {
+/**
+ * Streams through this app's own backend (`POST /api/ai-draft`), which calls shared-ai with a service token the browser
+ * never sees (#303). The backend relays shared-ai's event stream unchanged: every event is one JSON object.
+ */
+export function serviceDraftStream(url = '/api/ai-draft'): DraftStream {
   return async (prompt, { onText, onTool, signal }) => {
-    let failure: string | undefined;
+    let response: Response;
     try {
-      await streamChat({
-        origin,
-        message: prompt,
-        context: { app: 'dev-career-portfolio', page: 'resume' },
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+        body: JSON.stringify({ prompt }),
         signal,
-        onEvent: (event) => {
-          if (event.type === 'text') onText(event.delta);
-          else if (event.type === 'tool_call') onTool(event.tool);
-          else if (event.type === 'limit' || event.type === 'error') failure = event.message;
-        },
       });
-    } catch (error) {
-      if (error instanceof ChatError) throw new DraftError(error.message);
-      throw error;
+    } catch {
+      if (signal.aborted) throw new DraftError('The request was cancelled');
+      throw new DraftError('Cannot reach the server');
+    }
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+      throw new DraftError(
+        typeof body?.error === 'string' ? body.error : 'The AI service did not answer',
+      );
+    }
+    if (!response.body) throw new DraftError('The AI service sent no answer');
+
+    let failure: string | undefined;
+    let ended = false;
+    const deliver = (event: ChatEvent) => {
+      if (event.type === 'text') onText(event.delta);
+      else if (event.type === 'tool_call') onTool(event.tool);
+      else if (event.type === 'limit' || event.type === 'error') {
+        failure = event.message;
+        ended = true;
+      } else if (event.type === 'done') ended = true;
+    };
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+        let end = buffer.indexOf('\n\n');
+        while (end !== -1) {
+          const event = parseEventBlock(buffer.slice(0, end));
+          buffer = buffer.slice(end + 2);
+          if (event) deliver(event);
+          end = buffer.indexOf('\n\n');
+        }
+      }
+      const last = parseEventBlock(buffer);
+      if (last) deliver(last);
+    } catch {
+      if (signal.aborted) throw new DraftError('The request was cancelled');
+      throw new DraftError('The connection to the AI service was lost');
     }
     if (failure !== undefined) throw new DraftError(failure);
+    // A stream that closes without `done` was cut off (a proxy timeout, a restart): it must not look finished.
+    if (!ended) throw new DraftError('The answer was cut off. Try again.');
   };
 }
 
-/** The stream for this address, or undefined where there is no AI service (local, IP and foreign hosts). */
-export function defaultDraftStream(): DraftStream | undefined {
-  const origin = AI_SHELL ? aiOrigin(window.location, ROOT_DOMAIN) : null;
-  return origin ? chatDraftStream(origin) : undefined;
+/** The stream for this app: the backend decides whether the AI service is connected and says so when it is not. */
+export function defaultDraftStream(): DraftStream {
+  return serviceDraftStream();
 }
