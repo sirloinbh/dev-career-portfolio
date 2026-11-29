@@ -80,10 +80,17 @@ test('the main menu leads to the project list', async () => {
   window.history.replaceState(null, '', '/');
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
-  fireEvent.click(within(menu).getByRole('link', { name: 'Projects' }));
+  // One Profile item opens the first tab; the other areas are tabs above the list (#293).
+  fireEvent.click(within(menu).getByRole('link', { name: 'Profile' }));
+  const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
+  fireEvent.click(within(tabs).getByRole('link', { name: 'Projects' }));
   expect(window.location.pathname).toBe('/projects');
   expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
-  expect(within(menu).getByRole('link', { name: 'Projects' })).toHaveAttribute(
+  expect(within(menu).getByRole('link', { name: 'Profile' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(within(tabs).getByRole('link', { name: 'Projects' })).toHaveAttribute(
     'aria-current',
     'page',
   );

@@ -151,3 +151,90 @@ test('a failed session check shows a retry instead of the app', async () => {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
 });
+
+// Every list endpoint answers an empty list, so the Profile pages open without data (#293).
+const emptyLists = () =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            today: '2026-10-26',
+            educations: [],
+            careers: [],
+            projects: [],
+            skills: [],
+            certifications: [],
+            applications: [],
+          }),
+        ),
+      ),
+    ),
+  );
+
+test('the menu has one Profile item instead of the five profile items, and Today stays first', () => {
+  emptyLists();
+  window.history.replaceState(null, '', '/');
+  render(<App />);
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const labels = within(menu)
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+  expect(labels[0]).toBe('Today');
+  expect(labels[1]).toBe('Profile');
+  for (const gone of ['Education', 'Career', 'Projects', 'Skills', 'Certifications']) {
+    expect(labels).not.toContain(gone);
+  }
+  // It points at the first tab, whose address is unchanged.
+  expect(within(menu).getByRole('link', { name: 'Profile' })).toHaveAttribute(
+    'href',
+    '/educations',
+  );
+});
+
+test('Profile is marked on all five areas, each tab opens its list, and the old addresses still work', async () => {
+  emptyLists();
+  window.history.replaceState(null, '', '/educations');
+  render(<App />);
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const tabs = await screen.findByRole('navigation', { name: 'Profile sections' });
+  for (const [tab, path] of [
+    ['Education', '/educations'],
+    ['Career', '/careers'],
+    ['Projects', '/projects'],
+    ['Skills', '/skills'],
+    ['Certifications', '/certifications'],
+  ] as const) {
+    fireEvent.click(within(tabs).getByRole('link', { name: tab }));
+    expect(window.location.pathname).toBe(path);
+    expect(within(tabs).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('link', { name: 'Profile' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  }
+  // Another area's page does not mark Profile.
+  fireEvent.click(within(menu).getByRole('link', { name: 'Timeline' }));
+  expect(within(menu).getByRole('link', { name: 'Profile' })).not.toHaveAttribute('aria-current');
+});
+
+test('add and edit pages keep the tab bar and mark their own tab', async () => {
+  emptyLists();
+  for (const path of ['/skills/new', '/careers/7/edit']) {
+    window.history.replaceState(null, '', path);
+    const { unmount } = render(<App />);
+    const tabs = await screen.findByRole('navigation', { name: 'Profile sections' });
+    const current = within(tabs)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+      .map((link) => link.textContent);
+    expect(current).toEqual([path.startsWith('/skills') ? 'Skills' : 'Career']);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', {
+        name: 'Profile',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
+    unmount();
+  }
+});
