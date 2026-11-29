@@ -25,6 +25,7 @@ import { registerPublicShareRoutes, registerShareLinkRoutes } from './routes/sha
 import { registerSkillRoutes } from './routes/skills.js';
 import { setInt8Parser } from './standard/db.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 
@@ -88,6 +89,8 @@ export function createApp(
   registerBrandingLinkRoutes(app, pool);
   registerDashboardRoutes(app, pool, today);
   registerDataTransferRoutes(app, pool);
+  // #343: the Level menu (central module, project-standards#1268).
+  registerLevelRoutes(app, pool);
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'dev-career-portfolio',

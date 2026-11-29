@@ -42,7 +42,20 @@ const binaryColumns: Record<string, string> = { attachments: 'data', application
 
 // Tables that are not records of the user: the audit log is history of tool calls, and
 // schema_migrations belongs to the migration runner. Neither is exported or replaced.
-export const skippedTables = ['audit_log', 'schema_migrations', 'share_links'] as const;
+// The Level menu tables (#343) are also left out for now: adding them would make every export file made before
+// them unreadable (the import requires every table key). Exporting them needs a decision on the file version.
+export const skippedTables = [
+  'audit_log',
+  'schema_migrations',
+  'share_links',
+  'goal_settings',
+  'goal_metrics',
+  'level_plans',
+  'level_results',
+  'plan_revisions',
+  'sub_goals',
+  'goal_links',
+] as const;
 
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 const row = z.record(z.string(), z.union([cell, z.array(cell)]), {
