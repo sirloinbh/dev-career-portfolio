@@ -16,6 +16,8 @@ export type Certification = {
   /** Text, not a number: "905", "Grade 1", "IH". */
   score: string | null;
   memo: string | null;
+  /** The key of the Cert Manager record this row was copied from; null for a row typed in by hand (#297). */
+  certManagerId?: string | null;
 };
 
 /**
@@ -45,7 +47,7 @@ export type CertificationPaths = {
   edit: (id: number) => string;
 };
 
-type CertificationInput = Omit<Certification, 'id'>;
+type CertificationInput = Omit<Certification, 'id' | 'certManagerId'>;
 
 /** The form keeps every field as the text in its input. */
 export type CertificationForm = {
@@ -55,9 +57,11 @@ export type CertificationForm = {
   expiryDate: string;
   score: string;
   memo: string;
+  /** Set when the row was imported from Cert Manager: its imported fields are read-only, the notes stay editable. */
+  fromCertManager?: boolean;
 };
 
-export const emptyCertificationForm: CertificationForm = {
+export const emptyCertificationForm: Omit<CertificationForm, 'fromCertManager'> = {
   name: '',
   issuer: '',
   acquiredDate: '',
@@ -74,6 +78,7 @@ export function toCertificationForm(certification: Certification): Certification
     expiryDate: certification.expiryDate ?? '',
     score: certification.score ?? '',
     memo: certification.memo ?? '',
+    ...((certification.certManagerId ?? null) === null ? {} : { fromCertManager: true }),
   };
 }
 
@@ -83,7 +88,30 @@ export function toCertificationForm(certification: Certification): Certification
  * English.
  */
 export function toCertificationInput(form: CertificationForm): CertificationInput {
-  return { ...form, expiryDate: form.expiryDate === '' ? null : form.expiryDate };
+  const { fromCertManager: _fromCertManager, ...fields } = form;
+  return { ...fields, expiryDate: fields.expiryDate === '' ? null : fields.expiryDate };
+}
+
+/** The result of one import (#297). */
+export type CertManagerImport = {
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+};
+
+/** "Added 2, updated 1, 3 already up to date." and a skipped count when some items could not be copied. */
+export function importResultText(result: CertManagerImport) {
+  const parts = [
+    `Added ${String(result.created)}`,
+    `updated ${String(result.updated)}`,
+    `${String(result.unchanged)} already up to date`,
+  ];
+  const skipped =
+    result.skipped > 0
+      ? ` ${String(result.skipped)} could not be copied because they have no pass date or name.`
+      : '';
+  return `${parts.join(', ')}.${skipped}`;
 }
 
 /** The form field a server validation path names (see form-state.tsx). */
@@ -105,5 +133,7 @@ export const certificationApi = {
       method: 'PUT',
       body: input,
     }),
+  importFromCertManager: () =>
+    requestJson<{ import: CertManagerImport }>(`${base}/import-cert-manager`, { method: 'POST' }),
   remove: (id: number) => requestJson<undefined>(`${base}/${id}`, { method: 'DELETE' }),
 };

@@ -112,6 +112,11 @@ export const operations: Record<string, Operation> = {
   'DELETE /api/skills/:id': { summary: 'Delete a skill', status: [204, 400, 404] },
 
   'GET /api/certifications': { summary: 'List certifications, newest first', status: [200] },
+  'POST /api/certifications/import-cert-manager': {
+    summary:
+      'Copy the earned certifications of Cert Manager: new ones are added, ones already imported are updated, manual ones are untouched',
+    status: [200, 503],
+  },
   'POST /api/certifications': {
     summary: 'Add a certification',
     body: ['Certification', certificationInput],

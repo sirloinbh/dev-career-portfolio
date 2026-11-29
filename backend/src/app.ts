@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { types } from 'pg';
 
 import { tools } from './ai-tools.js';
+import type { CertManagerClient } from './cert-manager-client.js';
 import { type AiService, registerAiDraftRoutes } from './routes/ai-draft.js';
 import { registerApplicationFormRoutes } from './routes/application-forms.js';
 import { registerApplicationProjectRoutes } from './routes/application-projects.js';
@@ -39,6 +40,8 @@ export function createApp(
     requestsPerMinute?: number;
     auth?: express.RequestHandler;
     toolsPublicKey?: string;
+    /** Where the Cert Manager import reads from (#297); tests pass a stub. */
+    certManager?: CertManagerClient;
     aiService?: AiService;
   } = {},
 ) {
@@ -72,7 +75,7 @@ export function createApp(
   registerProjectRoutes(app, pool);
   registerSkillRoutes(app, pool);
   registerSearchRoutes(app, pool);
-  registerCertificationRoutes(app, pool);
+  registerCertificationRoutes(app, pool, options.certManager);
   registerApplicationRoutes(app, pool, today);
   registerCoverLetterQuestionRoutes(app, pool);
   registerInterviewRoutes(app, pool);

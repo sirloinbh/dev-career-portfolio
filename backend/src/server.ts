@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 
 import { createApp } from './app.js';
+import { certManagerClientFromEnv } from './cert-manager-client.js';
 import { aiServiceFromEnv } from './routes/ai-draft.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
@@ -30,6 +31,7 @@ const auth = sharedAuth();
 const server = createApp(pool, {
   auth,
   toolsPublicKey: process.env.AI_TOOLS_PUBLIC_KEY,
+  certManager: certManagerClientFromEnv(process.env),
   aiService: aiServiceFromEnv(process.env),
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));
 // docker stop sends SIGTERM and Ctrl+C sends SIGINT: both stop accepting requests, wait for requests in flight, then close

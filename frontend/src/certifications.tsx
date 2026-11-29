@@ -17,6 +17,7 @@ import {
   toCertificationForm,
   toCertificationInput,
 } from './certification-data';
+import { CertManagerImport } from './certification-import';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
@@ -55,6 +56,9 @@ function CertificationItem({
         </h2>
         {/* A word, not a colour: an expired certification stays in the list as part of the record. */}
         {isExpired(certification, today) ? <Badge variant="outline">Expired</Badge> : null}
+        {(certification.certManagerId ?? null) !== null ? (
+          <Badge variant="secondary">From Cert Manager</Badge>
+        ) : null}
       </div>
       <p className="text-body-sm wrap-anywhere break-keep">{issuerText(certification)}</p>
       <p className="text-body-sm text-muted-foreground">{certificationPeriodText(certification)}</p>
@@ -90,39 +94,47 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
   // Read once per render: the badge follows the service date, not the device's time zone.
   const today = serviceToday();
   return (
-    <ItemListPage<Certification>
-      list={certificationList}
-      title="Certifications"
-      noun="certifications"
-      addLabel="Add certification"
-      addTo={paths.create}
-      empty={{
-        icon: <Award />,
-        title: 'No certifications added yet',
-        description: 'Choose Add certification and it will appear here, newest first.',
-      }}
-      deleteNoun="certification"
-      deleteName={(row) => row.name}
-      removeRow={(row) => certificationApi.remove(row.id)}
-      tools={certificationTools(today)}
-      renderRows={(rows, onDelete) => (
-        <ItemUl label="Certification list">
-          {rows.map((row) => (
-            <CertificationItem
-              key={row.id}
-              certification={row}
-              today={today}
-              paths={paths}
-              onDelete={onDelete}
-            />
-          ))}
-        </ItemUl>
-      )}
-    />
+    <div className="flex flex-col gap-8">
+      <ItemListPage<Certification>
+        list={certificationList}
+        title="Certifications"
+        noun="certifications"
+        addLabel="Add certification"
+        addTo={paths.create}
+        empty={{
+          icon: <Award />,
+          title: 'No certifications added yet',
+          description: 'Choose Add certification and it will appear here, newest first.',
+        }}
+        deleteNoun="certification"
+        deleteName={(row) => row.name}
+        removeRow={(row) => certificationApi.remove(row.id)}
+        tools={certificationTools(today)}
+        renderRows={(rows, onDelete) => (
+          <ItemUl label="Certification list">
+            {rows.map((row) => (
+              <CertificationItem
+                key={row.id}
+                certification={row}
+                today={today}
+                paths={paths}
+                onDelete={onDelete}
+              />
+            ))}
+          </ItemUl>
+        )}
+      />
+      <CertManagerImport />
+    </div>
   );
 }
 
 const pickIssuer = (row: Certification) => row.issuer;
+
+/** A read-only field looks different from an editable one, so the lock is not only in the markup. */
+const readOnlyClass = 'bg-muted text-muted-foreground';
+
+type ImportedField = 'name' | 'issuer' | 'score';
 
 function CertificationFields({
   initial,
@@ -145,9 +157,11 @@ function CertificationFields({
   };
   const set = (field: keyof CertificationForm) => (value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
+  // An imported row changes name, issuer, dates and score only through a new import; the notes stay editable (#297).
+  const imported = initial.fromCertManager === true;
 
   /** A one-line text input with its label and the server's message about it. */
-  const textField = (field: keyof CertificationForm, label: string, maxLength: number) => (
+  const textField = (field: ImportedField, label: string, maxLength: number) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
       <TextControl
@@ -156,7 +170,9 @@ function CertificationFields({
         autoComplete="off"
         value={form[field]}
         onValueChange={set(field)}
-        known={known[field]}
+        known={imported ? undefined : known[field]}
+        readOnly={imported}
+        className={imported ? readOnlyClass : undefined}
         {...describe(field)}
       />
       {errorFor(field)}
@@ -174,6 +190,13 @@ function CertificationFields({
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
+      {imported ? (
+        <p className="text-body-sm break-keep text-muted-foreground">
+          <Badge variant="secondary">From Cert Manager</Badge> The name, issuer, dates and score
+          come from Cert Manager and change with the next import. You can edit the notes and the
+          files.
+        </p>
+      ) : null}
       {textField('name', 'Certification name', 100)}
       {textField('issuer', 'Issuer', 100)}
       <div className="grid gap-5 sm:grid-cols-2">
@@ -183,6 +206,8 @@ function CertificationFields({
             id={fieldId('acquiredDate')}
             type="date"
             value={form.acquiredDate}
+            readOnly={imported}
+            className={imported ? readOnlyClass : undefined}
             onChange={(e) => set('acquiredDate')(e.target.value)}
             {...describe('acquiredDate')}
           />
@@ -195,6 +220,8 @@ function CertificationFields({
             ref={expiryDateInput}
             type="date"
             value={form.expiryDate}
+            readOnly={imported}
+            className={imported ? readOnlyClass : undefined}
             onChange={(e) => set('expiryDate')(e.target.value)}
             {...describe('expiryDate')}
           />

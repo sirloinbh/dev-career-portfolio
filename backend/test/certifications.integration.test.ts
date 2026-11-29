@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { testDatabaseUrl, withApi } from './helpers.js';
+import { lockPortfolio, testDatabaseUrl, withApi } from './helpers.js';
 
 const url = testDatabaseUrl();
 
@@ -15,6 +15,7 @@ type Certification = {
   expiryDate: string | null;
   score: string | null;
   memo: string | null;
+  certManagerId: string | null;
 };
 
 // Requires career_test with database/migrations applied. Skipped (not passed) without it.
@@ -22,6 +23,8 @@ test(
   'certifications are stored, listed newest first, updated and deleted',
   { skip: !url },
   async (t) => {
+    // The Cert Manager import test (#297) also fills and counts this table, so both hold the portfolio lock.
+    await lockPortfolio(t);
     const pool = new Pool({ connectionString: url });
     t.after(() => pool.end());
     await pool.query('DELETE FROM certifications');
@@ -49,6 +52,7 @@ test(
         expiryDate: null,
         score: null,
         memo: null,
+        certManagerId: null,
       });
       const stored = await pool.query<{ expiry_date: unknown }>(
         'SELECT expiry_date FROM certifications WHERE id = $1',
@@ -115,6 +119,7 @@ test(
         expiryDate: null,
         score: 'Level 7',
         memo: '재응시',
+        certManagerId: null,
       });
 
       const refused = await call(`/api/certifications/${String(sameDay.id)}`, {

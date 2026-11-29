@@ -3789,6 +3789,46 @@
         }
       }
     },
+    "/api/certifications/import-cert-manager": {
+      "post": {
+        "summary": "Copy the earned certifications of Cert Manager: new ones are added, ones already imported are updated, manual ones are untouched",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The shared sign-in service is unavailable or not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/data/import": {
       "post": {
         "summary": "Replace all records with the ones in an export file, or change nothing",
