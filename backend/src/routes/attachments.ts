@@ -64,7 +64,7 @@ export function receiveFile(req: Request, res: Response, next: NextFunction) {
 }
 
 /** What an education's file is. One file of each kind is kept; a new one replaces the old (#294). */
-export const attachmentKinds = ['graduation_certificate', 'transcript'] as const;
+const attachmentKinds = ['graduation_certificate', 'transcript'] as const;
 type AttachmentKind = (typeof attachmentKinds)[number];
 
 type Owner = {
