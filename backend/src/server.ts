@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 
 import { createApp } from './app.js';
+import { certManagerClientFromEnv } from './cert-manager-client.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
 
@@ -26,11 +27,11 @@ const pool = createPool(
 // The sign-in is on in compose (AUTH_INTERNAL_URL), so the server listens on every interface behind the proxy; a local run
 // without it listens on 127.0.0.1 only (#898).
 const auth = sharedAuth();
-const server = createApp(pool, { auth, toolsPublicKey: process.env.AI_TOOLS_PUBLIC_KEY }).listen(
-  port,
-  listenHost(auth !== undefined),
-  () => console.log(`API http://localhost:${port}`),
-);
+const server = createApp(pool, {
+  auth,
+  toolsPublicKey: process.env.AI_TOOLS_PUBLIC_KEY,
+  certManager: certManagerClientFromEnv(process.env),
+}).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));
 // docker stop sends SIGTERM and Ctrl+C sends SIGINT: both stop accepting requests, wait for requests in flight, then close
 // the pool. After the deadline the open connections are cut (docker would send SIGKILL after 10 s anyway), and a second
 // signal exits at once.

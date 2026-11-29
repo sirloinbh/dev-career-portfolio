@@ -19,9 +19,16 @@ type Cert = {
 
 const earned = (score: string) => ({
   certifications: [
-    { name: '정보처리기사', issuer: '한국산업인력공단', passedOn: '2024-05-17', score },
-    { name: 'OPIc', issuer: 'ACTFL', passedOn: '2023-03-01', grade: 'IH', expiresOn: '2026-03-01' },
-    { name: 'No date', issuer: 'X', passedOn: null },
+    { id: 11, name: '정보처리기사', issuer: '한국산업인력공단', passedOn: '2024-05-17', score },
+    {
+      id: 12,
+      name: 'OPIc',
+      issuer: 'ACTFL',
+      passedOn: '2023-03-01',
+      grade: 'IH',
+      expiresOn: '2026-03-01',
+    },
+    { id: 13, name: 'No date', issuer: 'X', passedOn: null },
   ],
 });
 
