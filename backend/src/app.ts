@@ -5,6 +5,7 @@ import { types } from 'pg';
 
 import { tools } from './ai-tools.js';
 import type { CertManagerClient } from './cert-manager-client.js';
+import { type AiService, registerAiDraftRoutes } from './routes/ai-draft.js';
 import { registerApplicationFormRoutes } from './routes/application-forms.js';
 import { registerApplicationProjectRoutes } from './routes/application-projects.js';
 import { registerApplicationRoutes } from './routes/applications.js';
@@ -18,6 +19,7 @@ import { importPath, registerDataTransferRoutes } from './routes/data.js';
 import { registerEducationRoutes } from './routes/educations.js';
 import { registerInterviewRoutes } from './routes/interviews.js';
 import { registerProjectRoutes } from './routes/projects.js';
+import { registerResumeDraftRoutes } from './routes/resume-drafts.js';
 import { registerSearchRoutes } from './routes/search.js';
 import { registerPublicShareRoutes, registerShareLinkRoutes } from './routes/share.js';
 import { registerSkillRoutes } from './routes/skills.js';
@@ -40,6 +42,7 @@ export function createApp(
     toolsPublicKey?: string;
     /** Where the Cert Manager import reads from (#297); tests pass a stub. */
     certManager?: CertManagerClient;
+    aiService?: AiService;
   } = {},
 ) {
   const today = options.today ?? (() => serviceDate());
@@ -79,6 +82,8 @@ export function createApp(
   registerApplicationProjectRoutes(app, pool);
   registerAttachmentRoutes(app, pool);
   registerApplicationFormRoutes(app, pool);
+  registerResumeDraftRoutes(app, pool);
+  registerAiDraftRoutes(app, options.aiService);
   registerShareLinkRoutes(app, pool);
   registerBrandingLinkRoutes(app, pool);
   registerDashboardRoutes(app, pool, today);

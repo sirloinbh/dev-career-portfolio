@@ -1,4 +1,4 @@
-import { Download, Paperclip, Trash2, Upload } from 'lucide-react';
+import { Paperclip } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import {
@@ -17,6 +17,7 @@ import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
+import { DeleteIcon, DownloadIcon, UploadIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { useRefreshList } from './list-query';
 
@@ -45,7 +46,7 @@ function AttachmentRow({
           download
           aria-label={`Download ${attachment.filename}`}
         >
-          <Download aria-hidden />
+          <DownloadIcon aria-hidden />
           Download
         </a>
       </Button>
@@ -59,7 +60,7 @@ function AttachmentRow({
         onConfirm={() => onDelete(attachment)}
         trigger={
           <Button variant="outline" size="sm" aria-label={`Delete ${attachment.filename}`}>
-            <Trash2 aria-hidden />
+            <DeleteIcon aria-hidden />
             Delete
           </Button>
         }
@@ -138,7 +139,7 @@ export function AttachmentSection({
           disabled={uploading}
           onClick={() => input.current?.click()}
         >
-          <Upload aria-hidden />
+          <UploadIcon aria-hidden />
           {uploading ? 'Uploading…' : kind && list.length > 0 ? 'Replace file' : 'Attach file'}
         </Button>
       </div>

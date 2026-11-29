@@ -51,15 +51,42 @@ function serve(
         return json({ applicationForms: forms });
       }
       if (url === '/api/application-forms/4' && method === 'PUT') {
-        const body = JSON.parse(String(init?.body)) as { extractedText: string };
+        const body = JSON.parse(String(init?.body)) as {
+          extractedText: string;
+          applicationId?: number | null;
+        };
         forms = forms.map((form) =>
-          form.id === 4 ? { ...form, extractedText: body.extractedText, updatedAt: 'later' } : form,
+          form.id === 4
+            ? {
+                ...form,
+                extractedText: body.extractedText,
+                applicationId:
+                  body.applicationId === undefined ? form.applicationId : body.applicationId,
+                updatedAt: 'later',
+              }
+            : form,
         );
         return json({ applicationForm: forms.find((form) => form.id === 4) });
       }
       if (url === '/api/application-forms/4' && method === 'DELETE') {
         forms = forms.filter((form) => form.id !== 4);
         return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (url.endsWith('/draft')) return json({ blocks: [] });
+      if (url === '/api/applications') {
+        return json({
+          applications: [
+            {
+              id: 5,
+              companyName: 'Cloud Data',
+              position: null,
+              postingUrl: null,
+              deadline: null,
+              status: 'drafting',
+              memo: null,
+            },
+          ],
+        });
       }
       return json({ error: 'unexpected' }, 500);
     }),
@@ -154,4 +181,19 @@ test('a form is deleted after confirming', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(screen.getByText('No form uploaded yet.')).toBeInTheDocument());
   expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
+});
+
+test('a form is linked to an application and unlinked again', async () => {
+  const calls = serve([pdfForm]);
+  renderSection();
+  const select = await screen.findByLabelText('Application of 지원서.pdf');
+  await userEvent.selectOptions(select, '5');
+  await waitFor(() =>
+    expect(calls.find((call) => call.method === 'PUT')?.body).toBe(
+      JSON.stringify({ extractedText: pdfForm.extractedText, applicationId: 5 }),
+    ),
+  );
+  await waitFor(() => expect(screen.getByLabelText('Application of 지원서.pdf')).toHaveValue('5'));
+  await userEvent.selectOptions(screen.getByLabelText('Application of 지원서.pdf'), '');
+  await waitFor(() => expect(screen.getByLabelText('Application of 지원서.pdf')).toHaveValue(''));
 });

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -22,6 +22,7 @@ import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
+import { AddIcon, CollapseIcon, DeleteIcon, EditIcon, ExpandIcon } from './lib/icons';
 import { useListQuery, useRefreshList } from './list-query';
 
 // The Branding page (#299): the owner's SNS and web links, added, edited, reordered and deleted in place.
@@ -133,7 +134,7 @@ export function BrandingScreen() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={saving}>
-            <Plus aria-hidden />
+            <AddIcon aria-hidden />
             {editing === null ? 'Add link' : 'Save link'}
           </Button>
           {editing === null ? null : (
@@ -197,7 +198,7 @@ export function BrandingScreen() {
                     disabled={index === 0}
                     onClick={() => void move(index, -1)}
                   >
-                    <ArrowUp aria-hidden />
+                    <CollapseIcon aria-hidden />
                   </Button>
                   <Button
                     type="button"
@@ -207,7 +208,7 @@ export function BrandingScreen() {
                     disabled={index === rows.length - 1}
                     onClick={() => void move(index, 1)}
                   >
-                    <ArrowDown aria-hidden />
+                    <ExpandIcon aria-hidden />
                   </Button>
                   <Button
                     type="button"
@@ -220,7 +221,7 @@ export function BrandingScreen() {
                       setMessage(undefined);
                     }}
                   >
-                    <Pencil aria-hidden />
+                    <EditIcon aria-hidden />
                     Edit
                   </Button>
                   <ConfirmDialog
@@ -238,7 +239,7 @@ export function BrandingScreen() {
                         size="sm"
                         aria-label={`Delete ${link.label}`}
                       >
-                        <Trash2 aria-hidden />
+                        <DeleteIcon aria-hidden />
                         Delete
                       </Button>
                     }

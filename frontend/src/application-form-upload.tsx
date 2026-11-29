@@ -1,6 +1,9 @@
 import { Download, FileText, Trash2, Upload } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
+import type { DraftStream } from './ai-draft';
+import { AiDraftPanel } from './ai-draft-panel';
+import { applicationList } from './application-data';
 import {
   applicationFormApi,
   type ApplicationFormFile,
@@ -14,11 +17,12 @@ import { attachmentAccept, formatSize, maxAttachmentBytes } from './attachment-d
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Textarea } from './components/ui/textarea';
 import { errorText } from './lib/use-notice';
-import { useRefreshList } from './list-query';
+import { useListQuery, useRefreshList } from './list-query';
 
 // The application form block of the Resume screen (#301): upload a form, see the text the server read from it, and
 // correct or paste that text. The AI draft (#303) starts from this text.
@@ -27,12 +31,16 @@ function FormCard({
   form,
   onSaved,
   onDelete,
+  draftStream,
 }: {
   form: ApplicationFormFile;
+  draftStream?: DraftStream;
   onSaved: () => Promise<unknown>;
   onDelete: (form: ApplicationFormFile) => Promise<void>;
 }) {
   const textId = useId();
+  const linkId = useId();
+  const { rows: applications } = useListQuery(applicationList);
   const [text, setText] = useState(form.extractedText);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
@@ -50,6 +58,20 @@ function FormCard({
       setProblem(errorText(error));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const link = async (value: string) => {
+    setProblem('');
+    try {
+      await applicationFormApi.link(
+        form.id,
+        form.extractedText,
+        value === '' ? null : Number(value),
+      );
+      await onSaved();
+    } catch (error) {
+      setProblem(errorText(error));
     }
   };
 
@@ -86,6 +108,24 @@ function FormCard({
           }
         />
       </div>
+      {applications && applications.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={linkId}>{`Application of ${form.filename}`}</Label>
+          <NativeSelect
+            id={linkId}
+            value={form.applicationId === null ? '' : String(form.applicationId)}
+            disabled={changed || form.extractedText.trim() === ''}
+            onChange={(event) => void link(event.target.value)}
+          >
+            <option value="">No application</option>
+            {applications.map((application) => (
+              <option key={application.id} value={application.id}>
+                {application.companyName}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor={textId}>{`Text of ${form.filename}: edit it if it looks wrong`}</Label>
         {form.extractedText === '' ? (
@@ -116,11 +156,12 @@ function FormCard({
           </Button>
         </div>
       </div>
+      <AiDraftPanel formId={form.id} formText={form.extractedText} stream={draftStream} />
     </li>
   );
 }
 
-export function ApplicationFormUpload() {
+export function ApplicationFormUpload({ draftStream }: { draftStream?: DraftStream }) {
   const forms = useApplicationForms();
   const refresh = useRefreshList(applicationFormsPath);
   const input = useRef<HTMLInputElement>(null);
@@ -207,6 +248,7 @@ export function ApplicationFormUpload() {
               form={form}
               onSaved={refresh}
               onDelete={remove}
+              draftStream={draftStream}
             />
           ))}
         </ul>

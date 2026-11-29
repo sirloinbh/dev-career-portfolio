@@ -1,6 +1,7 @@
 // The API's operation table. The document is built by the managed standard/openapi.ts from Zod schemas
 // (z.toJSONSchema). `npm run openapi -w backend` writes docs/openapi.json; a test fails when it is out of date or
 // when the table and the registered routes differ.
+import { aiDraftInput } from './routes/ai-draft.js';
 import { applicationFormTextInput } from './routes/application-forms.js';
 import { applicationProjectsInput } from './routes/application-projects.js';
 import { applicationInput } from './routes/applications.js';
@@ -12,6 +13,7 @@ import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
 import { interviewInput } from './routes/interviews.js';
 import { projectInput } from './routes/projects.js';
+import { resumeDraftInput } from './routes/resume-drafts.js';
 import { searchQuery } from './routes/search.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
@@ -220,6 +222,13 @@ export const operations: Record<string, Operation> = {
   },
   'DELETE /api/attachments/:id': { summary: 'Delete an attached file', status: [204, 400, 404] },
 
+  'POST /api/ai-draft': {
+    summary:
+      "Draft application answers with the AI: relays shared-ai's server-sent event stream (start, text, tool_call, tool_result, limit, error, done). 503 when the AI service is not connected, 429 when it is busy, 502 when it cannot be reached or refuses the service token",
+    body: ['AiDraft', aiDraftInput],
+    status: [200, 400, 429, 502, 503],
+    produces: 'text/event-stream',
+  },
   'GET /api/application-forms': {
     summary: 'List the uploaded application forms with their extracted text (not the file bytes)',
     status: [200],
@@ -242,6 +251,19 @@ export const operations: Record<string, Operation> = {
     summary: 'Download the uploaded form file',
     status: [200, 400, 404],
     produces: 'application/pdf, image/png, image/jpeg or image/webp',
+  },
+  'GET /api/application-forms/:id/draft': {
+    summary: 'Read the saved AI draft of an application form (empty list when none)',
+    status: [200, 400, 404],
+  },
+  'PUT /api/application-forms/:id/draft': {
+    summary: 'Replace the saved draft of an application form: up to 10 question and answer blocks',
+    body: ['ResumeDraft', resumeDraftInput],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/application-forms/:id/draft': {
+    summary: 'Delete the saved draft of an application form',
+    status: [204, 400, 404],
   },
   'DELETE /api/application-forms/:id': {
     summary: 'Delete an application form and its file',
