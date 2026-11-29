@@ -1,6 +1,7 @@
 import { Copy } from 'lucide-react';
 import { useState } from 'react';
 
+import { type BrandingLink, brandingList } from './branding-data';
 import { type Career, careerList } from './career-data';
 import { type Certification, certificationList } from './certification-data';
 import { Button } from './components/ui/button';
@@ -31,6 +32,7 @@ const names = {
   projects: (p: Project) => p.name,
   educations: (e: Education) => e.school,
   certifications: (c: Certification) => c.name,
+  brandingLinks: (l: BrandingLink) => l.label,
 } satisfies Record<ShareKind, (row: never) => string>;
 
 export function ShareScreen() {
@@ -39,6 +41,7 @@ export function ShareScreen() {
     projects: useListQuery(projectList).rows ?? [],
     educations: useListQuery(educationList).rows ?? [],
     certifications: useListQuery(certificationList).rows ?? [],
+    brandingLinks: useListQuery(brandingList).rows ?? [],
   };
   const links = useShareLinks();
   const [label, setLabel] = useState('');
@@ -47,6 +50,7 @@ export function ShareScreen() {
     projects: [],
     educations: [],
     certifications: [],
+    brandingLinks: [],
   });
   const [created, setCreated] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: 'status' | 'error'; text: string } | undefined>();
@@ -59,7 +63,13 @@ export function ShareScreen() {
       onSuccess: ({ token }) => {
         setCreated(shareUrl(window.location.origin, token));
         setLabel('');
-        setPicked({ careers: [], projects: [], educations: [], certifications: [] });
+        setPicked({
+          careers: [],
+          projects: [],
+          educations: [],
+          certifications: [],
+          brandingLinks: [],
+        });
         setMessage(undefined);
       },
       onError: (error) => setMessage({ kind: 'error', text: error.message }),
