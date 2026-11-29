@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 
+import { platformNames } from './branding-data';
 import { careerPeriodText } from './career-data';
 import { ExternalLink } from './components/external-link/external-link';
 import { Spinner } from './components/ui/spinner';
@@ -112,6 +113,19 @@ function Portfolio({ data }: { data: SharedPortfolio }) {
               <p className="text-caption text-muted-foreground">
                 {[c.issuer, formatDate(c.acquiredDate)].filter(Boolean).join(' · ')}
               </p>
+            </li>
+          ))}
+        </Section>
+      ) : null}
+      {data.brandingLinks.length > 0 ? (
+        <Section title={shareKindTitles.brandingLinks}>
+          {data.brandingLinks.map((l) => (
+            <li key={l.id} className="flex flex-col gap-1 rounded-xl border p-4">
+              <h3>{l.label}</h3>
+              <p className="text-caption text-muted-foreground">{platformNames[l.platform]}</p>
+              <ExternalLink href={l.url} className="wrap-anywhere">
+                {l.url}
+              </ExternalLink>
             </li>
           ))}
         </Section>

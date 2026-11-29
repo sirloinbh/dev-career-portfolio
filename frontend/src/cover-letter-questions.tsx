@@ -1,4 +1,3 @@
-import { ListOrdered, Pencil } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 
 import {
@@ -21,6 +20,7 @@ import { answerLengthText, type CoverLetterQuestion, useQuestions } from './cove
 import { invalidAddressText, isValidId } from './entity-id';
 import { InterviewSection } from './interview-section';
 import { serviceToday } from './lib/format';
+import { EditIcon, SortIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { useListQuery } from './list-query';
 
@@ -97,7 +97,7 @@ export function ApplicationQuestions({ paths }: { paths: ApplicationPaths }) {
       {missing || !valid ? null : (
         <Button asChild className="w-fit">
           <Link to={paths.editQuestions(id)}>
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit questions
           </Link>
         </Button>
@@ -121,7 +121,7 @@ export function ApplicationQuestions({ paths }: { paths: ApplicationPaths }) {
       {loaded && list.length === 0 ? (
         <EmptyState
           className="break-keep"
-          icon={<ListOrdered />}
+          icon={<SortIcon />}
           title="No questions yet"
           description="Choose Edit questions to write them. They appear here in their saved order."
         />

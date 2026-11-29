@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import type { BrandingLink } from './branding-data';
 import type { Career } from './career-data';
 import type { Certification } from './certification-data';
 import type { Education } from './education-data';
@@ -70,12 +71,21 @@ const skill: Skill = {
   memo: null,
 };
 
+const brandingLink: BrandingLink = {
+  id: 8,
+  platform: 'github',
+  label: 'My <GitHub>',
+  url: 'https://github.com/example',
+  sortOrder: 0,
+};
+
 const data: ResumeData = {
   careers: [career],
   projects: [project],
   educations: [education],
   certifications: [certification],
   skills: [skill],
+  brandingLinks: [brandingLink],
 };
 
 const pick = (ids: Partial<Record<ResumeSectionKey, number[]>>): ResumeSelection => ({
@@ -84,6 +94,7 @@ const pick = (ids: Partial<Record<ResumeSectionKey, number[]>>): ResumeSelection
   educations: new Set(ids.educations),
   certifications: new Set(ids.certifications),
   skills: new Set(ids.skills),
+  brandingLinks: new Set(ids.brandingLinks),
 });
 
 test('only the chosen items are built, and sections with nothing chosen are left out', () => {
@@ -170,4 +181,21 @@ test('the print page escapes typed text and sets A4', () => {
   expect(html).not.toContain('<v2>');
   expect(html).toContain('size: A4');
   expect(html).toContain('<p>TypeScript</p>');
+});
+
+test('branding links form a Links section in the data, Markdown and print page, only when chosen', () => {
+  expect(buildResume(data, pick({ careers: [1] })).map((s) => s.key)).toEqual(['careers']);
+  const sections = buildResume(data, pick({ brandingLinks: [8] }));
+  expect(sections.map((s) => [s.key, s.title])).toEqual([['brandingLinks', 'Links']]);
+  expect(sections[0].entries[0]).toMatchObject({
+    heading: 'My <GitHub>',
+    links: [{ label: 'GitHub', url: 'https://github.com/example' }],
+  });
+  expect(resumeMarkdown(sections)).toContain(
+    '## Links\n\n### My <GitHub>\n\n**GitHub**: <https://github.com/example>',
+  );
+  const html = resumeHtml(sections);
+  expect(html).toContain('<h2>Links</h2>');
+  expect(html).toContain('<h3>My &lt;GitHub&gt;</h3>');
+  expect(html).toContain('<a href="https://github.com/example" rel="noopener noreferrer">');
 });

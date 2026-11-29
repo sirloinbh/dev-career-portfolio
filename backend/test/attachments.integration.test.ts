@@ -120,3 +120,74 @@ test(
     await pool.query('DELETE FROM certifications');
   },
 );
+
+// Requires career_test with database/migrations applied. Skipped (not passed) without it.
+test(
+  'an education keeps one certificate and one transcript, replaces by kind, and loses them with it (#294)',
+  { skip: !url },
+  async (t) => {
+    await lockPortfolio(t);
+    const pool = new Pool({ connectionString: url });
+    t.after(() => pool.end());
+    await pool.query('DELETE FROM educations');
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO educations (school, major, degree, status, start_date)
+       VALUES ('한국대학교', '컴퓨터공학', 'bachelor', 'graduated', '2014-03-01') RETURNING id`,
+    );
+    const id = rows[0]?.id ?? 0;
+    const path = `/api/educations/${String(id)}/attachments`;
+
+    const cert = await upload(pool, `${path}?kind=graduation_certificate`, {
+      name: '졸업증명서.pdf',
+      bytes: pdf,
+    });
+    assert.equal(cert.status, 201);
+    const transcript = await upload(pool, `${path}?kind=transcript`, {
+      name: '성적.png',
+      bytes: png,
+    });
+    assert.equal(transcript.status, 201);
+    // A second file of the same kind replaces the first.
+    const again = await upload(pool, `${path}?kind=transcript`, { name: '성적2.jpg', bytes: jpeg });
+    assert.equal(again.status, 201);
+    assert.equal((await upload(pool, path, { name: 'x.pdf', bytes: pdf })).status, 400);
+    assert.equal(
+      (
+        await upload(pool, '/api/educations/999999/attachments?kind=transcript', {
+          name: 'x.pdf',
+          bytes: pdf,
+        })
+      ).status,
+      404,
+    );
+
+    // The database itself refuses an education file without a kind, and a kind on another owner's file.
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO attachments (education_id, filename, content_type, size_bytes, data)
+         VALUES ($1, 'x.pdf', 'application/pdf', 1, '\\x00')`,
+        [id],
+      ),
+    );
+
+    await withApi(pool, async (call) => {
+      const list = await call(path);
+      assert.deepEqual(
+        (list.data.attachments as { filename: string; kind: string }[]).map((a) => [
+          a.kind,
+          a.filename,
+        ]),
+        [
+          ['graduation_certificate', '졸업증명서.pdf'],
+          ['transcript', '성적2.jpg'],
+        ],
+      );
+      // Deleting the education deletes its files.
+      assert.equal((await call(`/api/educations/${String(id)}`, { method: 'DELETE' })).status, 204);
+    });
+    const { rows: left } = await pool.query('SELECT 1 FROM attachments WHERE education_id = $1', [
+      id,
+    ]);
+    assert.equal(left.length, 0);
+  },
+);

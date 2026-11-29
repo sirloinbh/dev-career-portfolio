@@ -1,4 +1,3 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
@@ -28,6 +27,7 @@ import { FindEarlierAnswers } from './cover-letter-earlier-answers';
 import { invalidAddressText, isValidId } from './entity-id';
 import { controlClass } from './form-fields';
 import { useServerForm } from './form-state';
+import { AddIcon, CollapseIcon, DeleteIcon, ExpandIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { useListQuery, useRefreshList } from './list-query';
@@ -220,7 +220,7 @@ function QuestionsForm({
                       aria-label={`Move question ${String(index + 1)} up`}
                       onClick={() => move(draft.key, -1)}
                     >
-                      <ArrowUp aria-hidden />
+                      <CollapseIcon aria-hidden />
                       Up
                     </Button>
                     <Button
@@ -232,7 +232,7 @@ function QuestionsForm({
                       aria-label={`Move question ${String(index + 1)} down`}
                       onClick={() => move(draft.key, 1)}
                     >
-                      <ArrowDown aria-hidden />
+                      <ExpandIcon aria-hidden />
                       Down
                     </Button>
                     <ConfirmDialog
@@ -254,7 +254,7 @@ function QuestionsForm({
                           size="sm"
                           aria-label={`Remove question ${String(index + 1)}`}
                         >
-                          <Trash2 aria-hidden />
+                          <DeleteIcon aria-hidden />
                           Remove
                         </Button>
                       }
@@ -275,7 +275,7 @@ function QuestionsForm({
             aria-describedby="question-count-hint"
             onClick={add}
           >
-            <Plus aria-hidden />
+            <AddIcon aria-hidden />
             Add question
           </Button>
           <p id="question-count-hint" className="text-caption text-muted-foreground">

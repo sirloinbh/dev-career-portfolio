@@ -83,6 +83,17 @@ function serve() {
         },
         '/api/applications/5/projects': { projectIds: [7] },
         '/api/certifications': { certifications: [] },
+        '/api/branding-links': {
+          brandingLinks: [
+            {
+              id: 8,
+              platform: 'github',
+              label: 'My GitHub',
+              url: 'https://github.com/example',
+              sortOrder: 0,
+            },
+          ],
+        },
       };
       return Promise.resolve(new Response(JSON.stringify(body[url] ?? {})));
     }),
@@ -140,6 +151,7 @@ test('with nothing checked the actions are disabled and the preview says so', as
   fireEvent.click(screen.getByRole('button', { name: 'Select no Career' }));
   fireEvent.click(screen.getByRole('button', { name: 'Select no Projects' }));
   fireEvent.click(screen.getByRole('button', { name: 'Select no Skills' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select no Links' }));
   expect(screen.getByRole('status')).toHaveTextContent('Nothing is selected yet');
   expect(screen.getByRole('button', { name: 'Download Markdown' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Print or save as PDF' })).toBeDisabled();
@@ -190,4 +202,25 @@ test('the main menu leads to the resume screen', async () => {
   fireEvent.click(within(menu).getByRole('link', { name: 'Resume' }));
   expect(window.location.pathname).toBe('/resume');
   expect(await screen.findByRole('heading', { level: 1, name: 'Resume' })).toBeInTheDocument();
+});
+
+test('the Links section is checked at first, can be unchecked, and follows into the download', async () => {
+  const preview = await openResume();
+  const links = within(preview).getByRole('region', { name: 'Links' });
+  expect(within(links).getByRole('link', { name: /github\.com\/example/ })).toBeInTheDocument();
+
+  let saved: Blob | undefined;
+  URL.createObjectURL = vi.fn((blob: Blob) => {
+    saved = blob;
+    return 'blob:x';
+  });
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  fireEvent.click(screen.getByRole('button', { name: 'Download Markdown' }));
+  expect(await saved?.text()).toContain('**GitHub**: <https://github.com/example>');
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'My GitHub' }));
+  expect(within(preview).queryByRole('region', { name: 'Links' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Download Markdown' }));
+  expect(await saved?.text()).not.toContain('github.com/example');
 });

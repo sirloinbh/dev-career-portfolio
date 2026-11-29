@@ -1,10 +1,11 @@
-import { Download, Paperclip, Trash2, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Paperclip } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 
 import {
   type Attachment,
   attachmentAccept,
   attachmentApi,
+  type AttachmentKind,
   type AttachmentOwner,
   attachmentsPath,
   attachmentUrl,
@@ -16,6 +17,7 @@ import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
+import { DeleteIcon, DownloadIcon, UploadIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { useRefreshList } from './list-query';
 
@@ -44,7 +46,7 @@ function AttachmentRow({
           download
           aria-label={`Download ${attachment.filename}`}
         >
-          <Download aria-hidden />
+          <DownloadIcon aria-hidden />
           Download
         </a>
       </Button>
@@ -58,7 +60,7 @@ function AttachmentRow({
         onConfirm={() => onDelete(attachment)}
         trigger={
           <Button variant="outline" size="sm" aria-label={`Delete ${attachment.filename}`}>
-            <Trash2 aria-hidden />
+            <DeleteIcon aria-hidden />
             Delete
           </Button>
         }
@@ -67,13 +69,29 @@ function AttachmentRow({
   );
 }
 
-export function AttachmentSection({ owner, id }: { owner: AttachmentOwner; id: string }) {
+/**
+ * `kind` makes this one slot of an education ("Graduation certificate", "Transcript"): it shows only the file of that
+ * kind, and a new upload replaces it (#294). Without `kind` it is the whole list of files.
+ */
+export function AttachmentSection({
+  owner,
+  id,
+  kind,
+  title = 'Files',
+}: {
+  owner: AttachmentOwner;
+  id: string;
+  kind?: AttachmentKind;
+  title?: string;
+}) {
+  const uid = useId();
+  const titleId = `${uid}-title`;
   const attachments = useAttachments(owner, id);
   const refresh = useRefreshList(attachmentsPath(owner, id));
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [problem, setProblem] = useState('');
-  const list = attachments.data?.attachments ?? [];
+  const list = (attachments.data?.attachments ?? []).filter((a) => !kind || a.kind === kind);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -83,7 +101,7 @@ export function AttachmentSection({ owner, id }: { owner: AttachmentOwner; id: s
     } else {
       setUploading(true);
       try {
-        await attachmentApi.upload(owner, id, file);
+        await attachmentApi.upload(owner, id, file, kind);
         await refresh();
         toast.success(`Attached '${file.name}'`);
       } catch (error) {
@@ -102,18 +120,17 @@ export function AttachmentSection({ owner, id }: { owner: AttachmentOwner; id: s
   };
 
   return (
-    <section aria-labelledby="attachments-title" className="flex max-w-2xl flex-col gap-3">
+    <section aria-labelledby={titleId} className="flex max-w-2xl flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 id="attachments-title" className="text-body font-semibold">
-          Files
+        <h2 id={titleId} className="text-body font-semibold">
+          {title}
         </h2>
         <input
           ref={input}
-          id="attachment-file"
           type="file"
           accept={attachmentAccept}
           hidden
-          aria-label="Choose a file to attach"
+          aria-label={kind ? `Choose a file to attach: ${title}` : 'Choose a file to attach'}
           onChange={(e) => void choose(e.target.files?.[0])}
         />
         <Button
@@ -122,8 +139,8 @@ export function AttachmentSection({ owner, id }: { owner: AttachmentOwner; id: s
           disabled={uploading}
           onClick={() => input.current?.click()}
         >
-          <Upload aria-hidden />
-          {uploading ? 'Uploading…' : 'Attach file'}
+          <UploadIcon aria-hidden />
+          {uploading ? 'Uploading…' : kind && list.length > 0 ? 'Replace file' : 'Attach file'}
         </Button>
       </div>
       <p className="text-caption break-keep text-muted-foreground">

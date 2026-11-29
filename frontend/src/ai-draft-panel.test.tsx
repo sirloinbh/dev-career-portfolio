@@ -130,16 +130,11 @@ test('an empty answer is an error, not a finished draft', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('empty answer');
 });
 
-test('without form text the button is disabled, and without an AI service it says so', () => {
+test('without form text the button is disabled and says what to do', () => {
   serve();
-  const { unmount } = renderPanel(goodStream, '  ');
+  renderPanel(goodStream, '  ');
   expect(screen.getByRole('button', { name: 'Draft with AI' })).toBeDisabled();
   expect(screen.getByText(/Add the form's text first/)).toBeInTheDocument();
-  unmount();
-  // jsdom's address is localhost, so there is no AI service there.
-  renderPanel(undefined);
-  expect(screen.getByRole('button', { name: 'Draft with AI' })).toBeDisabled();
-  expect(screen.getByText(/available on the deployed site only/)).toBeInTheDocument();
 });
 
 test('a draft is saved, and a saved draft shows after a reload with its marker and time', async () => {

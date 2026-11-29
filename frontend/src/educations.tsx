@@ -1,7 +1,8 @@
 import { GraduationCap, Pencil, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useParams } from 'react-router';
 
+import { AttachmentSection } from './attachment-section';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { Combobox } from './components/ui/combobox';
@@ -25,6 +26,7 @@ import {
   toEducationForm,
   toEducationInput,
 } from './education-data';
+import { isValidId } from './entity-id';
 import { controlClass } from './form-fields';
 import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
@@ -324,14 +326,29 @@ export function NewEducation({ paths }: { paths: EducationPaths }) {
 }
 
 export function EditEducation({ paths }: { paths: EducationPaths }) {
+  const { id = '' } = useParams();
   return (
-    <EditItemPage
-      paths={paths}
-      texts={{ noun: 'education', backLabel: 'Education list' }}
-      list={educationList}
-      toForm={toEducationForm}
-      update={(item, form) => educationApi.update(item.id, toEducationInput(form))}
-      Fields={EducationFields}
-    />
+    <div className="flex flex-col gap-6">
+      <EditItemPage
+        paths={paths}
+        texts={{ noun: 'education', backLabel: 'Education list' }}
+        list={educationList}
+        toForm={toEducationForm}
+        update={(item, form) => educationApi.update(item.id, toEducationInput(form))}
+        Fields={EducationFields}
+      />
+      {/* Two slots (#294); each keeps one file, and a new upload replaces it. */}
+      {isValidId(id) ? (
+        <>
+          <AttachmentSection
+            owner="educations"
+            id={id}
+            kind="graduation_certificate"
+            title="Graduation certificate"
+          />
+          <AttachmentSection owner="educations" id={id} kind="transcript" title="Transcript" />
+        </>
+      ) : null}
+    </div>
   );
 }

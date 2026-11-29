@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { buildDraftPrompt, chatDraftStream, DraftError, splitDraft } from './ai-draft';
+import { buildDraftPrompt, DraftError, serviceDraftStream, splitDraft } from './ai-draft';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -52,7 +52,7 @@ const run = (events: object[]) => {
   serveEvents(events);
   const text: string[] = [];
   const tools: string[] = [];
-  const done = chatDraftStream('https://ai.example.com')('prompt', {
+  const done = serviceDraftStream('/api/ai-draft')('prompt', {
     signal: new AbortController().signal,
     onText: (delta) => text.push(delta),
     onTool: (tool) => tools.push(tool),
@@ -93,4 +93,30 @@ test('a stream that ends without done is reported as cut off', async () => {
   await expect(run([{ type: 'text', delta: 'half' }]).done).rejects.toThrow(
     'The answer was cut off',
   );
+});
+
+test('the stream posts the prompt to the backend, never to shared-ai', async () => {
+  const { done } = run([{ type: 'done', conversationId: 'c' }]);
+  await done;
+  const [url, init] = vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe('/api/ai-draft');
+  expect(JSON.parse(init.body as string)).toEqual({ prompt: 'prompt' });
+});
+
+test('a refused request shows the server message', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        Response.json({ error: 'The AI service is not connected yet' }, { status: 503 }),
+      ),
+    ),
+  );
+  await expect(
+    serviceDraftStream()('p', {
+      signal: new AbortController().signal,
+      onText: vi.fn(),
+      onTool: vi.fn(),
+    }),
+  ).rejects.toThrow('The AI service is not connected yet');
 });

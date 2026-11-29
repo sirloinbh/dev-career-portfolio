@@ -1,6 +1,7 @@
 // The API's operation table. The document is built by the managed standard/openapi.ts from Zod schemas
 // (z.toJSONSchema). `npm run openapi -w backend` writes docs/openapi.json; a test fails when it is out of date or
 // when the table and the registered routes differ.
+import { aiDraftInput } from './routes/ai-draft.js';
 import { applicationFormTextInput } from './routes/application-forms.js';
 import { applicationProjectsInput } from './routes/application-projects.js';
 import { applicationInput } from './routes/applications.js';
@@ -200,6 +201,15 @@ export const operations: Record<string, Operation> = {
       'Attach a file to a project: multipart form with one "file" field, PDF, PNG, JPEG or WebP, at most 5 MB',
     status: [201, 400, 404],
   },
+  'GET /api/educations/:id/attachments': {
+    summary: 'List the files attached to an education (names, sizes and kind, not the bytes)',
+    status: [200, 400, 404],
+  },
+  'POST /api/educations/:id/attachments': {
+    summary:
+      'Attach a file to an education: multipart form with one "file" field (PDF, PNG, JPEG or WebP, at most 5 MB) and ?kind=graduation_certificate or transcript; replaces the file of that kind',
+    status: [201, 400, 404],
+  },
   'GET /api/attachments/:id': {
     summary: 'Download an attached file',
     status: [200, 400, 404],
@@ -207,6 +217,13 @@ export const operations: Record<string, Operation> = {
   },
   'DELETE /api/attachments/:id': { summary: 'Delete an attached file', status: [204, 400, 404] },
 
+  'POST /api/ai-draft': {
+    summary:
+      "Draft application answers with the AI: relays shared-ai's server-sent event stream (start, text, tool_call, tool_result, limit, error, done). 503 when the AI service is not connected, 429 when it is busy, 502 when it cannot be reached or refuses the service token",
+    body: ['AiDraft', aiDraftInput],
+    status: [200, 400, 429, 502, 503],
+    produces: 'text/event-stream',
+  },
   'GET /api/application-forms': {
     summary: 'List the uploaded application forms with their extracted text (not the file bytes)',
     status: [200],
