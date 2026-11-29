@@ -1,7 +1,7 @@
 import { requestForm, requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 
-// Files attached to a certification or a project (#227): API calls and display rules. The section is in
+// Files attached to a certification, a project or an education (#227, #294): API calls and display rules. The section is in
 // attachment-section.tsx.
 
 export type Attachment = {
@@ -9,10 +9,15 @@ export type Attachment = {
   filename: string;
   contentType: string;
   sizeBytes: number;
+  /** Set for an education's files only (#294). */
+  kind?: AttachmentKind | null;
   createdAt: string;
 };
 
-export type AttachmentOwner = 'certifications' | 'projects';
+export type AttachmentOwner = 'certifications' | 'projects' | 'educations';
+
+/** What an education's file is; the education keeps one file of each kind (#294). */
+export type AttachmentKind = 'graduation_certificate' | 'transcript';
 
 /** The server's limit, so the browser can refuse a big file before sending it. */
 export const maxAttachmentBytes = 5 * 1024 * 1024;
@@ -34,10 +39,11 @@ export function formatSize(bytes: number) {
 }
 
 export const attachmentApi = {
-  upload: (owner: AttachmentOwner, id: string, file: File) => {
+  upload: (owner: AttachmentOwner, id: string, file: File, kind?: AttachmentKind) => {
     const form = new FormData();
     form.append('file', file);
-    return requestForm<{ attachment: Attachment }>(attachmentsPath(owner, id), form);
+    const path = attachmentsPath(owner, id);
+    return requestForm<{ attachment: Attachment }>(kind ? `${path}?kind=${kind}` : path, form);
   },
   remove: (id: number) => requestJson<undefined>(attachmentUrl(id), { method: 'DELETE' }),
 };

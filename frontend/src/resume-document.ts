@@ -1,3 +1,4 @@
+import { type BrandingLink, platformNames } from './branding-data';
 import { type Career, careerPeriodText, roleText } from './career-data';
 import { type Certification, certificationPeriodText, issuerText } from './certification-data';
 import { safeWebUrl } from './components/external-link/web-link';
@@ -14,6 +15,7 @@ export const resumeSectionKeys = [
   'educations',
   'certifications',
   'skills',
+  'brandingLinks',
 ] as const;
 export type ResumeSectionKey = (typeof resumeSectionKeys)[number];
 
@@ -23,6 +25,7 @@ export const resumeSectionTitles: Record<ResumeSectionKey, string> = {
   educations: 'Education',
   certifications: 'Certifications',
   skills: 'Skills',
+  brandingLinks: 'Links',
 };
 
 export type ResumeData = {
@@ -31,6 +34,7 @@ export type ResumeData = {
   educations: readonly Education[];
   certifications: readonly Certification[];
   skills: readonly Skill[];
+  brandingLinks: readonly BrandingLink[];
 };
 
 /** The ids chosen in each section. A section with nothing chosen is left out of the document. */
@@ -136,6 +140,18 @@ export function buildResume(data: ResumeData, selection: ResumeSelection): Resum
           links: [],
         })),
       ),
+    },
+    {
+      // The owner's SNS and web links (#300), in the order set on the Branding page.
+      key: 'brandingLinks',
+      title: resumeSectionTitles.brandingLinks,
+      entries: chosen('brandingLinks', data.brandingLinks).map((link) => ({
+        heading: link.label,
+        meta: [],
+        blocks: [],
+        tags: [],
+        links: [{ label: platformNames[link.platform], url: link.url }],
+      })),
     },
   ];
   return sections.filter((section) => section.entries.length > 0);

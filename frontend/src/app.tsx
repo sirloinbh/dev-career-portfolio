@@ -9,6 +9,7 @@ import {
   GraduationCap,
   History,
   LayoutDashboard,
+  Link2,
   Settings2,
   Share2,
   Wrench,
@@ -18,6 +19,7 @@ import { BrowserRouter, generatePath, Navigate, Route, Routes } from 'react-rout
 
 import type { ApplicationPaths } from './application-data';
 import { ApplicationList, EditApplication, NewApplication } from './applications';
+import { BrandingScreen } from './branding';
 import type { CareerPaths } from './career-data';
 import { CareerList, EditCareer, NewCareer } from './careers';
 import type { CertificationPaths } from './certification-data';
@@ -71,6 +73,7 @@ const pages = {
   timeline: '/timeline',
   resume: '/resume',
   share: '/share',
+  branding: '/branding',
   sharedPage: '/share/:token',
   settings: '/settings',
 } as const;
@@ -141,6 +144,7 @@ const nav: NavItem[] = [
   { to: pages.applications, label: 'Cover letters', icon: FileText },
   { to: pages.resume, label: 'Resume', icon: FileUser },
   { to: pages.share, label: 'Share', icon: Share2 },
+  { to: pages.branding, label: 'Branding', icon: Link2 },
   { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
   { to: pages.settings, label: 'Settings', icon: Settings2 },
 ];
@@ -238,6 +242,7 @@ function PrivateApp() {
             />
             <Route path={pages.resume} element={<ResumeScreen />} />
             <Route path={pages.share} element={<ShareScreen />} />
+            <Route path={pages.branding} element={<BrandingScreen />} />
             <Route path={pages.settings} element={<SettingsScreen health={health} />} />
             <Route path="*" element={<Navigate to={pages.today} replace />} />
           </Routes>

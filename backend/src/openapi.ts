@@ -200,6 +200,15 @@ export const operations: Record<string, Operation> = {
       'Attach a file to a project: multipart form with one "file" field, PDF, PNG, JPEG or WebP, at most 5 MB',
     status: [201, 400, 404],
   },
+  'GET /api/educations/:id/attachments': {
+    summary: 'List the files attached to an education (names, sizes and kind, not the bytes)',
+    status: [200, 400, 404],
+  },
+  'POST /api/educations/:id/attachments': {
+    summary:
+      'Attach a file to an education: multipart form with one "file" field (PDF, PNG, JPEG or WebP, at most 5 MB) and ?kind=graduation_certificate or transcript; replaces the file of that kind',
+    status: [201, 400, 404],
+  },
   'GET /api/attachments/:id': {
     summary: 'Download an attached file',
     status: [200, 400, 404],

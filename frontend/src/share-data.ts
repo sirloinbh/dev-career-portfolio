@@ -1,10 +1,17 @@
+import type { BrandingLink } from './branding-data';
 import type { Education } from './education-data';
 import { requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 
 // Share links (#236): API calls. The management screen is in share.tsx, the public page in share-page.tsx.
 
-export const shareKinds = ['careers', 'projects', 'educations', 'certifications'] as const;
+export const shareKinds = [
+  'careers',
+  'projects',
+  'educations',
+  'certifications',
+  'brandingLinks',
+] as const;
 export type ShareKind = (typeof shareKinds)[number];
 
 export const shareKindTitles: Record<ShareKind, string> = {
@@ -12,6 +19,7 @@ export const shareKindTitles: Record<ShareKind, string> = {
   projects: 'Projects',
   educations: 'Education',
   certifications: 'Certifications',
+  brandingLinks: 'Links',
 };
 
 export type ShareLink = {
@@ -66,6 +74,8 @@ export type SharedPortfolio = {
     acquiredDate: string;
     expiryDate: string | null;
   }[];
+  /** Only the links the owner chose to share (#300). */
+  brandingLinks: Pick<BrandingLink, 'id' | 'platform' | 'label' | 'url'>[];
 };
 
 export const shareLinksPath = '/api/share-links';
