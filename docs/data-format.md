@@ -35,6 +35,7 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 - Attachment owner and kind (#294): a file belongs to exactly one of `certification_id`, `project_id` or `education_id`. A file of an education also has `kind` (`graduation_certificate` or `transcript`); `kind` is `null` for every other file, and an education keeps one file of each kind. Both columns are exported and imported like any other column, so a re-import keeps the files and their kind.
 - Application forms (#301): the `application_forms` table (uploaded form file, its extracted or pasted text, optional `application_id`) is exported like attachments: `data` is base64 text and must be valid base64 on import. A form's `application_id` stays as it is, so the link survives the round trip.
 - Branding links (#298): `branding_links` is exported like any other table (`platform`, `label`, `url`, `sort_order`).
+- Cert Manager import (#297): `certifications` has a nullable `cert_manager_id` (the key of the Cert Manager record a row was copied from). It travels like any column, so an import file must carry it; a file exported before migration 024 has no such column and is refused.
 - Text is UTF-8 JSON, so Korean text survives unchanged.
 
 ## What is not in the file
