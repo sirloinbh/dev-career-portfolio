@@ -1,15 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import {
-  CalendarCheck,
-  FileText,
-  FileUser,
-  History,
-  LayoutDashboard,
-  Link2,
-  Settings2,
-  Share2,
-  UserRound,
-} from 'lucide-react';
+import { CalendarCheck, FileText, FileUser, History, Link2, Share2, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, generatePath, Navigate, Route, Routes } from 'react-router';
 
@@ -28,6 +18,7 @@ import { type DashboardPaths, DashboardScreen } from './dashboard';
 import type { EducationPaths } from './education-data';
 import { EditEducation, EducationList, NewEducation } from './educations';
 import type { Health } from './health';
+import { DashboardIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { profileAreas } from './profile-areas';
 import { ProfileLayout } from './profile-tabs';
@@ -145,8 +136,8 @@ const nav: NavItem[] = [
   { to: pages.resume, label: 'Resume', icon: FileUser },
   { to: pages.share, label: 'Share', icon: Share2 },
   { to: pages.branding, label: 'Branding', icon: Link2 },
-  { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
-  { to: pages.settings, label: 'Settings', icon: Settings2 },
+  { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
+  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
 function useHealth() {
