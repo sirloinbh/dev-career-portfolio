@@ -3,7 +3,12 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { dataTables, exportFormat, exportVersion } from '../src/routes/data.js';
+import {
+  dataTables,
+  exportFormat,
+  exportVersion,
+  withoutRetiredColumns,
+} from '../src/routes/data.js';
 import { withApi } from './helpers.js';
 
 // A file that fails validation must be refused before the database is touched at all.
@@ -63,4 +68,25 @@ test('export format constants name every record table once', () => {
   assert.ok(names.indexOf('skills') < names.indexOf('project_skills'));
   assert.ok(names.indexOf('certifications') < names.indexOf('attachments'));
   assert.ok(names.indexOf('projects') < names.indexOf('attachments'));
+});
+
+test('an older export that still has projects.technologies is read without that key, other tables untouched (#332)', () => {
+  const tables = {
+    projects: [
+      { id: 1, name: 'A', technologies: ['TypeScript'] },
+      { id: 2, name: 'B' },
+    ],
+    skills: [{ id: 1, name: 'technologies' }],
+  };
+  const cleaned = withoutRetiredColumns(tables);
+  assert.deepEqual(cleaned.projects, [
+    { id: 1, name: 'A' },
+    { id: 2, name: 'B' },
+  ]);
+  assert.equal(cleaned.skills, tables.skills);
+  // The input is not changed, and a file without the key comes back equal.
+  assert.deepEqual(tables.projects[0], { id: 1, name: 'A', technologies: ['TypeScript'] });
+  assert.deepEqual(withoutRetiredColumns({ projects: [{ id: 2, name: 'B' }] }), {
+    projects: [{ id: 2, name: 'B' }],
+  });
 });

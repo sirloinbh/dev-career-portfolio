@@ -45,8 +45,8 @@ async function seed(pool: Pool) {
      VALUES ('한빛소프트', '개발팀', '백엔드 개발자', 'full_time', '2020-03-02', NULL, '결제 API 개발')`,
   );
   await pool.query(
-    `INSERT INTO projects (name, organization, start_date, summary, technologies, career_id)
-     VALUES ('주문 관리 서비스', '한빛소프트', '2021-01-04', '주문 처리', ARRAY['TypeScript', '한글 도구'], (SELECT id FROM careers LIMIT 1))`,
+    `INSERT INTO projects (name, organization, start_date, summary, career_id)
+     VALUES ('주문 관리 서비스', '한빛소프트', '2021-01-04', '주문 처리', (SELECT id FROM careers LIMIT 1))`,
   );
   await pool.query(
     `INSERT INTO skills (name, category, proficiency, memo) VALUES ('TypeScript', 'language', 4, '주력')`,
@@ -181,6 +181,41 @@ test(
       });
       assert.equal(added.status, 201);
       assert.equal((added.data.skill as { id: number }).id, 2);
+    });
+  },
+);
+
+test(
+  'the column is dropped, and an older export that still has it imports (#332)',
+  { skip: !url },
+  async (t) => {
+    const pool = await createSchema();
+    t.after(async () => {
+      await pool.query(`DROP SCHEMA ${schema} CASCADE`);
+      await pool.end();
+    });
+    const { rows } = await pool.query(
+      `SELECT 1 FROM information_schema.columns
+     WHERE table_schema = current_schema() AND table_name = 'projects' AND column_name = 'technologies'`,
+    );
+    assert.equal(rows.length, 0, 'projects.technologies is gone');
+    await seed(pool);
+    await withApi(pool, async (call) => {
+      const before = await exportAll(call);
+      assert.ok(!('technologies' in (before.tables.projects?.[0] ?? {})));
+      const old = {
+        ...before,
+        tables: {
+          ...before.tables,
+          projects: (before.tables.projects ?? []).map((row) => ({
+            ...row,
+            technologies: ['TypeScript', '한글 도구'],
+          })),
+        },
+      };
+      const imported = await call('/api/data/import', { method: 'POST', body: old });
+      assert.equal(imported.status, 200);
+      assert.deepEqual((await exportAll(call)).tables, before.tables);
     });
   },
 );

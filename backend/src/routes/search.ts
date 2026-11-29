@@ -53,7 +53,7 @@ const BRANCHES = `
   UNION ALL
   SELECT updated_at, 'p' || id, name, '/projects/' || id || '/edit',
          concat_ws(' · ', 'Project', nullif(organization, ''), nullif(role, '')),
-         concat_ws(' ', name, organization, role, summary, contributions, array_to_string(technologies, ' '))
+         concat_ws(' ', name, organization, role, summary, contributions)
     FROM projects
   UNION ALL
   SELECT updated_at, 's' || id, name, '/skills/' || id || '/edit', 'Skill · ' || category,
