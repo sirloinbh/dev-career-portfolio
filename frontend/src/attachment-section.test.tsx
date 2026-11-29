@@ -126,3 +126,59 @@ test('a file is deleted after a confirmation', async () => {
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
   });
 });
+
+test('an education has two slots; each shows only its kind and a new upload replaces it (#294)', async () => {
+  let files: Attachment[] = [
+    { ...scan, id: 1, filename: '졸업.pdf', kind: 'graduation_certificate' },
+    { ...scan, id: 2, filename: '성적.pdf', kind: 'transcript' },
+  ];
+  const posts: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const json = (data: object, status = 200) =>
+        Promise.resolve(new Response(JSON.stringify(data), { status }));
+      if (url.startsWith('/api/educations/1/attachments?kind=') && init?.method === 'POST') {
+        const kind = new URL(url, 'http://x').searchParams.get('kind') as Attachment['kind'];
+        posts.push(url);
+        const file = (init.body as FormData).get('file') as File;
+        files = [
+          ...files.filter((a) => a.kind !== kind),
+          { ...scan, id: 9, filename: file.name, kind },
+        ];
+        return json({ attachment: files.at(-1) }, 201);
+      }
+      if (url === '/api/educations/1/attachments') return json({ attachments: files });
+      return json({ error: 'unexpected' }, 500);
+    }),
+  );
+  render(
+    <TestQueryProvider>
+      <AttachmentSection
+        owner="educations"
+        id="1"
+        kind="graduation_certificate"
+        title="Graduation certificate"
+      />
+      <AttachmentSection owner="educations" id="1" kind="transcript" title="Transcript" />
+    </TestQueryProvider>,
+  );
+  const certificate = await screen.findByRole('region', { name: 'Graduation certificate' });
+  const transcript = screen.getByRole('region', { name: 'Transcript' });
+  expect(await within(certificate).findByText('졸업.pdf')).toBeInTheDocument();
+  expect(within(certificate).queryByText('성적.pdf')).toBeNull();
+  expect(within(transcript).getByText('성적.pdf')).toBeInTheDocument();
+  expect(within(transcript).getByRole('button', { name: 'Replace file' })).toBeInTheDocument();
+
+  await userEvent
+    .setup()
+    .upload(
+      screen.getByLabelText('Choose a file to attach: Transcript'),
+      new File(['%PDF-1.7'], '성적2.pdf', { type: 'application/pdf' }),
+    );
+  expect(await within(transcript).findByText('성적2.pdf')).toBeInTheDocument();
+  expect(within(transcript).queryByText('성적.pdf')).toBeNull();
+  expect(within(certificate).getByText('졸업.pdf')).toBeInTheDocument();
+  expect(posts).toEqual(['/api/educations/1/attachments?kind=transcript']);
+});

@@ -113,3 +113,55 @@ test('a bad id is refused before any query runs', async () => {
   });
   assert.equal(status, 400);
 });
+
+// A pool whose owner exists; the statements of the per-kind transaction are recorded in order.
+function kindPool(statements: string[], inserts: unknown[][]) {
+  const run = async (sql: string, params: unknown[] = []) => {
+    statements.push(sql.split(/\s+/)[0] ?? '');
+    if (sql.startsWith('SELECT 1')) return { rowCount: 1, rows: [{}] };
+    if (sql.startsWith('INSERT')) {
+      inserts.push(params);
+      return { rowCount: 1, rows: [{ id: 1, kind: params[5] }] };
+    }
+    return { rowCount: 0, rows: [] };
+  };
+  return {
+    query: run,
+    connect: async () => ({ query: run, release: () => undefined }),
+  } as unknown as Pool;
+}
+
+test('an education file needs a known kind and replaces the file of that kind in one transaction (#294)', async () => {
+  const statements: string[] = [];
+  const inserts: unknown[][] = [];
+  const pool = kindPool(statements, inserts);
+  const path = '/api/educations/4/attachments';
+
+  const missing = await upload(pool, path, { name: 'a.pdf', bytes: pdf });
+  assert.equal(missing.status, 400);
+  assert.equal(missing.data.error, 'Kind must be graduation_certificate or transcript');
+  const unknown = await upload(pool, `${path}?kind=diploma`, { name: 'a.pdf', bytes: pdf });
+  assert.equal(unknown.status, 400);
+  assert.equal(inserts.length, 0);
+
+  const { status, data } = await upload(pool, `${path}?kind=transcript`, {
+    name: '성적증명서.pdf',
+    bytes: pdf,
+  });
+  assert.equal(status, 201);
+  assert.equal((data.attachment as { kind: string }).kind, 'transcript');
+  assert.deepEqual(inserts[0]?.slice(0, 4), [4, '성적증명서.pdf', 'application/pdf', pdf.length]);
+  assert.equal(inserts[0]?.[5], 'transcript');
+  assert.deepEqual(statements.slice(-4), ['BEGIN', 'DELETE', 'INSERT', 'COMMIT']);
+});
+
+test('a certification or project file ignores the kind and stores none (#294)', async () => {
+  const inserts: unknown[][] = [];
+  const { status } = await upload(
+    kindPool([], inserts),
+    '/api/projects/3/attachments?kind=transcript',
+    { name: 'a.pdf', bytes: pdf },
+  );
+  assert.equal(status, 201);
+  assert.equal(inserts[0]?.[5], null);
+});
