@@ -74,3 +74,40 @@ test(
     });
   },
 );
+
+test(
+  'a link shares only the branding links it names, in the owner order',
+  { skip: !url },
+  async (t) => {
+    const pool = new Pool({ connectionString: url });
+    const added = await pool.query<{ id: number }>(
+      `INSERT INTO branding_links (platform, label, url, sort_order) VALUES
+         ('github', 'integration second', 'https://github.com/example', 1),
+         ('blog', 'integration first', 'https://blog.example.com', 0),
+         ('x', 'integration private', 'https://x.com/example', 2)
+       RETURNING id`,
+    );
+    t.after(async () => {
+      await pool.query('DELETE FROM share_links WHERE label = $1', ['integration links']);
+      await pool.query(`DELETE FROM branding_links WHERE label LIKE 'integration %'`);
+    });
+    // Hooks run in the order they were added, so the pool closes after the cleanup above.
+    t.after(() => pool.end());
+
+    await withApi(pool, async (call) => {
+      const [second, first] = added.rows;
+      const created = await call('/api/share-links', {
+        method: 'POST',
+        body: { label: 'integration links', brandingLinks: [second?.id, first?.id] },
+      });
+      assert.equal(created.status, 201);
+      const shared = await call(`/api/share/${created.data.token as string}`);
+      assert.equal(shared.status, 200);
+      assert.deepEqual(
+        (shared.data.brandingLinks as { label: string }[]).map((link) => link.label),
+        ['integration first', 'integration second'],
+      );
+      assert.doesNotMatch(JSON.stringify(shared.data), /integration private/);
+    });
+  },
+);

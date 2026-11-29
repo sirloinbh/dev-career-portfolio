@@ -14,7 +14,9 @@ type Link = {
   revokedAt: string | null;
 };
 
-function serve(links: Link[]) {
+const blog = { id: 4, platform: 'blog', label: 'Dev blog', url: 'https://blog.example.com' };
+
+function serve(links: Link[], sharedBranding: object[] = []) {
   const posts: { url: string; body: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -23,6 +25,8 @@ function serve(links: Link[]) {
       const json = (data: object, status = 200) =>
         Promise.resolve(new Response(JSON.stringify(data), { status }));
       if (url === '/api/health') return json({ today: '2026-11-05' });
+      if (url === '/api/branding-links')
+        return json({ brandingLinks: [{ ...blog, sortOrder: 0 }] });
       if (url === '/api/projects')
         return json({
           projects: [
@@ -63,6 +67,7 @@ function serve(links: Link[]) {
           ],
           educations: [],
           certifications: [],
+          brandingLinks: sharedBranding,
         });
       if (url.startsWith('/api/share/')) return json({ error: 'Share link not found' }, 404);
       return json({ error: 'unexpected ' + url }, 500);
@@ -79,7 +84,7 @@ afterEach(() => {
 const link = (over: Partial<Link> = {}): Link => ({
   id: 1,
   label: 'For Acme',
-  counts: { careers: 0, projects: 1, educations: 0, certifications: 0 },
+  counts: { careers: 0, projects: 1, educations: 0, certifications: 0, brandingLinks: 0 },
   createdAt: '2026-11-05T09:00:00Z',
   revokedAt: null,
   ...over,
@@ -100,6 +105,7 @@ test('creating a link sends the chosen items and shows the link once', async () 
       projects: [7],
       educations: [],
       certifications: [],
+      brandingLinks: [],
     }),
   );
   const shown = await screen.findByLabelText<HTMLInputElement>('Share link');
@@ -136,4 +142,39 @@ test('a wrong or turned-off link says so', async () => {
   window.history.pushState({}, '', `/share/${'x'.repeat(43)}`);
   render(<App />);
   expect(await screen.findByText('This link does not work')).toBeTruthy();
+});
+
+test('a link can share the branding links, and the public page shows them only then', async () => {
+  const posts = serve([link()], [blog]);
+  window.history.pushState({}, '', '/share');
+  const view = render(<App />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText(/Name of the link/), 'For Acme');
+  await user.click(await screen.findByRole('checkbox', { name: 'Dev blog' }));
+  await user.click(screen.getByRole('button', { name: 'Create link' }));
+  await waitFor(() =>
+    expect(posts[0]?.body).toMatchObject({ label: 'For Acme', brandingLinks: [4] }),
+  );
+  view.unmount();
+
+  window.history.pushState({}, '', `/share/${'T'.repeat(43)}`);
+  render(<App />);
+  const main = await screen.findByRole('main');
+  const section = await within(main).findByRole('region', { name: 'Links' });
+  expect(within(section).getByText('Dev blog')).toBeTruthy();
+  expect(within(section).getByText('Blog')).toBeTruthy();
+  expect(
+    within(section)
+      .getByRole('link', { name: /blog\.example\.com/ })
+      .getAttribute('href'),
+  ).toBe('https://blog.example.com/');
+});
+
+test('the public page has no Links section when no link was shared', async () => {
+  serve([]);
+  window.history.pushState({}, '', `/share/${'T'.repeat(43)}`);
+  render(<App />);
+  const main = await screen.findByRole('main');
+  await within(main).findByRole('heading', { name: 'For Acme' });
+  expect(within(main).queryByRole('region', { name: 'Links' })).toBeNull();
 });

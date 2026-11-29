@@ -11,7 +11,13 @@ import { objectBodyError, requiredText } from './shared.js';
 // docs/decisions/0001-portfolio-sharing-access.md: the whole app is behind the sign-in, and the one public route is
 // GET /api/share/:token. The token is random, only its SHA-256 hash is stored, and a revoked link stops working.
 
-const shareKinds = ['careers', 'projects', 'educations', 'certifications'] as const;
+const shareKinds = [
+  'careers',
+  'projects',
+  'educations',
+  'certifications',
+  'brandingLinks',
+] as const;
 type ShareKind = (typeof shareKinds)[number];
 
 const idsError = 'Item ids must be a list of ids';
@@ -31,6 +37,8 @@ export const shareLinkInput = z
       projects: idList,
       educations: idList,
       certifications: idList,
+      // The owner's SNS and web links (#300); a link created before they existed has none.
+      brandingLinks: idList,
     },
     objectBodyError,
   )
@@ -81,6 +89,8 @@ const publicQueries: Record<ShareKind, string> = {
     FROM educations WHERE id = ANY($1::bigint[]) ORDER BY start_date DESC, id DESC`,
   certifications: `SELECT id, name, issuer, acquired_date AS "acquiredDate", expiry_date AS "expiryDate"
     FROM certifications WHERE id = ANY($1::bigint[]) ORDER BY acquired_date DESC, id DESC`,
+  brandingLinks: `SELECT id, platform, label, url
+    FROM branding_links WHERE id = ANY($1::bigint[]) ORDER BY sort_order, id`,
 };
 
 const linkNotFound = () => new HttpError(404, 'Share link not found');
