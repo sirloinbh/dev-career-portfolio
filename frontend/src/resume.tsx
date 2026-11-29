@@ -1,4 +1,4 @@
-import { Download, Printer } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { useState } from 'react';
 
 import { applicationList } from './application-data';
@@ -16,6 +16,7 @@ import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { type Education, educationList } from './education-data';
+import { DownloadIcon } from './lib/icons';
 import { useListQuery } from './list-query';
 import { type Project, projectList } from './project-data';
 import {
@@ -230,7 +231,7 @@ export function ResumeScreen() {
                 downloadBlob('resume.md', 'text/markdown;charset=utf-8', resumeMarkdown(sections))
               }
             >
-              <Download aria-hidden />
+              <DownloadIcon aria-hidden />
               Download Markdown
             </Button>
             <Button type="button" variant="outline" disabled={empty} onClick={print}>

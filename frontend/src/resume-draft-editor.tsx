@@ -1,4 +1,4 @@
-import { RotateCcw, Sparkles, Square, Undo2 } from 'lucide-react';
+import { Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { buildRevisePrompt, DraftError, type DraftStream } from './ai-draft';
@@ -7,6 +7,7 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Textarea } from './components/ui/textarea';
+import { AssistantIcon, BackIcon, RetryIcon } from './lib/icons';
 import { isDirty, maxDraftAnswer, type ResumeDraftBlock } from './resume-draft-data';
 
 // Editing a draft (#304): each answer is a text box; "Revise with AI" streams a new text next to the old one and
@@ -81,7 +82,7 @@ function ReviseBox({
           onClick={() => setOpen(true)}
           aria-label={`Revise with AI: ${block.question}`}
         >
-          <Sparkles aria-hidden />
+          <AssistantIcon aria-hidden />
           Revise with AI
         </Button>
       </div>
@@ -132,7 +133,7 @@ function ReviseBox({
       {status === 'failed' ? (
         <div>
           <Button size="sm" variant="outline" onClick={() => void run()}>
-            <RotateCcw aria-hidden />
+            <RetryIcon aria-hidden />
             Retry
           </Button>
         </div>
@@ -255,7 +256,7 @@ export function ResumeDraftEditor({
                   })
                 }
               >
-                <Undo2 aria-hidden />
+                <BackIcon aria-hidden />
                 Undo the last revision
               </Button>
             </div>

@@ -1,4 +1,4 @@
-import { RotateCcw, Sparkles, Square } from 'lucide-react';
+import { Square } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -10,6 +10,7 @@ import {
 } from './ai-draft';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
+import { AssistantIcon, RetryIcon } from './lib/icons';
 import { useRefreshList } from './list-query';
 import {
   maxDraftBlocks,
@@ -116,7 +117,7 @@ export function AiDraftPanel({
           </Button>
         ) : (
           <Button size="sm" disabled={!hasText} onClick={() => void run()}>
-            <Sparkles aria-hidden />
+            <AssistantIcon aria-hidden />
             {status === 'idle' ? 'Draft with AI' : 'Draft again'}
           </Button>
         )}
@@ -144,7 +145,7 @@ export function AiDraftPanel({
       {status === 'failed' ? (
         <div>
           <Button size="sm" variant="outline" onClick={() => void run()}>
-            <RotateCcw aria-hidden />
+            <RetryIcon aria-hidden />
             Retry
           </Button>
         </div>

@@ -1,4 +1,4 @@
-import { Download, FileText, Trash2, Upload } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import type { DraftStream } from './ai-draft';
@@ -21,6 +21,7 @@ import { NativeSelect } from './components/ui/native-select';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Textarea } from './components/ui/textarea';
+import { DeleteIcon, DownloadIcon, UploadIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { useListQuery, useRefreshList } from './list-query';
 
@@ -88,7 +89,7 @@ function FormCard({
             download
             aria-label={`Download ${form.filename}`}
           >
-            <Download aria-hidden />
+            <DownloadIcon aria-hidden />
             Download
           </a>
         </Button>
@@ -102,7 +103,7 @@ function FormCard({
           onConfirm={() => onDelete(form)}
           trigger={
             <Button variant="outline" size="sm" aria-label={`Delete ${form.filename}`}>
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
               Delete
             </Button>
           }
@@ -215,7 +216,7 @@ export function ApplicationFormUpload({ draftStream }: { draftStream?: DraftStre
           disabled={uploading}
           onClick={() => input.current?.click()}
         >
-          <Upload aria-hidden />
+          <UploadIcon aria-hidden />
           {uploading ? 'Uploading…' : 'Upload form'}
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { Award, Pencil, Trash2 } from 'lucide-react';
+import { Award } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -29,6 +29,7 @@ import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { serviceToday } from './lib/format';
+import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { useKnownValues } from './list-query';
 import { certificationTools } from './list-tools';
@@ -66,7 +67,7 @@ function CertificationItem({
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
           <Link to={paths.edit(certification.id)} aria-label={`Edit ${certification.name}`}>
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit
           </Link>
         </Button>
@@ -80,7 +81,7 @@ function CertificationItem({
           onConfirm={() => onDelete(certification)}
           trigger={
             <Button variant="outline" size="sm" aria-label={`Delete ${certification.name}`}>
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
               Delete
             </Button>
           }
