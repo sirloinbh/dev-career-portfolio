@@ -68,7 +68,7 @@ test(
         assert.equal(manual?.score, null);
 
         // A note on an imported row survives the next import, which updates only the changed score.
-        const imported = list.find((c) => c.certManagerId === '정보처리기사|한국산업인력공단');
+        const imported = list.find((c) => c.certManagerId === 'id:11');
         assert.ok(imported);
         const noted = await call(`/api/certifications/${String(imported.id)}`, {
           method: 'PUT',
@@ -103,6 +103,24 @@ test(
         assert.equal(updated?.score, '85');
         assert.equal(updated?.memo, 'my note');
         assert.equal(after.length, 3);
+
+        // A rename in Cert Manager keeps the same id, so the row is updated, not added.
+        answer = {
+          certifications: [
+            {
+              id: 11,
+              name: '정보처리기사 (개정)',
+              issuer: '한국산업인력공단',
+              passedOn: '2024-05-17',
+              score: '85',
+            },
+          ],
+        };
+        const fourth = await call('/api/certifications/import-cert-manager', { method: 'POST' });
+        assert.deepEqual(fourth.data.import, { created: 0, updated: 1, unchanged: 0, skipped: 0 });
+        const last = (await call('/api/certifications')).data.certifications as Cert[];
+        assert.equal(last.length, 3);
+        assert.equal(last.find((c) => c.id === imported.id)?.name, '정보처리기사 (개정)');
       },
       { certManager: client },
     );
