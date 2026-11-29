@@ -1,0 +1,303 @@
+import { RotateCcw, Sparkles, Square, Undo2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+
+import { buildRevisePrompt, DraftError, type DraftStream } from './ai-draft';
+import { Button } from './components/ui/button';
+import { Input } from './components/ui/input';
+import { Label } from './components/ui/label';
+import { Notice } from './components/ui/notice';
+import { Textarea } from './components/ui/textarea';
+import { isDirty, maxDraftAnswer, type ResumeDraftBlock } from './resume-draft-data';
+
+// Editing a draft (#304): each answer is a text box; "Revise with AI" streams a new text next to the old one and
+// changes the answer only when it is accepted. An accepted revision can be undone.
+
+type EditBlock = ResumeDraftBlock & { previous: string[] };
+
+function ReviseBox({
+  block,
+  inputId,
+  stream,
+  onAccept,
+}: {
+  block: ResumeDraftBlock;
+  inputId: string;
+  stream: DraftStream;
+  onAccept: (text: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [instruction, setInstruction] = useState('');
+  const [status, setStatus] = useState<'idle' | 'running' | 'ready' | 'failed'>('idle');
+  const [proposal, setProposal] = useState('');
+  const [problem, setProblem] = useState('');
+  const abort = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const run = async () => {
+    if (instruction.trim() === '') return;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    setStatus('running');
+    setProposal('');
+    setProblem('');
+    let received = '';
+    try {
+      await stream(buildRevisePrompt(block, instruction), {
+        signal: controller.signal,
+        onText: (delta) => {
+          received += delta;
+          if (!controller.signal.aborted) setProposal(received);
+        },
+        onTool: () => undefined,
+      });
+      if (controller.signal.aborted) return;
+      if (received.trim() === '')
+        throw new DraftError('The AI service sent an empty answer. Try again.');
+      setStatus('ready');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setProblem(
+        error instanceof DraftError ? error.message : 'Could not revise the answer. Try again.',
+      );
+      setStatus('failed');
+    }
+  };
+
+  const close = () => {
+    abort.current?.abort();
+    setStatus('idle');
+    setProposal('');
+    setProblem('');
+  };
+
+  if (!open) {
+    return (
+      <div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setOpen(true)}
+          aria-label={`Revise with AI: ${block.question}`}
+        >
+          <Sparkles aria-hidden />
+          Revise with AI
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border p-3">
+      <Label htmlFor={inputId}>{`Instruction for: ${block.question}`}</Label>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          id={inputId}
+          className="min-w-0 flex-1"
+          value={instruction}
+          placeholder="For example: shorter, or add my Redis project"
+          onChange={(event) => setInstruction(event.target.value)}
+        />
+        {status === 'running' ? (
+          <Button size="sm" variant="outline" onClick={close}>
+            <Square aria-hidden />
+            Stop
+          </Button>
+        ) : (
+          <Button size="sm" disabled={instruction.trim() === ''} onClick={() => void run()}>
+            {status === 'idle' ? 'Revise' : 'Revise again'}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            close();
+            setOpen(false);
+          }}
+        >
+          Close
+        </Button>
+      </div>
+      <Notice
+        notice={
+          status === 'running'
+            ? { kind: 'status', text: 'Revising…' }
+            : status === 'failed'
+              ? { kind: 'error', text: problem }
+              : undefined
+        }
+      />
+      {status === 'failed' ? (
+        <div>
+          <Button size="sm" variant="outline" onClick={() => void run()}>
+            <RotateCcw aria-hidden />
+            Retry
+          </Button>
+        </div>
+      ) : null}
+      {proposal !== '' ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h5 className="text-caption font-medium text-muted-foreground">Current</h5>
+            <p className="text-body-sm wrap-anywhere whitespace-pre-wrap">{block.answer}</p>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1">
+            <h5 className="text-caption font-medium text-muted-foreground">Revised</h5>
+            <p className="text-body-sm wrap-anywhere whitespace-pre-wrap">{proposal}</p>
+          </div>
+        </div>
+      ) : null}
+      {status === 'ready' ? (
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            onClick={() => {
+              onAccept(proposal.trim());
+              close();
+              setOpen(false);
+              setInstruction('');
+            }}
+          >
+            Accept
+          </Button>
+          <Button size="sm" variant="outline" onClick={close}>
+            Discard
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function ResumeDraftEditor({
+  initial,
+  saved,
+  savedAt,
+  stream,
+  onSave,
+  onDelete,
+}: {
+  initial: readonly ResumeDraftBlock[];
+  /** What is stored now; undefined when the draft was never saved. */
+  saved: readonly ResumeDraftBlock[] | undefined;
+  savedAt: string | undefined;
+  stream: DraftStream | undefined;
+  onSave: (blocks: ResumeDraftBlock[]) => Promise<void>;
+  onDelete: (() => Promise<void>) | undefined;
+}) {
+  const [blocks, setBlocks] = useState<EditBlock[]>(() =>
+    initial.map((block) => ({ ...block, previous: [] })),
+  );
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState('');
+  const plain = blocks.map(({ question, answer, aiWritten }) => ({ question, answer, aiWritten }));
+  const dirty = isDirty(plain, saved);
+  const tooLong = blocks.some((block) => block.answer.length > maxDraftAnswer);
+
+  // The browser asks before a reload or a closed tab loses unsaved edits (the same rule as the item forms, #197).
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const change = (index: number, patch: Partial<EditBlock>) =>
+    setBlocks((all) => all.map((block, i) => (i === index ? { ...block, ...patch } : block)));
+
+  const save = async () => {
+    setProblem('');
+    setSaving(true);
+    try {
+      await onSave(plain);
+    } catch (error) {
+      setProblem(
+        error instanceof Error && error.message ? error.message : 'Could not save the draft',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <article aria-label="AI draft" className="flex flex-col gap-4 rounded-xl border p-3">
+      <p className="text-caption break-keep text-muted-foreground">
+        AI wrote this draft from your saved resume data. Check every statement before you use it.
+        {dirty ? ' It is not saved yet.' : ''}
+      </p>
+      {blocks.map((block, index) => (
+        <div key={index} className="flex flex-col gap-2">
+          <Label htmlFor={`draft-answer-${String(index)}`} className="wrap-anywhere">
+            {block.question}
+            {block.aiWritten ? (
+              <span className="ml-2 rounded border px-1 text-caption font-normal text-muted-foreground">
+                AI-written
+              </span>
+            ) : null}
+          </Label>
+          <Textarea
+            id={`draft-answer-${String(index)}`}
+            value={block.answer}
+            limit={maxDraftAnswer}
+            onChange={(event) => change(index, { answer: event.target.value })}
+          />
+          {block.previous.length > 0 ? (
+            <div>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  change(index, {
+                    answer: block.previous[block.previous.length - 1] ?? '',
+                    previous: block.previous.slice(0, -1),
+                  })
+                }
+              >
+                <Undo2 aria-hidden />
+                Undo the last revision
+              </Button>
+            </div>
+          ) : null}
+          {stream ? (
+            <ReviseBox
+              block={block}
+              inputId={`draft-instruction-${String(index)}`}
+              stream={stream}
+              onAccept={(text) =>
+                change(index, {
+                  answer: text,
+                  aiWritten: true,
+                  previous: [...block.previous, block.answer],
+                })
+              }
+            />
+          ) : null}
+        </div>
+      ))}
+      {problem ? (
+        <p role="alert" className="text-body-sm text-destructive">
+          {problem}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" disabled={saving || !dirty || tooLong} onClick={() => void save()}>
+          {saving ? 'Saving…' : 'Save draft'}
+        </Button>
+        {onDelete ? (
+          <Button size="sm" variant="outline" disabled={saving} onClick={() => void onDelete()}>
+            Delete saved draft
+          </Button>
+        ) : null}
+        <span role="status" className="text-caption text-muted-foreground">
+          {dirty
+            ? 'Unsaved changes'
+            : savedAt
+              ? `Saved ${new Date(savedAt).toLocaleString('en-US', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' })}`
+              : ''}
+        </span>
+      </div>
+    </article>
+  );
+}

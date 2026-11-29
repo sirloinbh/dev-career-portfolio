@@ -33,6 +33,12 @@ export const applicationFormApi = {
       method: 'PUT',
       body: { extractedText },
     }),
+  /** Links the form to an application (or clears the link) and keeps its saved text. */
+  link: (id: number, extractedText: string, applicationId: number | null) =>
+    requestJson<{ applicationForm: ApplicationFormFile }>(`${applicationFormsPath}/${String(id)}`, {
+      method: 'PUT',
+      body: { extractedText, applicationId },
+    }),
   remove: (id: number) =>
     requestJson<undefined>(`${applicationFormsPath}/${String(id)}`, { method: 'DELETE' }),
 };

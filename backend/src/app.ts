@@ -18,6 +18,7 @@ import { importPath, registerDataTransferRoutes } from './routes/data.js';
 import { registerEducationRoutes } from './routes/educations.js';
 import { registerInterviewRoutes } from './routes/interviews.js';
 import { registerProjectRoutes } from './routes/projects.js';
+import { registerResumeDraftRoutes } from './routes/resume-drafts.js';
 import { registerSearchRoutes } from './routes/search.js';
 import { registerPublicShareRoutes, registerShareLinkRoutes } from './routes/share.js';
 import { registerSkillRoutes } from './routes/skills.js';
@@ -78,6 +79,7 @@ export function createApp(
   registerApplicationProjectRoutes(app, pool);
   registerAttachmentRoutes(app, pool);
   registerApplicationFormRoutes(app, pool);
+  registerResumeDraftRoutes(app, pool);
   registerAiDraftRoutes(app, options.aiService);
   registerShareLinkRoutes(app, pool);
   registerBrandingLinkRoutes(app, pool);

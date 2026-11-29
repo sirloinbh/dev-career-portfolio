@@ -72,6 +72,7 @@ const pathOf: Record<string, string> = {
   'cover-letter-questions.ts': '/api/applications/:id/questions',
   'interviews.ts': '/api/applications/:id/interviews',
   'application-projects.ts': '/api/applications/:id/projects',
+  'resume-drafts.ts': '/api/application-forms/:id/draft',
 };
 
 test('every status a route file throws is listed by an operation of that route', async () => {

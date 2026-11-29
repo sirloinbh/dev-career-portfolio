@@ -132,3 +132,21 @@ export function serviceDraftStream(url = '/api/ai-draft'): DraftStream {
 export function defaultDraftStream(): DraftStream {
   return serviceDraftStream();
 }
+
+/** The instruction for revising one answer. The reply is the new answer text only, so it can replace the old one. */
+export function buildRevisePrompt(
+  block: { question: string; answer: string },
+  instruction: string,
+): string {
+  return [
+    'Revise one answer of a job application draft. You may read my stored data with the Dev Career Portfolio tools (list_careers, list_educations, list_projects, list_certifications, list_skills) if the instruction needs it. Use only facts from that data or from the current answer.',
+    `Reply with the revised answer text only: no heading, no quotes, no explanation. Keep the language of the current answer.`,
+    '',
+    `Question: ${block.question}`,
+    'Current answer:',
+    '"""',
+    block.answer.trim(),
+    '"""',
+    `Instruction: ${instruction.trim()}`,
+  ].join('\n');
+}

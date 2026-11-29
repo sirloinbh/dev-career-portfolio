@@ -100,6 +100,10 @@ async function seed(pool: Pool) {
     [bytes.length, bytes],
   );
   await pool.query(
+    `INSERT INTO resume_drafts (application_form_id, position, question, answer, ai_written)
+     VALUES ((SELECT id FROM application_forms LIMIT 1), 0, '지원 동기는?', '성장하고 싶습니다', true)`,
+  );
+  await pool.query(
     `INSERT INTO branding_links (platform, label, url, sort_order)
      VALUES ('github', '깃허브', 'https://github.com/example', 0), ('blog', '기술 블로그', 'https://blog.example.com', 1)`,
   );
