@@ -1,6 +1,8 @@
 import { Download, FileText, Trash2, Upload } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
+import type { DraftStream } from './ai-draft';
+import { AiDraftPanel } from './ai-draft-panel';
 import {
   applicationFormApi,
   type ApplicationFormFile,
@@ -27,8 +29,10 @@ function FormCard({
   form,
   onSaved,
   onDelete,
+  draftStream,
 }: {
   form: ApplicationFormFile;
+  draftStream?: DraftStream;
   onSaved: () => Promise<unknown>;
   onDelete: (form: ApplicationFormFile) => Promise<void>;
 }) {
@@ -116,11 +120,12 @@ function FormCard({
           </Button>
         </div>
       </div>
+      <AiDraftPanel formText={form.extractedText} stream={draftStream} />
     </li>
   );
 }
 
-export function ApplicationFormUpload() {
+export function ApplicationFormUpload({ draftStream }: { draftStream?: DraftStream }) {
   const forms = useApplicationForms();
   const refresh = useRefreshList(applicationFormsPath);
   const input = useRef<HTMLInputElement>(null);
@@ -207,6 +212,7 @@ export function ApplicationFormUpload() {
               form={form}
               onSaved={refresh}
               onDelete={remove}
+              draftStream={draftStream}
             />
           ))}
         </ul>
