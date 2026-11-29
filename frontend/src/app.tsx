@@ -1,5 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { CalendarCheck, FileText, FileUser, History, Link2, Share2, UserRound } from 'lucide-react';
+import {
+  CalendarCheck,
+  FileText,
+  FileUser,
+  History,
+  Link2,
+  Milestone,
+  Share2,
+  UserRound,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, generatePath, Navigate, Route, Routes } from 'react-router';
 
@@ -18,6 +27,7 @@ import { type DashboardPaths, DashboardScreen } from './dashboard';
 import type { EducationPaths } from './education-data';
 import { EditEducation, EducationList, NewEducation } from './educations';
 import type { Health } from './health';
+import { LevelPage } from './level/level-page';
 import { DashboardIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { profileAreas } from './profile-areas';
@@ -64,6 +74,7 @@ const pages = {
   share: '/share',
   branding: '/branding',
   sharedPage: '/share/:token',
+  level: '/level',
   settings: '/settings',
 } as const;
 
@@ -137,6 +148,7 @@ const nav: NavItem[] = [
   { to: pages.share, label: 'Share', icon: Share2 },
   { to: pages.branding, label: 'Branding', icon: Link2 },
   { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
+  { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
@@ -239,6 +251,7 @@ function PrivateApp() {
             <Route path={pages.resume} element={<ResumeScreen />} />
             <Route path={pages.share} element={<ShareScreen />} />
             <Route path={pages.branding} element={<BrandingScreen />} />
+            <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
             <Route path={pages.settings} element={<SettingsScreen health={health} />} />
             <Route path="*" element={<Navigate to={pages.today} replace />} />
           </Routes>

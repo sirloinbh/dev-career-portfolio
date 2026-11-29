@@ -47,7 +47,7 @@ test('opens on Today and shows the server date from /api/health on the Dashboard
   expect(await screen.findByText('Server connected · 2026-10-26')).toBeInTheDocument();
 });
 
-test('the menu starts with Today and has Dashboard just above Settings', () => {
+test('the menu starts with Today and ends with Dashboard, Level, Settings', () => {
   health({ today: '2026-10-26' });
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
@@ -55,7 +55,7 @@ test('the menu starts with Today and has Dashboard just above Settings', () => {
     .getAllByRole('link')
     .map((link) => link.textContent);
   expect(labels[0]).toBe('Today');
-  expect(labels.slice(-2)).toEqual(['Dashboard', 'Settings']);
+  expect(labels.slice(-3)).toEqual(['Dashboard', 'Level', 'Settings']);
 });
 
 test('reports a server error as an alert', async () => {

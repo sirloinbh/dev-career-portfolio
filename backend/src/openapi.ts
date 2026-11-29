@@ -17,6 +17,7 @@ import { resumeDraftInput } from './routes/resume-drafts.js';
 import { searchQuery } from './routes/search.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
+import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 // Every registered route must appear here exactly once (checked when building).
@@ -296,6 +297,8 @@ export const operations: Record<string, Operation> = {
     summary: 'Revoke a share link so it opens nothing',
     status: [200, 400, 404],
   },
+  // #343: the Level menu routes come with the central module (project-standards#1268).
+  ...levelOperations,
 };
 
 const statusText: Record<number, string> = {
