@@ -1,10 +1,10 @@
-import { Search } from 'lucide-react';
 import { useId } from 'react';
 
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
+import { SearchIcon } from './lib/icons';
 import { isDefaultView, type ListTools, type ListView } from './list-view';
 
 /** The search box, the filter, and the sort choice above a list (#238). The choices are lifted to the caller. */
@@ -36,7 +36,7 @@ export function ListToolbar<Row>({
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-q`}>Search</Label>
         <div className="relative">
-          <Search
+          <SearchIcon
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
           />

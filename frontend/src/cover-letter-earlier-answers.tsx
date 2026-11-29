@@ -1,4 +1,3 @@
-import { Search } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from './components/ui/button';
@@ -14,6 +13,7 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { SkeletonList } from './components/ui/skeleton';
 import { type EarlierAnswer, useEarlierAnswers } from './cover-letter-data';
+import { SearchIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 
 // "Find earlier answers" (#231): search the questions and answers of other applications and copy one
@@ -92,7 +92,7 @@ export function FindEarlierAnswers({
           className="w-fit"
           aria-label={`Find earlier answers for ${label}`}
         >
-          <Search aria-hidden />
+          <SearchIcon aria-hidden />
           Find earlier answers
         </Button>
       </DialogTrigger>

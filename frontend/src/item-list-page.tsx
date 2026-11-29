@@ -1,4 +1,4 @@
-import { Plus, SearchX } from 'lucide-react';
+import { SearchX } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -9,6 +9,7 @@ import { SkeletonList } from './components/ui/skeleton';
 import { deleteItem } from './delete-item';
 import { entryCount } from './entry-count';
 import { LoadErrorNotice } from './item-list-page-notice';
+import { AddIcon } from './lib/icons';
 import { type ListQuery, useListQuery, useRefreshList } from './list-query';
 import { ListToolbar } from './list-toolbar';
 import {
@@ -100,7 +101,7 @@ export function ItemListPage<Row extends { id: number | string }>({
       </p>
       <Button asChild className="w-fit">
         <Link to={addTo}>
-          <Plus aria-hidden />
+          <AddIcon aria-hidden />
           {addLabel}
         </Link>
       </Button>
