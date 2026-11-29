@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { applicationList } from './application-data';
 import { ApplicationFormUpload } from './application-form-upload';
 import { applicationProjectsApi } from './application-projects-data';
+import { type BrandingLink, brandingList } from './branding-data';
 import { type Career, careerList } from './career-data';
 import { type Certification, certificationList } from './certification-data';
 import { ExternalLink } from './components/external-link/external-link';
@@ -38,6 +39,7 @@ const labels = {
   educations: (e: Education) => e.school,
   certifications: (c: Certification) => c.name,
   skills: (s: Skill) => s.name,
+  brandingLinks: (l: BrandingLink) => l.label,
 } satisfies Record<ResumeSectionKey, (row: never) => string>;
 
 /** Everything starts checked, so the first preview is the whole resume. `picked` holds only what the person changed. */
@@ -52,6 +54,7 @@ function selectionOf(
     educations: pick('educations'),
     certifications: pick('certifications'),
     skills: pick('skills'),
+    brandingLinks: pick('brandingLinks'),
   };
 }
 
@@ -61,6 +64,7 @@ export function ResumeScreen() {
   const educations = useListQuery(educationList);
   const certifications = useListQuery(certificationList);
   const skills = useListQuery(skillList);
+  const brandingLinks = useListQuery(brandingList);
   const { rows: applications } = useListQuery(applicationList);
   const [picked, setPicked] = useState<Partial<Record<ResumeSectionKey, readonly number[]>>>({});
   const [note, setNote] = useState('');
@@ -83,7 +87,7 @@ export function ResumeScreen() {
     }
   }
 
-  const queries = [careers, projects, educations, certifications, skills];
+  const queries = [careers, projects, educations, certifications, skills, brandingLinks];
   const failed = queries.find((q) => q.query.isError);
   const rows = {
     careers: careers.rows,
@@ -91,6 +95,7 @@ export function ResumeScreen() {
     educations: educations.rows,
     certifications: certifications.rows,
     skills: skills.rows,
+    brandingLinks: brandingLinks.rows,
   };
   const loaded = resumeSectionKeys.every((key) => rows[key] !== undefined);
 
@@ -113,6 +118,7 @@ export function ResumeScreen() {
       educations: rows.educations ?? [],
       certifications: rows.certifications ?? [],
       skills: rows.skills ?? [],
+      brandingLinks: rows.brandingLinks ?? [],
     };
     const selection = selectionOf(all, picked);
     const sections = buildResume(all, selection);

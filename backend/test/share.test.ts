@@ -71,6 +71,7 @@ test('the public route works without a session and returns only the chosen items
         projects: [{ id: 7, name: 'Orders' }],
         educations: [],
         certifications: [],
+        brandingLinks: [],
       });
       assert.equal(shared.headers.get('cache-control'), 'no-store');
       assert.equal(shared.headers.get('referrer-policy'), 'no-referrer');
@@ -81,6 +82,50 @@ test('the public route works without a session and returns only the chosen items
       const projects = calls.find((c) => c.sql.includes('FROM projects'));
       assert.deepEqual(projects?.params, [[7]]);
       assert.doesNotMatch(projects?.sql ?? '', /memo/);
+    },
+    { auth: refuseAll },
+  );
+});
+
+test('a shared link carries branding links only when they were chosen, and only their public columns', async () => {
+  const { pool, calls } = scriptedPool(({ sql }) => {
+    if (sql.includes('FROM share_links'))
+      return [
+        { id: 1, label: 'Links', items: { brandingLinks: [4] }, createdAt: 'x', revokedAt: null },
+      ];
+    if (sql.includes('FROM branding_links'))
+      return [{ id: 4, platform: 'github', label: 'GitHub', url: 'https://github.com/example' }];
+    return [];
+  });
+  await withApi(
+    pool,
+    async (call) => {
+      const shared = await call(`/api/share/${validToken}`);
+      assert.equal(shared.status, 200);
+      assert.deepEqual(shared.data.brandingLinks, [
+        { id: 4, platform: 'github', label: 'GitHub', url: 'https://github.com/example' },
+      ]);
+      const query = calls.find((c) => c.sql.includes('FROM branding_links'));
+      assert.deepEqual(query?.params, [[4]]);
+      // A link made before branding links existed has no such key and shares none.
+      assert.equal(calls.filter((c) => c.sql.includes('FROM careers')).length, 0);
+    },
+    { auth: refuseAll },
+  );
+});
+
+test('a link made before branding links existed shows an empty list and runs no query for them', async () => {
+  const { pool, calls } = scriptedPool(({ sql }) =>
+    sql.includes('FROM share_links')
+      ? [{ id: 1, label: 'Old', items: { projects: [7] }, createdAt: 'x', revokedAt: null }]
+      : [],
+  );
+  await withApi(
+    pool,
+    async (call) => {
+      const shared = await call(`/api/share/${validToken}`);
+      assert.deepEqual(shared.data.brandingLinks, []);
+      assert.equal(calls.filter((c) => c.sql.includes('FROM branding_links')).length, 0);
     },
     { auth: refuseAll },
   );
@@ -150,7 +195,7 @@ test('creating a link returns the token once and stores only its hash', async ()
     assert.deepEqual(data.shareLink, {
       id: 3,
       label: 'Resume',
-      counts: { careers: 0, projects: 2, educations: 0, certifications: 0 },
+      counts: { careers: 0, projects: 2, educations: 0, certifications: 0, brandingLinks: 0 },
       createdAt: 't',
       revokedAt: null,
     });
