@@ -68,6 +68,26 @@ export const importFile = z.object(
 
 type Rows = Record<string, unknown>[];
 
+// Columns that no longer exist. An export made before they were dropped still carries them; the import ignores them
+// instead of refusing the whole file (projects.technologies, dropped in #332).
+const retiredColumns: Record<string, readonly string[]> = { projects: ['technologies'] };
+
+/** The tables without the retired columns, so an older export file imports. The input is not changed. */
+export function withoutRetiredColumns(tables: Record<string, Rows>): Record<string, Rows> {
+  return Object.fromEntries(
+    Object.entries(tables).map(([name, records]) => {
+      const retired = retiredColumns[name];
+      if (!retired) return [name, records];
+      return [
+        name,
+        records.map((record) =>
+          Object.fromEntries(Object.entries(record).filter(([key]) => !retired.includes(key))),
+        ),
+      ];
+    }),
+  );
+}
+
 async function exportTables(pool: Pool) {
   const client = await pool.connect();
   try {
@@ -207,7 +227,7 @@ export function registerDataTransferRoutes(app: Express, pool: Pool) {
   // limit. app.ts leaves this path out of the shared parser, and the sign-in check runs before this.
   app.post(importPath, express.json({ limit: '100mb' }), async (req, res) => {
     const file = importFile.parse(req.body);
-    const tables = file.tables as Record<string, Rows>;
+    const tables = withoutRetiredColumns(file.tables);
     await checkColumns(pool, tables);
     res.json({ imported: await replaceAll(pool, tables) });
   });

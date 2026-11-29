@@ -89,7 +89,7 @@ test('educations filter by status and sort by school or degree', () => {
   expect(ids(applyListView(rows, educationTools, view({ sort: 'degree' })))).toEqual([2, 1]);
 });
 
-test('projects filter by a year they ran in, and search their technologies', () => {
+test('projects filter by a year they ran in, and search the skills they used', () => {
   const project = (
     id: number,
     name: string,
