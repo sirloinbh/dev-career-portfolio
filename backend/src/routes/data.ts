@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { HttpError } from '../standard/http.js';
+import { exportLevel, levelBackup, restoreLevel } from '../standard/level.js';
 
 // Export and import of every record as one JSON file (#222). The format is in docs/data-format.md.
 
@@ -42,8 +43,9 @@ const binaryColumns: Record<string, string> = { attachments: 'data', application
 
 // Tables that are not records of the user: the audit log is history of tool calls, and
 // schema_migrations belongs to the migration runner. Neither is exported or replaced.
-// The Level menu tables (#343) are also left out for now: adding them would make every export file made before
-// them unreadable (the import requires every table key). Exporting them needs a decision on the file version.
+// The Level menu tables (#343) are not in `tables` either: that object requires every table key, so adding them would
+// make every export file made before them unreadable. Their data travels in the optional top-level `level` section
+// instead (#345), so the file version stays 1.
 export const skippedTables = [
   'audit_log',
   'schema_migrations',
@@ -75,6 +77,8 @@ export const importFile = z.object(
     tables: z.strictObject(tableShape, {
       error: 'The file has a table this app does not know, or has no tables',
     }),
+    // The Level data (#345). Optional, so a file made before it still loads and leaves the Level tables unchanged.
+    level: levelBackup.optional(),
   },
   { error: 'This file is not a Dev Career Portfolio export' },
 );
@@ -118,8 +122,9 @@ async function exportTables(pool: Pool) {
       );
       tables[table.name] = result[0]?.rows ?? [];
     }
+    const level = await exportLevel(client);
     await client.query('COMMIT');
-    return tables;
+    return { tables, level };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;
@@ -179,7 +184,11 @@ function fromBase64(table: string, records: Rows): Rows {
   });
 }
 
-async function replaceAll(pool: Pool, tables: Record<string, Rows>) {
+async function replaceAll(
+  pool: Pool,
+  tables: Record<string, Rows>,
+  level: z.output<typeof levelBackup> | undefined,
+) {
   const client = await pool.connect();
   let current = '';
   try {
@@ -209,6 +218,12 @@ async function replaceAll(pool: Pool, tables: Record<string, Rows>) {
         );
       }
     }
+    if (level) {
+      // Inside the same transaction, so a refused Level row rolls back the data tables too. replace: the file's Level
+      // data takes the place of the current one (#345).
+      current = 'level';
+      await restoreLevel(client, level, 'replace');
+    }
     await client.query('COMMIT');
     return imported;
   } catch (error) {
@@ -227,12 +242,13 @@ async function replaceAll(pool: Pool, tables: Record<string, Rows>) {
 
 export function registerDataTransferRoutes(app: Express, pool: Pool) {
   app.get('/api/data/export', async (_req, res) => {
-    const tables = await exportTables(pool);
+    const { tables, level } = await exportTables(pool);
     res.json({
       format: exportFormat,
       version: exportVersion,
       exportedAt: new Date().toISOString(),
       tables,
+      level,
     });
   });
 
@@ -242,6 +258,6 @@ export function registerDataTransferRoutes(app: Express, pool: Pool) {
     const file = importFile.parse(req.body);
     const tables = withoutRetiredColumns(file.tables);
     await checkColumns(pool, tables);
-    res.json({ imported: await replaceAll(pool, tables) });
+    res.json({ imported: await replaceAll(pool, tables, file.level) });
   });
 }

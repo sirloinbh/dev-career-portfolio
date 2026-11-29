@@ -5619,6 +5619,110 @@
               "branding_links"
             ],
             "additionalProperties": false
+          },
+          "level": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "number",
+                "const": 1
+              },
+              "tables": {
+                "type": "object",
+                "properties": {
+                  "goal_settings": {
+                    "maxItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "goal_metrics": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "level_plans": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "level_results": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "plan_revisions": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "sub_goals": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "goal_links": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "goal_settings",
+                  "goal_metrics",
+                  "level_plans",
+                  "level_results",
+                  "plan_revisions",
+                  "sub_goals",
+                  "goal_links"
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "tables"
+            ]
           }
         },
         "required": [

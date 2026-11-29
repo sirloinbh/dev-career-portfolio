@@ -271,3 +271,99 @@ test('a broken or wrong file changes nothing (#222)', { skip: !url }, async (t) 
     );
   });
 });
+
+// Made-up numbers only; the real goal values are personal and never go into a test.
+async function setUpLevel(call: Call) {
+  const setup = {
+    lv0Start: '2020-01-01',
+    lv1Start: '2021-01-01',
+    metrics: [
+      {
+        key: 'lift',
+        label: 'Lift total',
+        kind: 'curve',
+        unit: 'kg',
+        roundingUnit: 5,
+        curve: 'linear',
+        baseline: 100,
+        final: 210,
+      },
+    ],
+  };
+  assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 200);
+  const view = (await call('/api/level')).data as { metrics: { id: number }[] };
+  const metricId = view.metrics[0]?.id ?? 0;
+  assert.equal((await call('/api/level/plan', { method: 'POST' })).status, 200);
+  const result = { metricId, level: 1, value: 112.5, measuredOn: '2021-02-01' };
+  assert.equal((await call('/api/level/results', { method: 'POST', body: result })).status, 201);
+}
+
+// Everything but the date of the day, which the view computes on each read.
+const levelView = async (call: Call) => {
+  const { today: _today, ...view } = (await call('/api/level')).data as Record<string, unknown>;
+  return view;
+};
+
+const levelTables = [
+  'goal_settings',
+  'goal_metrics',
+  'level_plans',
+  'level_results',
+  'plan_revisions',
+  'sub_goals',
+  'goal_links',
+];
+
+test(
+  'the Level data travels in the optional level section and a file without it leaves it alone (#345)',
+  { skip: !url },
+  async (t) => {
+    const pool = await createSchema();
+    t.after(async () => {
+      await pool.query(`DROP SCHEMA ${schema} CASCADE`);
+      await pool.end();
+    });
+    await seed(pool);
+    await withApi(pool, async (call) => {
+      await setUpLevel(call);
+      const file = (await call('/api/data/export')).data as Record<string, unknown> & {
+        tables: Tables;
+        level: { version: number; tables: Tables };
+      };
+      assert.equal(file.version, 1, 'the section is optional, so the version stays');
+      assert.equal(file.level.version, 1);
+      assert.equal(file.level.tables.level_results?.length, 1);
+      assert.ok(!('level_results' in file.tables), 'the Level tables are not in tables');
+      const view = await levelView(call);
+
+      // Restore into an empty database: the same view comes back.
+      await pool.query(
+        `TRUNCATE ${dataTables.map((table) => table.name).join(', ')}, ${levelTables.join(', ')} RESTART IDENTITY`,
+      );
+      assert.equal((await call('/api/data/import', { method: 'POST', body: file })).status, 200);
+      assert.deepEqual(await levelView(call), view);
+
+      // A file without the section keeps the Level tables as they are.
+      const { level: _level, ...older } = file;
+      assert.equal((await call('/api/data/import', { method: 'POST', body: older })).status, 200);
+      assert.deepEqual(await levelView(call), view);
+
+      // The data tables' own TRUNCATE never touches the Level tables.
+      assert.ok(dataTables.every((table) => !levelTables.includes(table.name)));
+
+      // A broken section is refused before anything changes.
+      const before = await exportAll(call);
+      const broken = await call('/api/data/import', {
+        method: 'POST',
+        body: {
+          ...file,
+          tables: { ...file.tables, skills: [] },
+          level: { version: 9, tables: {} },
+        },
+      });
+      assert.equal(broken.status, 400);
+      assert.deepEqual((await exportAll(call)).tables, before.tables);
+      assert.deepEqual(await levelView(call), view);
+    });
+  },
+);
