@@ -1,4 +1,4 @@
-import { Briefcase, Pencil, Trash2 } from 'lucide-react';
+import { Briefcase } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -29,6 +29,7 @@ import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { serviceToday } from './lib/format';
+import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { useKnownValues, useListQuery } from './list-query';
 import { careerTools } from './list-tools';
@@ -90,7 +91,7 @@ function CareerItem({
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
           <Link to={paths.edit(career.id)} aria-label={`Edit ${career.company}`}>
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit
           </Link>
         </Button>
@@ -104,7 +105,7 @@ function CareerItem({
           onConfirm={() => onDelete(career)}
           trigger={
             <Button variant="outline" size="sm" aria-label={`Delete ${career.company}`}>
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
               Delete
             </Button>
           }

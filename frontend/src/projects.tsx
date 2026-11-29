@@ -1,4 +1,4 @@
-import { FolderKanban, Pencil, Trash2 } from 'lucide-react';
+import { FolderKanban } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -16,6 +16,7 @@ import { controlClass } from './form-fields';
 import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
+import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { useKnownValues, useListQuery } from './list-query';
 import { projectTools } from './list-tools';
@@ -107,7 +108,7 @@ function ProjectItem({
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
           <Link to={paths.edit(project.id)} aria-label={`Edit ${project.name}`}>
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit
           </Link>
         </Button>
@@ -121,7 +122,7 @@ function ProjectItem({
           onConfirm={() => onDelete(project)}
           trigger={
             <Button variant="outline" size="sm" aria-label={`Delete ${project.name}`}>
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
               Delete
             </Button>
           }

@@ -1,4 +1,4 @@
-import { GraduationCap, Pencil, Trash2 } from 'lucide-react';
+import { GraduationCap } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -31,6 +31,7 @@ import { controlClass } from './form-fields';
 import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
+import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { useKnownValues } from './list-query';
 import { educationTools } from './list-tools';
@@ -74,7 +75,7 @@ function EducationItem({
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
           <Link to={paths.edit(education.id)} aria-label={`Edit ${education.school}`}>
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit
           </Link>
         </Button>
@@ -88,7 +89,7 @@ function EducationItem({
           onConfirm={() => onDelete(education)}
           trigger={
             <Button variant="outline" size="sm" aria-label={`Delete ${education.school}`}>
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
               Delete
             </Button>
           }

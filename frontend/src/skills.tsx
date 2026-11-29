@@ -1,4 +1,3 @@
-import { Pencil, Trash2, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -12,6 +11,7 @@ import { controlClass } from './form-fields';
 import { useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
+import { DeleteIcon, EditIcon, SettingsIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { skillTools } from './list-tools';
 import {
@@ -112,7 +112,7 @@ function SkillItem({
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
           <Link to={paths.edit(skill.id)} aria-label={`Edit ${skill.name}`}>
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit
           </Link>
         </Button>
@@ -126,7 +126,7 @@ function SkillItem({
           onConfirm={() => onDelete(skill)}
           trigger={
             <Button variant="outline" size="sm" aria-label={`Delete ${skill.name}`}>
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
               Delete
             </Button>
           }
@@ -228,7 +228,7 @@ export function SkillList({ paths }: { paths: SkillPaths }) {
       addLabel="Add skill"
       addTo={paths.create}
       empty={{
-        icon: <Wrench />,
+        icon: <SettingsIcon />,
         title: 'No skills added yet',
         description: 'Add a skill and it will appear here by category, strongest first.',
       }}
