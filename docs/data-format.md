@@ -44,7 +44,14 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 ## What is not in the file
 
 - `audit_log` (history of tool calls) and `schema_migrations` (the migration runner's own table).
-- The Level menu tables (#343): `goal_settings`, `goal_metrics`, `level_plans`, `level_results`, `plan_revisions`, `sub_goals` and `goal_links`. Exporting them needs a decision on the file version, because the import requires every table key and would refuse files made before them.
+- The Level menu tables (#343) are not in `tables`: that object requires every table key, so adding them would refuse files made before them. Their data travels in the optional top-level `level` section instead (see below).
+
+## The `level` section (#345)
+
+An optional top-level key `level` carries the 7 Level tables (`goal_settings`, `goal_metrics`, `level_plans`, `level_results`, `plan_revisions`, `sub_goals`, `goal_links`): `{ "version": 1, "tables": { "<table>": [rows] } }`, written by `exportLevel` in `backend/src/standard/level.ts`. Rows keep their ids. The file `version` stays 1.
+
+- Export always writes the section, in the same snapshot as the other tables.
+- Import is a replace: when the file has the section, the Level rows are deleted and the file's rows are inserted in the same transaction as the other tables (`restoreLevel`, mode `replace`). A file without the section leaves the Level tables unchanged, so older files still load. A section that is not valid (for example `version` 9) is refused with 400 before anything changes.
 
 ## Import rules
 
