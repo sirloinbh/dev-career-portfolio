@@ -15,6 +15,7 @@ type Certification = {
   expiryDate: string | null;
   score: string | null;
   memo: string | null;
+  certManagerId: string | null;
 };
 
 // Requires career_test with database/migrations applied. Skipped (not passed) without it.
@@ -49,6 +50,7 @@ test(
         expiryDate: null,
         score: null,
         memo: null,
+        certManagerId: null,
       });
       const stored = await pool.query<{ expiry_date: unknown }>(
         'SELECT expiry_date FROM certifications WHERE id = $1',
@@ -115,6 +117,7 @@ test(
         expiryDate: null,
         score: 'Level 7',
         memo: '재응시',
+        certManagerId: null,
       });
 
       const refused = await call(`/api/certifications/${String(sameDay.id)}`, {
