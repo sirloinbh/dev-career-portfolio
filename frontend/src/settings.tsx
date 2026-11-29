@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, Upload } from 'lucide-react';
 import { type ChangeEvent, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
@@ -11,6 +10,7 @@ import { PageHeader } from './components/ui/page-header';
 import { type Health, healthText } from './health';
 import { requestJson } from './lib/api';
 import { serviceToday } from './lib/format';
+import { DownloadIcon, UploadIcon } from './lib/icons';
 import { useNotice } from './lib/use-notice';
 import {
   downloadJson,
@@ -114,7 +114,7 @@ export function SettingsScreen({ health }: { health: Health }) {
             if (!exporting) void exportData();
           }}
         >
-          <Download aria-hidden />
+          <DownloadIcon aria-hidden />
           {exporting ? 'Exporting…' : 'Export data'}
         </Button>
         <Notice notice={exportNotice.notice} />
@@ -164,7 +164,7 @@ export function SettingsScreen({ health }: { health: Health }) {
                 if (!picked) event.preventDefault();
               }}
             >
-              <Upload aria-hidden />
+              <UploadIcon aria-hidden />
               Import data…
             </Button>
           }

@@ -1,4 +1,4 @@
-import { CalendarClock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 import { useState } from 'react';
 
 import { Badge } from './components/ui/badge';
@@ -27,6 +27,7 @@ import {
   useInterviews,
 } from './interview-data';
 import { formatDate, serviceToday } from './lib/format';
+import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { useRefreshList } from './list-query';
@@ -212,7 +213,7 @@ function InterviewItem({
           onClick={onEdit}
           aria-label={`Edit round ${String(interview.round)}`}
         >
-          <Pencil aria-hidden />
+          <EditIcon aria-hidden />
           Edit
         </Button>
         <ConfirmDialog
@@ -228,7 +229,7 @@ function InterviewItem({
               size="sm"
               aria-label={`Delete round ${String(interview.round)}`}
             >
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
               Delete
             </Button>
           }
@@ -254,7 +255,7 @@ export function InterviewSection({ applicationId }: { applicationId: string }) {
         </h2>
         {editing === undefined && interviews.data ? (
           <Button size="sm" variant="outline" onClick={() => setEditing('new')}>
-            <Plus aria-hidden />
+            <AddIcon aria-hidden />
             Add interview
           </Button>
         ) : null}

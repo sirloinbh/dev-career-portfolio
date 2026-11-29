@@ -1,4 +1,4 @@
-import { CalendarCheck, Plus } from 'lucide-react';
+import { CalendarCheck } from 'lucide-react';
 import { Link } from 'react-router';
 
 import {
@@ -16,6 +16,7 @@ import { SkeletonList } from './components/ui/skeleton';
 import { ItemUl } from './item-list-page';
 import { LoadErrorNotice } from './item-list-page-notice';
 import { serviceToday } from './lib/format';
+import { AddIcon } from './lib/icons';
 import { useListQuery } from './list-query';
 
 // The start page (#245): the applications that need attention now. It reads the same list as the
@@ -81,7 +82,7 @@ export function TodayPage({ paths }: { paths: ApplicationPaths }) {
       </p>
       <Button asChild className="w-fit">
         <Link to={paths.create}>
-          <Plus aria-hidden />
+          <AddIcon aria-hidden />
           Add application
         </Link>
       </Button>

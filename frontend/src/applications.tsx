@@ -1,4 +1,4 @@
-import { FileText, ListOrdered, Pencil, Trash2 } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -30,6 +30,7 @@ import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { serviceToday } from './lib/format';
+import { DeleteIcon, EditIcon, SortIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { useKnownValues } from './list-query';
 import { applicationTools } from './list-tools';
@@ -78,13 +79,13 @@ function ApplicationItem({
             to={paths.questions(application.id)}
             aria-label={`Cover letter questions for ${application.companyName}`}
           >
-            <ListOrdered aria-hidden />
+            <SortIcon aria-hidden />
             Questions
           </Link>
         </Button>
         <Button asChild variant="outline" size="sm">
           <Link to={paths.edit(application.id)} aria-label={`Edit ${application.companyName}`}>
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit
           </Link>
         </Button>
@@ -139,7 +140,7 @@ function DeleteApplication({
       onConfirm={() => onDelete(application)}
       trigger={
         <Button variant="outline" size="sm" aria-label={`Delete ${application.companyName}`}>
-          <Trash2 aria-hidden />
+          <DeleteIcon aria-hidden />
           Delete
         </Button>
       }
