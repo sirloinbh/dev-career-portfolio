@@ -80,7 +80,6 @@ test(
   { skip: !url },
   async (t) => {
     const pool = new Pool({ connectionString: url });
-    t.after(() => pool.end());
     const added = await pool.query<{ id: number }>(
       `INSERT INTO branding_links (platform, label, url, sort_order) VALUES
          ('github', 'integration second', 'https://github.com/example', 1),
@@ -92,6 +91,8 @@ test(
       await pool.query('DELETE FROM share_links WHERE label = $1', ['integration links']);
       await pool.query(`DELETE FROM branding_links WHERE label LIKE 'integration %'`);
     });
+    // Hooks run in the order they were added, so the pool closes after the cleanup above.
+    t.after(() => pool.end());
 
     await withApi(pool, async (call) => {
       const [second, first] = added.rows;
