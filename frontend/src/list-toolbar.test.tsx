@@ -213,6 +213,10 @@ test('skills: filter by category and sort inside the groups', async () => {
 });
 
 test('certifications: filter by status on the service date and sort by expiry', async () => {
+  // The status is computed from today's date: fix it to the service date the rows are written for (#370).
+  // Only Date is faked; src/test/setup.ts restores real timers after each test.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-03T03:00:00Z'));
   const base = { issuer: 'Test Board', acquiredDate: '2020-01-01', score: null, memo: null };
   serve('certifications', [
     { ...base, id: 1, name: 'Forever', expiryDate: null },
