@@ -1,44 +1,57 @@
 # Dev Career Portfolio
 
-A personal portfolio service that organizes development career history, projects, and technical growth. There is a single user, and the service runs locally without login.
+A personal portfolio service for organizing my development career, projects and technical growth. There is one user (me); sign-in is the shared owner-only sign-in, and a read-only page can be shared by link.
 
-## Development baseline
+## What and why
 
-Node.js **24.21.0**, npm **11.19.0**. Install with `npm ci --ignore-scripts` (after user confirmation), format with `npm run format`, and run the full verification with `npm run check`. The full baseline is in the [development environment setup document](docs/project-setup.md) and [AGENTS.md](AGENTS.md).
+A career lives in many places: a resume, cover letters per job posting, project write-ups, certificates and interview notes. Dev Career Portfolio keeps one record of the careers, projects, skills, education and certificates, and builds the resume, cover letters and a shareable portfolio page from it, so each application starts from facts I already wrote down.
 
-Changes go in this order: **GitHub issue → branch named with the issue number → implementation, tests, and a docs record → `npm run check` → PR → automatic code review (at most 2 rounds; split large fixes into a new issue) → agent merge (merge commit) after CI passes**.
+## Screenshots
+
+Screenshots arrive with the screenshot work in [project-standards#1304](https://github.com/sirloinbh/project-standards/issues/1304).
+
+## Demo
+
+The app runs at `dev-career-portfolio.<root domain>` behind the shared owner-only sign-in, so there is no public demo of the app itself. Its one public side is the read-only shared page at `/share/<token>`: I create a link that names the items to show, and anyone with the link can read only those items until I revoke it. To try the app, follow [Run](#run).
+
+## Features
+
+- **Profile:** careers, projects, education, skills and certificates, with attachments; earned certificates can be imported from Cert Manager.
+- **Timeline and dashboard:** the career as a timeline, and a summary of the records and applications.
+- **Applications:** job postings with eight hiring stages and a status history, cover letter questions and answers, interview notes, and the projects used for each application.
+- **Application forms:** upload a PDF or an image of a form; a PDF's text is read on the server and can be corrected.
+- **Resume:** a resume document built from the profile, with saved drafts and an AI-assisted draft.
+- **Share and branding:** revocable share links to a read-only page, and my SNS and web links.
+- **Level and backup:** a goal level page with sub-goals, and a JSON download and restore of all data ([format](docs/data-format.md)).
+- **Read tools for shared-ai:** careers, projects, skills, education and certificates can be asked about through the shared AI service.
+
+## Architecture
+
+```text
+browser (React + Vite + TypeScript)
+   |  /api (JSON)
+Express + Zod  --  pg  -->  PostgreSQL 17
+   |                         (migrations in database/migrations)
+   +--> shared-auth (owner-only sign-in)
+   +--> shared-ai (AI draft, read tools)
+   +--> Cert Manager (earned certificates, through shared-ai)
+```
+
+- `frontend/`: React 19, Vite and Tailwind, with the shared design system.
+- `backend/`: Express 5 with Zod validation and plain SQL through `pg`.
+- `database/`: forward-only SQL migrations.
+
+## Technical highlights
+
+- **One public route.** The whole app is behind the sign-in; the only unauthenticated data path is `GET /api/share/:token` ([decision](docs/decisions/0001-portfolio-sharing-access.md)).
+- **Tokens are never stored.** A share token is 32 random bytes, only its SHA-256 hash is saved, and a revoked link stops working at once.
+- **Restore is all or nothing.** An import replaces all data in one transaction after a confirmation step, and any error leaves the data unchanged.
 
 ## Run
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item .env.example .env   # change the password, then run
 docker compose up --build -d
 ```
 
-Open http://localhost:8108 . Change the password in `.env` before you run it. Data is stored in the `dev-career-portfolio-data` volume, and `docker compose down -v` deletes the data.
-
-Development run:
-
-```powershell
-docker compose up -d db
-npm run dev
-```
-
-Vite http://localhost:5208, API http://localhost:3108/api/health, host DB port 15408.
-
-Every `/api` path except `/api/health` needs a session from the shared sign-in (`/api/me` returns the signed-in user): without one the response is 401 `{ "error": "unauthorized" }`, and 503 `{ "error": "auth_unavailable" }` when the sign-in service cannot be reached. Local development without `AUTH_INTERNAL_URL` runs without the sign-in; production refuses to start without it.
-
-## Verification
-
-- `npm run check`: format, lint, types, tests, skill sync check, build.
-- The DB integration tests need `TEST_DATABASE_URL` pointing to a dedicated test DB with the migrations applied. They are skipped without it.
-- GitHub Actions runs the full check with a PostgreSQL service and builds the Docker image.
-
-## Repository layout
-
-This repository is an umbrella monorepo that holds all the source. `frontend`, `backend`, and `database` are synced with `git subtree split` to the private deploy repositories `dev-career-portfolio-frontend`, `dev-career-portfolio-backend`, and `dev-career-portfolio-db` (`scripts/push-repositories.ps1`, only on request). AWS infrastructure is managed in the shared repository `shared-aws-infrastructure`.
-
-## Docs
-
-- [AI instructions](AGENTS.md) · [Claude instructions](CLAUDE.md) · [DB](database/README.md)
-- [Change records](docs/changes/README.md) · [Daily records](docs/daily/README.md) · [Next steps](docs/next-steps/README.md)
+Open http://localhost:8108 . Data is stored in the `dev-career-portfolio-data` volume; `docker compose down -v` deletes it. Without `AUTH_INTERNAL_URL` the API runs without the sign-in, for local use only; production refuses to start without it. Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).
