@@ -1,7 +1,13 @@
 // The AI tools of Dev Career Portfolio (project-standards#711, ADR-0017). shared-ai lists and calls them over
 // /internal/tools; standard/tools.ts checks the signed call, the scope, and writes the audit row.
+import type { PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
+import {
+  applicationInput,
+  findApplicationByPosting,
+  insertApplication,
+} from './routes/applications.js';
 import { listCareers } from './routes/careers.js';
 import { listCertifications } from './routes/certifications.js';
 import { listEducations } from './routes/educations.js';
@@ -15,6 +21,27 @@ import { todaySummary } from './today-summary.js';
 const listInput = z.object({ limit: z.int().min(1).max(200).default(50) });
 
 export const tools = [
+  // The one write tool: a job-posting reader (news-digest) saves a posting here. A new application always starts as a
+  // draft. The same posting link is saved once: a second call answers with the application the first call made.
+  defineTool({
+    name: 'create_application',
+    description:
+      'Add a job application as a draft: company name, position, job posting link and deadline (YYYY-MM-DD) and notes. If an application with the same posting link exists, nothing is added and that application is returned with duplicate true.',
+    input: applicationInput.omit({ status: true }),
+    access: 'write',
+    action: 'create',
+    entity: 'application',
+    run: async (input, { db }: { db: Pick<PoolClient, 'query'> }) => {
+      const same = input.postingUrl ? await findApplicationByPosting(db, input.postingUrl) : null;
+      if (same) return { result: { application: same, duplicate: true }, entityId: same.id };
+      const application = await insertApplication(db, { ...input, status: 'drafting' });
+      return {
+        result: { application, duplicate: false },
+        entityId: application.id,
+        after: { companyName: application.companyName, postingUrl: application.postingUrl },
+      };
+    },
+  }),
   defineTool({
     name: 'today_summary',
     description:
