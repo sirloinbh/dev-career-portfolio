@@ -57,11 +57,8 @@ test(
       assert.deepEqual(
         tools.map((t) => [t.name, t.annotations.readOnlyHint]),
         [
-<<<<<<< HEAD
-          ['today_summary', true],
-=======
           ['create_application', false],
->>>>>>> origin/main
+          ['today_summary', true],
           ['list_skills', true],
           ['list_careers', true],
           ['list_educations', true],
