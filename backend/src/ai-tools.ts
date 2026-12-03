@@ -13,7 +13,9 @@ import { listCertifications } from './routes/certifications.js';
 import { listEducations } from './routes/educations.js';
 import { listProjects } from './routes/projects.js';
 import { type Db, listSkills } from './routes/skills.js';
+import { serviceDate } from './standard/http.js';
 import { defineTool } from './standard/tools.js';
+import { todaySummary } from './today-summary.js';
 
 // A tool never returns the whole list at once.
 const listInput = z.object({ limit: z.int().min(1).max(200).default(50) });
@@ -39,6 +41,18 @@ export const tools = [
         after: { companyName: application.companyName, postingUrl: application.postingUrl },
       };
     },
+  }),
+  defineTool({
+    name: 'today_summary',
+    description:
+      "Today's figures of this app for the home screen: a headline, up to 4 label/value pairs, whether anything was recorded, and the app path to open. Counts only; no names, titles or notes.",
+    input: z.object({ date: z.iso.date().optional() }),
+    access: 'read',
+    action: 'read',
+    entity: 'summary',
+    run: async ({ date }, { db }: { db: Db }) => ({
+      result: await todaySummary(db, date ?? serviceDate()),
+    }),
   }),
   defineTool({
     name: 'list_skills',

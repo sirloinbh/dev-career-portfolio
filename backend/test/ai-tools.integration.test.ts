@@ -58,6 +58,7 @@ test(
         tools.map((t) => [t.name, t.annotations.readOnlyHint]),
         [
           ['create_application', false],
+          ['today_summary', true],
           ['list_skills', true],
           ['list_careers', true],
           ['list_educations', true],
