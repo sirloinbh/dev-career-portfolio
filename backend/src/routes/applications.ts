@@ -48,6 +48,35 @@ const columns = `id, company_name AS "companyName", position,
 
 const notFoundError = () => new HttpError(404, 'Application not found');
 
+/** Adds an application and the first row of its status history, in the caller's transaction. */
+export async function insertApplication(
+  client: Pick<PoolClient, 'query'>,
+  input: z.output<typeof applicationInput>,
+) {
+  const { rows } = await client.query<ApplicationRow>(
+    `INSERT INTO applications (company_name, position, posting_url, deadline, status, memo)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING ${columns}`,
+    [input.companyName, input.position, input.postingUrl, input.deadline, input.status, input.memo],
+  );
+  // The first row of the history: the stage the application started in.
+  await client.query(
+    `INSERT INTO application_status_history (application_id, from_status, status)
+     VALUES ($1, NULL, $2)`,
+    [rows[0].id, input.status],
+  );
+  return rows[0];
+}
+
+/** The application saved for this posting link, if any: saving the same posting twice adds nothing. */
+export async function findApplicationByPosting(client: Pick<PoolClient, 'query'>, url: string) {
+  const { rows } = await client.query<ApplicationRow>(
+    `SELECT ${columns} FROM applications WHERE posting_url = $1 ORDER BY id LIMIT 1`,
+    [url],
+  );
+  return rows[0] ?? null;
+}
+
 export function registerApplicationRoutes(app: Express, pool: Pool, today: () => string) {
   app.get('/api/applications', async (_req, res) => {
     // Status in the fixed order above. Inside drafting, a deadline already past (before today in
@@ -65,28 +94,9 @@ export function registerApplicationRoutes(app: Express, pool: Pool, today: () =>
 
   app.post('/api/applications', async (req, res) => {
     const input = applicationInput.parse(req.body);
-    const created = await withTransaction<ApplicationRow, PoolClient>(pool, async (client) => {
-      const { rows } = await client.query<ApplicationRow>(
-        `INSERT INTO applications (company_name, position, posting_url, deadline, status, memo)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         RETURNING ${columns}`,
-        [
-          input.companyName,
-          input.position,
-          input.postingUrl,
-          input.deadline,
-          input.status,
-          input.memo,
-        ],
-      );
-      // The first row of the history: the stage the application started in.
-      await client.query(
-        `INSERT INTO application_status_history (application_id, from_status, status)
-         VALUES ($1, NULL, $2)`,
-        [rows[0].id, input.status],
-      );
-      return rows[0];
-    });
+    const created = await withTransaction<ApplicationRow, PoolClient>(pool, (client) =>
+      insertApplication(client, input),
+    );
     res.status(201).json({ application: created });
   });
 
