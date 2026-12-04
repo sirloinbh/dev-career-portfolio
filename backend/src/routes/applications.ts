@@ -92,6 +92,16 @@ export function registerApplicationRoutes(app: Express, pool: Pool, today: () =>
     res.json({ applications: rows });
   });
 
+  app.get('/api/applications/:id', async (req, res) => {
+    const id = parseId(req.params.id, 'application');
+    const { rows } = await pool.query<ApplicationRow>(
+      `SELECT ${columns} FROM applications WHERE id = $1`,
+      [id],
+    );
+    if (rows.length === 0) throw notFoundError();
+    res.json({ application: rows[0] });
+  });
+
   app.post('/api/applications', async (req, res) => {
     const input = applicationInput.parse(req.body);
     const created = await withTransaction<ApplicationRow, PoolClient>(pool, (client) =>

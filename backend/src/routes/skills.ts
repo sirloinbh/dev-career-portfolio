@@ -95,6 +95,24 @@ export function registerSkillRoutes(app: Express, pool: Pool) {
     res.json({ skills: await listSkillsWithUsage(pool, serviceDate()) });
   });
 
+  // One skill in the shape of a list row: the projects that used it and how many whole months they cover.
+  app.get('/api/skills/:id', async (req, res) => {
+    const id = parseId(req.params.id, 'skill');
+    const { rows } = await pool.query<SkillRow>(`SELECT ${columns} FROM skills WHERE id = $1`, [
+      id,
+    ]);
+    if (rows.length === 0) throw notFoundError();
+    const used = await pool.query<UsedIn>(
+      `SELECT p.id, p.name, p.start_date AS "startDate", p.end_date AS "endDate"
+       FROM project_skills ps JOIN projects p ON p.id = ps.project_id
+       WHERE ps.skill_id = $1 ORDER BY p.start_date DESC, p.id DESC`,
+      [id],
+    );
+    res.json({
+      skill: { ...rows[0], projects: used.rows, usedMonths: usedMonths(used.rows, serviceDate()) },
+    });
+  });
+
   app.post('/api/skills', async (req, res) => {
     const input = skillInput.parse(req.body);
     const { rows } = await refuseDuplicateName(

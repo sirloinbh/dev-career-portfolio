@@ -54,6 +54,7 @@ export const operations: Record<string, Operation> = {
   },
 
   'GET /api/educations': { summary: 'List educations, newest start first', status: [200] },
+  'GET /api/educations/:id': { summary: 'Read one education', status: [200, 400, 404] },
   'POST /api/educations': {
     summary: 'Add an education',
     body: ['Education', educationInput],
@@ -67,6 +68,7 @@ export const operations: Record<string, Operation> = {
   'DELETE /api/educations/:id': { summary: 'Delete an education', status: [204, 400, 404] },
 
   'GET /api/careers': { summary: 'List careers, newest start first', status: [200] },
+  'GET /api/careers/:id': { summary: 'Read one career', status: [200, 400, 404] },
   'POST /api/careers': {
     summary: 'Add a career',
     body: ['Career', careerInput],
@@ -80,6 +82,10 @@ export const operations: Record<string, Operation> = {
   'DELETE /api/careers/:id': { summary: 'Delete a career', status: [204, 400, 404] },
 
   'GET /api/projects': { summary: 'List projects, newest start first', status: [200] },
+  'GET /api/projects/:id': {
+    summary: 'Read one project with its skill ids',
+    status: [200, 400, 404],
+  },
   'POST /api/projects': {
     summary: 'Add a project',
     body: ['Project', projectInput],
@@ -100,6 +106,10 @@ export const operations: Record<string, Operation> = {
   },
 
   'GET /api/skills': { summary: 'List skills by category, strongest first', status: [200] },
+  'GET /api/skills/:id': {
+    summary: 'Read one skill with the projects that used it',
+    status: [200, 400, 404],
+  },
   'POST /api/skills': {
     summary: 'Add a skill',
     body: ['Skill', skillInput],
@@ -113,6 +123,7 @@ export const operations: Record<string, Operation> = {
   'DELETE /api/skills/:id': { summary: 'Delete a skill', status: [204, 400, 404] },
 
   'GET /api/certifications': { summary: 'List certifications, newest first', status: [200] },
+  'GET /api/certifications/:id': { summary: 'Read one certification', status: [200, 400, 404] },
   'POST /api/certifications/import-cert-manager': {
     summary:
       'Copy the earned certifications of Cert Manager: new ones are added, ones already imported are updated, manual ones are untouched',
@@ -134,6 +145,7 @@ export const operations: Record<string, Operation> = {
     summary: 'List job applications by status and deadline',
     status: [200],
   },
+  'GET /api/applications/:id': { summary: 'Read one application', status: [200, 400, 404] },
   'POST /api/applications': {
     summary: 'Add a job application',
     body: ['Application', applicationInput],

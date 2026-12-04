@@ -66,6 +66,16 @@ export function registerCertificationRoutes(
     res.json({ certifications: await listCertifications(pool) });
   });
 
+  app.get('/api/certifications/:id', async (req, res) => {
+    const id = parseId(req.params.id, 'certification');
+    const { rows } = await pool.query<CertificationRow>(
+      `SELECT ${columns} FROM certifications WHERE id = $1`,
+      [id],
+    );
+    if (rows.length === 0) throw notFoundError();
+    res.json({ certification: rows[0] });
+  });
+
   // #297: copies the earned certifications of Cert Manager. A row with the same cert_manager_id is updated (memo kept),
   // a new key is added, and manually entered rows are never touched.
   app.post('/api/certifications/import-cert-manager', async (_req, res) => {
