@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
@@ -6,6 +7,8 @@ import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { invalidAddressText, isValidId } from './entity-id';
+import { RequestError } from './lib/api';
+import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import { type ListQuery, useListQuery, useRefreshList } from './list-query';
 
@@ -80,13 +83,35 @@ export function EditItemPage<Form, Item extends { id: number }>({
 }) {
   const { id = '' } = useParams();
   const valid = isValidId(id);
-  // There is no single-item API: the list is small, so the form finds its row there. It is the list screen's cache
-  // entry, so coming from the list shows the form at once.
-  const { query, rows } = useListQuery(list, { enabled: valid });
+  // Coming from the list, the row is already in the list's cache entry and the form shows at once. A direct link asks
+  // for that one record (`GET path/:id`, #356) instead of downloading the whole list. A list without `one` (the cover
+  // letter screens) still finds its row in the list.
+  const client = useQueryClient();
+  const cachedList = valid ? client.getQueryData<unknown>(apiKey(list.path)) : undefined;
+  const cached =
+    cachedList === undefined
+      ? undefined
+      : list.rows(cachedList).find((row) => String(row.id) === id);
+  const byId = list.one !== undefined;
+  const one = useApiQuery<unknown>(apiKey(list.path, id), `${list.path}/${id}`, {
+    enabled: valid && byId && cached === undefined,
+  });
+  const listed = useListQuery(list, { enabled: valid && !byId });
+  const query = byId ? one : listed.query;
   const refresh = useRefreshList(list.path);
   const navigate = useNavigate();
-  const loading = valid && query.isPending;
-  const item = rows?.find((row) => String(row.id) === id);
+  const item =
+    cached ??
+    (byId
+      ? one.data === undefined
+        ? undefined
+        : list.one?.(one.data)
+      : listed.rows?.find((row) => String(row.id) === id));
+  const loading = valid && !item && query.isPending;
+  const missing =
+    valid &&
+    !item &&
+    (byId ? query.error instanceof RequestError && query.error.status === 404 : query.isSuccess);
   const onSubmit = async (form: Form) => {
     if (!item) return;
     await update(item, form);
@@ -106,7 +131,7 @@ export function EditItemPage<Form, Item extends { id: number }>({
       </p>
       {!valid ? <Notice notice={{ kind: 'error', text: invalidAddressText }} /> : null}
       {loading ? <SkeletonList rows={4} /> : null}
-      {valid && query.isError && !item ? (
+      {valid && query.isError && !item && !missing ? (
         <Notice
           notice={{
             kind: 'error',
@@ -114,7 +139,7 @@ export function EditItemPage<Form, Item extends { id: number }>({
           }}
         />
       ) : null}
-      {valid && query.isSuccess && !item ? (
+      {missing ? (
         <Notice
           notice={{
             kind: 'error',

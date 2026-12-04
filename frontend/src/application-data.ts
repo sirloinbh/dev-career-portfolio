@@ -151,6 +151,7 @@ const base = '/api/applications';
 export const applicationList = listQuery(
   base,
   (body: { applications: Application[] }) => body.applications,
+  (body: { application: Application }) => body.application,
 );
 
 export const applicationApi = {

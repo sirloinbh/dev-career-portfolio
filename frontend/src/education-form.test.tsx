@@ -66,7 +66,7 @@ function fakeApi(rows: Education[]) {
         (path === '/api/educations' && (method === 'GET' || method === 'POST')) ||
         (id !== null &&
           path === `/api/educations/${id}` &&
-          (method === 'PUT' || method === 'DELETE'));
+          (method === 'GET' || method === 'PUT' || method === 'DELETE'));
       if (!known) return unexpectedRequest(request);
       calls.push({ method, url, body });
       if (refuse && (method === 'POST' || method === 'PUT')) {
@@ -75,6 +75,11 @@ function fakeApi(rows: Education[]) {
         return json(refused, 400);
       }
       const index = store.findIndex((row) => row.id === id);
+      // GET one record (#356), as the server answers it.
+      if (method === 'GET' && id !== null) {
+        const found = store[index];
+        return found ? json({ education: found }) : json({ error: 'Education not found' }, 404);
+      }
       if (method === 'GET') return json({ educations: store });
       if (method === 'POST') {
         const education = { ...(body as Education), id: nextId++ };

@@ -127,7 +127,11 @@ export const projectFieldOf = flatFieldOf(emptyProjectForm);
 const base = '/api/projects';
 
 /** The list (#152): the list screen and the Edit screen share its cache entry. */
-export const projectList = listQuery(base, (body: { projects: Project[] }) => body.projects);
+export const projectList = listQuery(
+  base,
+  (body: { projects: Project[] }) => body.projects,
+  (body: { project: Project }) => body.project,
+);
 
 export const projectApi = {
   create: (input: ProjectInput) =>

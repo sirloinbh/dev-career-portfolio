@@ -62,7 +62,9 @@ function fakeApi(rows: Career[]) {
       if (method === 'GET' && url === '/api/health') return json({ today: '2026-11-05' });
       const known =
         (url === '/api/careers' && (method === 'GET' || method === 'POST')) ||
-        (id !== null && url === `/api/careers/${id}` && (method === 'PUT' || method === 'DELETE'));
+        (id !== null &&
+          url === `/api/careers/${id}` &&
+          (method === 'GET' || method === 'PUT' || method === 'DELETE'));
       if (!known) return unexpectedRequest(request);
       calls.push({ method, url, body });
       if (refuse && (method === 'POST' || method === 'PUT')) {
@@ -71,6 +73,11 @@ function fakeApi(rows: Career[]) {
         return json(refused, 400);
       }
       const index = store.findIndex((row) => row.id === id);
+      // GET one record (#356), as the server answers it.
+      if (method === 'GET' && id !== null) {
+        const found = store[index];
+        return found ? json({ career: found }) : json({ error: 'Career not found' }, 404);
+      }
       if (method === 'GET') return json({ careers: store });
       // The server stores blank text as NULL.
       const saved = (input: Career) =>

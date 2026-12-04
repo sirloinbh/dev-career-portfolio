@@ -163,3 +163,50 @@ test('the Edit page announces loading while the list is pending and clears it af
   expect(await screen.findByText('Form for Alpha')).toBeInTheDocument();
   expect(screen.getByRole('status')).toBeEmptyDOMElement();
 });
+
+// #356 A list with a `one` reader loads the one record from `GET path/:id` for a direct link, never the whole list.
+const oneThingList = listQuery(
+  '/api/things',
+  (body: { things: Row[] }) => body.things,
+  (body: { thing: Row }) => body.thing,
+);
+
+function renderDirect(path: string, element: React.ReactNode, answer: (id: number) => Response) {
+  const fetch = vi.fn((input: RequestInfo | URL) => {
+    const requested = new URL(String(input), 'http://localhost').pathname;
+    const id = /^\/api\/things\/(\d+)$/.exec(requested)?.[1];
+    if (!id) throw new Error(`Unexpected request: ${requested}`);
+    return Promise.resolve(answer(Number(id)));
+  });
+  vi.stubGlobal('fetch', fetch);
+  render(
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/things/:id/edit" element={element} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
+  );
+  return fetch;
+}
+
+test('Edit opened by a direct link asks for that one record, not the list', async () => {
+  const fetch = renderDirect(
+    '/things/3/edit',
+    edit({ list: oneThingList }),
+    () => new Response(JSON.stringify({ thing: rows[0] })),
+  );
+  expect(await screen.findByText('Form for Alpha')).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(String(fetch.mock.calls[0]?.[0])).toBe('/api/things/3');
+});
+
+test('Edit of an unknown record says it was not found', async () => {
+  renderDirect(
+    '/things/9/edit',
+    edit({ list: oneThingList }),
+    () => new Response(JSON.stringify({ error: 'Thing not found' }), { status: 404 }),
+  );
+  expect(await screen.findByText(/Thing not found. It may already be deleted/)).toBeInTheDocument();
+});

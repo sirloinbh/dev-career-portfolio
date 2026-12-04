@@ -64,7 +64,7 @@ function fakeApi(rows: Certification[]) {
         (url === '/api/certifications' && (method === 'GET' || method === 'POST')) ||
         (id !== null &&
           url === `/api/certifications/${id}` &&
-          (method === 'PUT' || method === 'DELETE'));
+          (method === 'GET' || method === 'PUT' || method === 'DELETE'));
       if (!known) return unexpectedRequest(request);
       calls.push({ method, url, body });
       if (refuse && (method === 'POST' || method === 'PUT')) {
@@ -73,6 +73,13 @@ function fakeApi(rows: Certification[]) {
         return json(refused, 400);
       }
       const index = store.findIndex((row) => row.id === id);
+      // GET one record (#356), as the server answers it.
+      if (method === 'GET' && id !== null) {
+        const found = store[index];
+        return found
+          ? json({ certification: found })
+          : json({ error: 'Certification not found' }, 404);
+      }
       if (method === 'GET') return json({ certifications: store });
       // The server stores blank text as NULL.
       const saved = (input: Certification) =>

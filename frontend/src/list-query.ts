@@ -7,11 +7,24 @@ import { apiKey, useApiQuery } from './lib/query';
 // screen, the Edit screen and the cover letter screens use the same key, so they share one request and one cache entry.
 
 /** An entity list: `path` is GET-ed, `rows` takes the rows out of the answer (`{ careers: [...] }`). */
-export type ListQuery<Row> = { path: string; rows: (body: unknown) => Row[] };
+export type ListQuery<Row> = {
+  path: string;
+  rows: (body: unknown) => Row[];
+  /** Takes the one row out of the answer of `GET path/:id` (`{ career: {...} }`); without it the Edit screen reads the list. */
+  one?: (body: unknown) => Row;
+};
 
 /** A ListQuery for an answer of type `Body`: `listQuery('/api/careers', (body: { careers: Career[] }) => body.careers)`. */
-export function listQuery<Body, Row>(path: string, rows: (body: Body) => Row[]): ListQuery<Row> {
-  return { path, rows: rows as (body: unknown) => Row[] };
+export function listQuery<Body, Row, One = unknown>(
+  path: string,
+  rows: (body: Body) => Row[],
+  one?: (body: One) => Row,
+): ListQuery<Row> {
+  return {
+    path,
+    rows: rows as (body: unknown) => Row[],
+    one: one as ((body: unknown) => Row) | undefined,
+  };
 }
 
 /** Loads a list. `rows` is undefined until the first answer; after a failed refetch it keeps the last rows. */

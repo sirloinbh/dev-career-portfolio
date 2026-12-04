@@ -65,7 +65,7 @@ function fakeApi(rows: Application[]) {
         (url === '/api/applications' && (method === 'GET' || method === 'POST')) ||
         (id !== null &&
           url === `/api/applications/${id}` &&
-          (method === 'PUT' || method === 'DELETE')) ||
+          (method === 'GET' || method === 'PUT' || method === 'DELETE')) ||
         (method === 'GET' && /^\/api\/applications\/\d+\/questions$/.test(url));
       if (!known) return unexpectedRequest(request);
       calls.push({ method, url, body });
@@ -81,6 +81,11 @@ function fakeApi(rows: Application[]) {
         return json({
           questions: Array.from({ length: questionCount }, (_, n) => ({ id: n + 1 })),
         });
+      }
+      // GET one record (#356), as the server answers it.
+      if (method === 'GET' && id !== null) {
+        const found = store[index];
+        return found ? json({ application: found }) : json({ error: 'Application not found' }, 404);
       }
       if (method === 'GET') return json({ applications: store });
       // The server stores blank text as NULL.
