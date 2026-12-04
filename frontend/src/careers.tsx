@@ -13,6 +13,7 @@ import {
   employmentTypeLabels,
   employmentTypes,
   emptyCareerForm,
+  type Experience,
   isCurrent,
   roleText,
   toCareerForm,
@@ -23,12 +24,11 @@ import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
-import { experienceOf, monthsText } from './experience';
+import { monthsText } from './experience';
 import { controlClass } from './form-fields';
 import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
-import { serviceToday } from './lib/format';
 import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { useKnownValues, useListQuery } from './list-query';
@@ -116,8 +116,12 @@ function CareerItem({
 }
 
 /** Total experience at the top of the list (#226): overlaps once, internships apart. */
-function ExperienceTotal({ careers }: { careers: Career[] }) {
-  const { workMonths, internMonths } = experienceOf(careers, serviceToday());
+function ExperienceTotal() {
+  // The server works the totals out with its own date (#355); this only displays them.
+  const { query } = useListQuery(careerList);
+  const experience = (query.data as { experience?: Experience } | undefined)?.experience;
+  if (!experience) return null;
+  const { workMonths, internMonths } = experience;
   return (
     <dl className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl border bg-card p-4 text-card-foreground shadow-sm">
       <div>
@@ -137,20 +141,17 @@ function ExperienceTotal({ careers }: { careers: Career[] }) {
 /** The total, then the careers, each with its linked projects. The project list loads beside the careers. */
 function CareerRows({
   rows,
-  allRows,
   paths,
   onDelete,
 }: {
   rows: Career[];
-  /** Every career, so the total does not change with the search or filter (#259). */
-  allRows: Career[];
   paths: CareerPaths;
   onDelete: (career: Career) => Promise<void>;
 }) {
   const { rows: projects } = useListQuery(projectList);
   return (
     <>
-      <ExperienceTotal careers={allRows} />
+      <ExperienceTotal />
       <ItemUl label="Career list">
         {rows.map((row) => (
           <CareerItem
@@ -183,9 +184,7 @@ export function CareerList({ paths }: { paths: CareerPaths }) {
       deleteName={(row) => row.company}
       removeRow={(row) => careerApi.remove(row.id)}
       tools={careerTools}
-      renderRows={(rows, onDelete, allRows) => (
-        <CareerRows rows={rows} allRows={allRows} paths={paths} onDelete={onDelete} />
-      )}
+      renderRows={(rows, onDelete) => <CareerRows rows={rows} paths={paths} onDelete={onDelete} />}
     />
   );
 }

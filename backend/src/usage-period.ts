@@ -1,4 +1,6 @@
-// How long a skill was used (#225): the whole months covered by the projects that used it, overlaps counted once.
+// The one implementation of the whole-months rule (#355): how long a skill was used (#225, the projects that used it)
+// and the total length of work experience (#226, the careers), overlaps counted once. The screens only display the
+// numbers the API returns.
 
 type Span = { startDate: string; endDate: string | null };
 
@@ -16,7 +18,7 @@ function wholeMonths(from: string, until: string) {
 /**
  * Projects that overlap or touch are merged, then each merged block counts its whole months and the blocks are
  * added. Both end days are worked days. A project with no end date counts up to `today`, and nothing counts
- * after `today`. This is the same rule as the career total on the front end (frontend/src/experience.ts).
+ * after `today`.
  */
 export function usedMonths(spans: readonly Span[], today: string) {
   const sorted = spans
@@ -36,4 +38,26 @@ export function usedMonths(spans: readonly Span[], today: string) {
     }
   }
   return blocks.reduce((sum, block) => sum + wholeMonths(block.start, nextDay(block.end)), 0);
+}
+
+export type Experience = {
+  /** Whole months in jobs other than internships, overlaps counted once. */
+  workMonths: number;
+  /** Whole months in internships, overlaps counted once and kept apart from `workMonths`. */
+  internMonths: number;
+};
+
+/** The total length of work experience (#226): internships are counted on their own, not in the total. */
+export function experienceOf(
+  careers: readonly (Span & { employmentType: unknown })[],
+  today: string,
+): Experience {
+  const isIntern = (career: { employmentType: unknown }) => career.employmentType === 'intern';
+  return {
+    workMonths: usedMonths(
+      careers.filter((career) => !isIntern(career)),
+      today,
+    ),
+    internMonths: usedMonths(careers.filter(isIntern), today),
+  };
 }
