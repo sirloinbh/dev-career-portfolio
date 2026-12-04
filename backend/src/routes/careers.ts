@@ -56,6 +56,15 @@ export function registerCareerRoutes(app: Express, pool: Pool) {
     res.json({ careers: await listCareers(pool) });
   });
 
+  app.get('/api/careers/:id', async (req, res) => {
+    const id = parseId(req.params.id, 'career');
+    const { rows } = await pool.query<CareerRow>(`SELECT ${columns} FROM careers WHERE id = $1`, [
+      id,
+    ]);
+    if (rows.length === 0) throw notFoundError();
+    res.json({ career: rows[0] });
+  });
+
   app.post('/api/careers', async (req, res) => {
     const input = careerInput.parse(req.body);
     const { rows } = await pool.query<CareerRow>(

@@ -108,6 +108,16 @@ export function registerEducationRoutes(app: Express, pool: Pool) {
     res.json({ educations: await listEducations(pool) });
   });
 
+  app.get('/api/educations/:id', async (req, res) => {
+    const id = parseId(req.params.id, 'education');
+    const { rows } = await pool.query<EducationRow>(
+      `SELECT ${columns} FROM educations WHERE id = $1`,
+      [id],
+    );
+    if (rows.length === 0) throw notFoundError();
+    res.json({ education: rows[0] });
+  });
+
   app.post('/api/educations', async (req, res) => {
     const input = educationInput.parse(req.body);
     const { rows } = await pool.query<EducationRow>(

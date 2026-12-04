@@ -134,6 +134,15 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
     res.json({ projects: await listProjects(pool) });
   });
 
+  app.get('/api/projects/:id', async (req, res) => {
+    const id = parseId(req.params.id, 'project');
+    const { rows } = await pool.query<ProjectRow>(`SELECT ${columns} FROM projects WHERE id = $1`, [
+      id,
+    ]);
+    if (rows.length === 0) throw notFoundError();
+    res.json({ project: rows[0] });
+  });
+
   app.post('/api/projects', async (req, res) => {
     const input = projectInput.parse(req.body);
     const project = await inTransaction(pool, async (client) => {
