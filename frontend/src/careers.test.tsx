@@ -254,40 +254,36 @@ test('the Edit screen reuses the list it came from instead of loading it again (
 });
 
 test('the top of the list shows the total experience and the internship time apart', async () => {
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-27T03:00:00Z') });
-  try {
-    serve({ status: 200, body: { careers: [current, past] } });
-    openCareers();
-    await screen.findByRole('list', { name: 'Career list' });
-    // 2024-01-02 up to 2026-11-27 is 2 years 10 months; the 2019 internship is 6 months, apart.
-    expect(screen.getByText('Total experience').nextElementSibling).toHaveTextContent(
-      '2 years 10 months',
-    );
-    expect(screen.getByText('Internships (not in the total)').nextElementSibling).toHaveTextContent(
-      '6 months',
-    );
-  } finally {
-    vi.useRealTimers();
-  }
+  // The server works the totals out (#355): 2024-01-02 up to 2026-11-27 is 34 months, the 2019 internship 6.
+  serve({
+    status: 200,
+    body: { careers: [current, past], experience: { workMonths: 34, internMonths: 6 } },
+  });
+  openCareers();
+  await screen.findByRole('list', { name: 'Career list' });
+  expect(screen.getByText('Total experience').nextElementSibling).toHaveTextContent(
+    '2 years 10 months',
+  );
+  expect(screen.getByText('Internships (not in the total)').nextElementSibling).toHaveTextContent(
+    '6 months',
+  );
 });
 
 test('searching or filtering the list keeps the total experience unchanged (#259)', async () => {
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-27T03:00:00Z') });
-  try {
-    serve({ status: 200, body: { careers: [current, past] } });
-    openCareers();
-    await screen.findByRole('list', { name: 'Career list' });
-    const total = () => screen.getByText('Total experience').nextElementSibling;
-    expect(total()).toHaveTextContent('2 years 10 months');
-    fireEvent.change(screen.getByLabelText('Employment type'), { target: { value: 'intern' } });
-    // Only the internship is listed, yet the total still counts every career.
-    expect(
-      within(screen.getByRole('list', { name: 'Career list' })).getAllByRole('listitem'),
-    ).toHaveLength(1);
-    expect(total()).toHaveTextContent('2 years 10 months');
-  } finally {
-    vi.useRealTimers();
-  }
+  serve({
+    status: 200,
+    body: { careers: [current, past], experience: { workMonths: 34, internMonths: 6 } },
+  });
+  openCareers();
+  await screen.findByRole('list', { name: 'Career list' });
+  const total = () => screen.getByText('Total experience').nextElementSibling;
+  expect(total()).toHaveTextContent('2 years 10 months');
+  fireEvent.change(screen.getByLabelText('Employment type'), { target: { value: 'intern' } });
+  // Only the internship is listed, yet the total still counts every career.
+  expect(
+    within(screen.getByRole('list', { name: 'Career list' })).getAllByRole('listitem'),
+  ).toHaveLength(1);
+  expect(total()).toHaveTextContent('2 years 10 months');
 });
 
 test('a career lists the projects linked to it, and a project with no link appears nowhere', async () => {

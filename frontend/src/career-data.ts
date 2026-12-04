@@ -46,6 +46,9 @@ export function roleText(career: Pick<Career, 'department' | 'position' | 'emplo
     .join(' · ');
 }
 
+/** The totals the server returns with the career list (#355): whole months, overlaps counted once. */
+export type Experience = { workMonths: number; internMonths: number };
+
 export type CareerPaths = {
   list: string;
   create: string;

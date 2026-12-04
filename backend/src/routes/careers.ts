@@ -2,7 +2,8 @@ import type { Express } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { HttpError, parseId } from '../standard/http.js';
+import { HttpError, parseId, serviceDate } from '../standard/http.js';
+import { experienceOf } from '../usage-period.js';
 import { calendarDate, objectBodyError, oneOfError, optionalText, requiredText } from './shared.js';
 
 const employmentTypes = ['full_time', 'contract', 'intern', 'freelance', 'other'] as const;
@@ -34,7 +35,12 @@ export const careerInput = z
     }
   });
 
-type CareerRow = { id: number } & Record<string, unknown>;
+type CareerRow = {
+  id: number;
+  startDate: string;
+  endDate: string | null;
+  employmentType: string;
+} & Record<string, unknown>;
 
 const columns = `id, company, department, position, employment_type AS "employmentType",
   start_date AS "startDate", end_date AS "endDate", duties, achievements`;
@@ -53,7 +59,14 @@ export async function listCareers(db: Pick<Pool, 'query'>, limit?: number) {
 
 export function registerCareerRoutes(app: Express, pool: Pool) {
   app.get('/api/careers', async (_req, res) => {
-    res.json({ careers: await listCareers(pool) });
+    // The totals come with the list (#355), so the screen never works them out with the device date.
+    const careers = await listCareers(pool);
+    const today = serviceDate();
+    res.json({
+      careers,
+      today,
+      experience: experienceOf(careers, today),
+    });
   });
 
   app.get('/api/careers/:id', async (req, res) => {
