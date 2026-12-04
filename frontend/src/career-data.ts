@@ -106,7 +106,11 @@ export const careerFieldOf = flatFieldOf(emptyCareerForm);
 const base = '/api/careers';
 
 /** The list (#152): the list screen and the Edit screen share its cache entry. */
-export const careerList = listQuery(base, (body: { careers: Career[] }) => body.careers);
+export const careerList = listQuery(
+  base,
+  (body: { careers: Career[] }) => body.careers,
+  (body: { career: Career }) => body.career,
+);
 
 export const careerApi = {
   create: (input: CareerInput) =>

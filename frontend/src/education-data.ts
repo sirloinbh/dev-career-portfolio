@@ -143,6 +143,7 @@ const base = '/api/educations';
 export const educationList = listQuery(
   base,
   (body: { educations: Education[] }) => body.educations,
+  (body: { education: Education }) => body.education,
 );
 
 export const educationApi = {

@@ -123,6 +123,7 @@ const base = '/api/certifications';
 export const certificationList = listQuery(
   base,
   (body: { certifications: Certification[] }) => body.certifications,
+  (body: { certification: Certification }) => body.certification,
 );
 
 export const certificationApi = {

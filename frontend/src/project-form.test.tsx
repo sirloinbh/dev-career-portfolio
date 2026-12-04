@@ -83,7 +83,9 @@ function fakeApi(rows: Project[]) {
       }
       const known =
         (url === '/api/projects' && (method === 'GET' || method === 'POST')) ||
-        (id !== null && url === `/api/projects/${id}` && (method === 'PUT' || method === 'DELETE'));
+        (id !== null &&
+          url === `/api/projects/${id}` &&
+          (method === 'GET' || method === 'PUT' || method === 'DELETE'));
       if (!known) return unexpectedRequest(request);
       calls.push({ method, url, body });
       if (refuse && (method === 'POST' || method === 'PUT')) {
@@ -92,6 +94,11 @@ function fakeApi(rows: Project[]) {
         return json(refused, 400);
       }
       const index = store.findIndex((row) => row.id === id);
+      // GET one record (#356), as the server answers it.
+      if (method === 'GET' && id !== null) {
+        const found = store[index];
+        return found ? json({ project: found }) : json({ error: 'Project not found' }, 404);
+      }
       if (method === 'GET') return json({ projects: store });
       // The server stores blank text as NULL.
       const saved = (input: Project) =>

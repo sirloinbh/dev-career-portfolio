@@ -54,7 +54,9 @@ function fakeApi(rows: Skill[]) {
       if (method === 'GET' && url === '/api/health') return json({ today: '2026-11-05' });
       const known =
         (url === '/api/skills' && (method === 'GET' || method === 'POST')) ||
-        (id !== null && url === `/api/skills/${id}` && (method === 'PUT' || method === 'DELETE'));
+        (id !== null &&
+          url === `/api/skills/${id}` &&
+          (method === 'GET' || method === 'PUT' || method === 'DELETE'));
       if (!known) return unexpectedRequest(request);
       calls.push({ method, url, body });
       if (refuse && (method === 'POST' || method === 'PUT')) {
@@ -63,6 +65,13 @@ function fakeApi(rows: Skill[]) {
         return json(refused, status);
       }
       const index = store.findIndex((row) => row.id === id);
+      // GET one record (#356), as the server answers it.
+      if (method === 'GET' && id !== null) {
+        const found = store[index];
+        return found
+          ? json({ skill: { projects: [], usedMonths: 0, ...found } })
+          : json({ error: 'Skill not found' }, 404);
+      }
       if (method === 'GET') {
         return json({ skills: store.map((row) => ({ projects: [], usedMonths: 0, ...row })) });
       }

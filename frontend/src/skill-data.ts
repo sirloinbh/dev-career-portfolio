@@ -143,7 +143,11 @@ export const skillFieldOf = flatFieldOf(emptySkillForm);
 const base = '/api/skills';
 
 /** The list (#152): the list screen and the Edit screen share its cache entry. */
-export const skillList = listQuery(base, (body: { skills: SkillWithUsage[] }) => body.skills);
+export const skillList = listQuery(
+  base,
+  (body: { skills: SkillWithUsage[] }) => body.skills,
+  (body: { skill: SkillWithUsage }) => body.skill,
+);
 
 export const skillApi = {
   create: (input: SkillInput) =>

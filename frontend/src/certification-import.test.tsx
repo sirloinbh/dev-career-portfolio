@@ -66,6 +66,10 @@ function serve(
         return json(importReply.body, importReply.status);
       }
       if (url === '/api/certifications') return json({ certifications: rows });
+      // #356 One record, for a direct link to the edit page.
+      const one = /^\/api\/certifications\/(\d+)$/.exec(url)?.[1];
+      if (one)
+        return json({ certification: [typed, imported].find((row) => row.id === Number(one)) });
       if (url === '/api/certifications/2/attachments') return json({ attachments: [] });
       return json({ error: 'unexpected' }, 500);
     }),
@@ -130,6 +134,7 @@ test('an imported row has read-only imported fields and editable notes', async (
       const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
       if (url === '/api/health') return json({ today: '2026-11-05' });
       if (url === '/api/certifications') return json({ certifications: [typed, imported] });
+      if (url === '/api/certifications/2') return json({ certification: imported });
       if (url === '/api/certifications/2/attachments') return json({ attachments: [] });
       return json({});
     }),
