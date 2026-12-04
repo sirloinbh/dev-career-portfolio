@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import {
@@ -9,7 +9,13 @@ import {
   issuerText,
 } from './certification-data';
 import { serviceToday } from './lib/format';
+import { preloadPages } from './pages';
 import { findLive, getLive } from './test/live';
+
+// The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // All certifications here are made up for the test.
 
