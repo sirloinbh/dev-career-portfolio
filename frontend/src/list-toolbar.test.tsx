@@ -1,8 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { preloadPages } from './pages';
 import { getLive } from './test/live';
+
+// The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // One screen test per section (#238): each list searches, filters, sorts and keeps the choices in the URL.
 // All names here are made up for the test.

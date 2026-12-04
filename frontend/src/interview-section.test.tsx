@@ -1,10 +1,16 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import type { Application } from './application-data';
 import type { Interview } from './interview-data';
+import { preloadPages } from './pages';
+
+// The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // Companies and interviews here are made up for the test.
 

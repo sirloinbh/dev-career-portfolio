@@ -9,40 +9,58 @@ import {
   Share2,
   UserRound,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, generatePath, Navigate, Route, Routes } from 'react-router';
 
 import type { ApplicationPaths } from './application-data';
-import { ApplicationList, EditApplication, NewApplication } from './applications';
-import { BrandingScreen } from './branding';
 import type { CareerPaths } from './career-data';
-import { CareerList, EditCareer, NewCareer } from './careers';
 import type { CertificationPaths } from './certification-data';
-import { CertificationList, EditCertification, NewCertification } from './certifications';
 import { AppShell, type NavItem } from './components/layout/app-shell';
+import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
-import { EditQuestions } from './cover-letter-form';
-import { ApplicationQuestions } from './cover-letter-questions';
-import { type DashboardPaths, DashboardScreen } from './dashboard';
+import { type DashboardPaths } from './dashboard';
 import type { EducationPaths } from './education-data';
-import { EditEducation, EducationList, NewEducation } from './educations';
 import type { Health } from './health';
-import { LevelPage } from './level/level-page';
 import { DashboardIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
+import {
+  ApplicationList,
+  ApplicationQuestions,
+  BrandingScreen,
+  CareerList,
+  CertificationList,
+  DashboardScreen,
+  EditApplication,
+  EditCareer,
+  EditCertification,
+  EditEducation,
+  EditProject,
+  EditQuestions,
+  EditSkill,
+  EducationList,
+  LevelPage,
+  NewApplication,
+  NewCareer,
+  NewCertification,
+  NewEducation,
+  NewProject,
+  NewSkill,
+  preloadPages,
+  ProfileLayout,
+  ProjectList,
+  ResumeScreen,
+  SettingsScreen,
+  SharedPortfolioPage,
+  ShareScreen,
+  SkillList,
+  TimelinePage,
+} from './pages';
 import { profileAreas } from './profile-areas';
-import { ProfileLayout } from './profile-tabs';
 import type { ProjectPaths } from './project-data';
-import { EditProject, NewProject, ProjectList } from './projects';
-import { ResumeScreen } from './resume';
 import { searchContent } from './search-content';
-import { SettingsScreen } from './settings';
-import { ShareScreen } from './share';
-import { SharedPortfolioPage } from './share-page';
 import { AccountActions, SignInGate } from './sign-in';
 import type { SkillPaths } from './skill-data';
-import { EditSkill, NewSkill, SkillList } from './skills';
-import { TimelinePage, type TimelinePaths } from './timeline';
+import { type TimelinePaths } from './timeline';
 import { TodayPage } from './today';
 
 // Every page URL lives here (central docs/directory-rules.md).
@@ -172,17 +190,30 @@ function useHealth() {
 function AppRoutes() {
   return (
     <BrowserRouter>
-      <Routes>
-        {/* #236: the public shared page sits outside the sign-in gate; everything else is behind it. */}
-        <Route path={pages.sharedPage} element={<SharedPortfolioPage />} />
-        <Route path="*" element={<PrivateApp />} />
-      </Routes>
+      <Suspense
+        fallback={
+          <div role="status" aria-label="Loading the page">
+            <Skeleton className="h-40 w-full" />
+          </div>
+        }
+      >
+        <Routes>
+          {/* #236: the public shared page sits outside the sign-in gate; everything else is behind it. */}
+          <Route path={pages.sharedPage} element={<SharedPortfolioPage />} />
+          <Route path="*" element={<PrivateApp />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
 
 function PrivateApp() {
   const health = useHealth();
+  // Fetch the other pages' chunks once the first screen has settled.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 2000));
+    idle(() => void preloadPages());
+  }, []);
   return (
     <>
       <SignInGate>
@@ -192,69 +223,80 @@ function PrivateApp() {
           actions={<AccountActions />}
           searchContent={searchContent}
         >
-          <Routes>
-            <Route path={pages.today} element={<TodayPage paths={applicationPaths} />} />
-            <Route
-              path={pages.dashboard}
-              element={<DashboardScreen paths={dashboardPaths} health={health} />}
-            />
-            <Route path={pages.timeline} element={<TimelinePage paths={timelinePaths} />} />
-            <Route element={<ProfileLayout />}>
-              <Route path={pages.educations} element={<EducationList paths={educationPaths} />} />
-              <Route path={pages.newEducation} element={<NewEducation paths={educationPaths} />} />
+          <Suspense
+            fallback={
+              <div role="status" aria-label="Loading the page">
+                <Skeleton className="h-40 w-full" />
+              </div>
+            }
+          >
+            <Routes>
+              <Route path={pages.today} element={<TodayPage paths={applicationPaths} />} />
               <Route
-                path={pages.editEducation}
-                element={<EditEducation paths={educationPaths} />}
+                path={pages.dashboard}
+                element={<DashboardScreen paths={dashboardPaths} health={health} />}
               />
-              <Route path={pages.careers} element={<CareerList paths={careerPaths} />} />
-              <Route path={pages.newCareer} element={<NewCareer paths={careerPaths} />} />
-              <Route path={pages.editCareer} element={<EditCareer paths={careerPaths} />} />
-              <Route path={pages.projects} element={<ProjectList paths={projectPaths} />} />
-              <Route path={pages.newProject} element={<NewProject paths={projectPaths} />} />
-              <Route path={pages.editProject} element={<EditProject paths={projectPaths} />} />
-              <Route path={pages.skills} element={<SkillList paths={skillPaths} />} />
-              <Route path={pages.newSkill} element={<NewSkill paths={skillPaths} />} />
-              <Route path={pages.editSkill} element={<EditSkill paths={skillPaths} />} />
+              <Route path={pages.timeline} element={<TimelinePage paths={timelinePaths} />} />
+              <Route element={<ProfileLayout />}>
+                <Route path={pages.educations} element={<EducationList paths={educationPaths} />} />
+                <Route
+                  path={pages.newEducation}
+                  element={<NewEducation paths={educationPaths} />}
+                />
+                <Route
+                  path={pages.editEducation}
+                  element={<EditEducation paths={educationPaths} />}
+                />
+                <Route path={pages.careers} element={<CareerList paths={careerPaths} />} />
+                <Route path={pages.newCareer} element={<NewCareer paths={careerPaths} />} />
+                <Route path={pages.editCareer} element={<EditCareer paths={careerPaths} />} />
+                <Route path={pages.projects} element={<ProjectList paths={projectPaths} />} />
+                <Route path={pages.newProject} element={<NewProject paths={projectPaths} />} />
+                <Route path={pages.editProject} element={<EditProject paths={projectPaths} />} />
+                <Route path={pages.skills} element={<SkillList paths={skillPaths} />} />
+                <Route path={pages.newSkill} element={<NewSkill paths={skillPaths} />} />
+                <Route path={pages.editSkill} element={<EditSkill paths={skillPaths} />} />
+                <Route
+                  path={pages.certifications}
+                  element={<CertificationList paths={certificationPaths} />}
+                />
+                <Route
+                  path={pages.newCertification}
+                  element={<NewCertification paths={certificationPaths} />}
+                />
+                <Route
+                  path={pages.editCertification}
+                  element={<EditCertification paths={certificationPaths} />}
+                />
+              </Route>
               <Route
-                path={pages.certifications}
-                element={<CertificationList paths={certificationPaths} />}
+                path={pages.applications}
+                element={<ApplicationList paths={applicationPaths} />}
               />
               <Route
-                path={pages.newCertification}
-                element={<NewCertification paths={certificationPaths} />}
+                path={pages.newApplication}
+                element={<NewApplication paths={applicationPaths} />}
               />
               <Route
-                path={pages.editCertification}
-                element={<EditCertification paths={certificationPaths} />}
+                path={pages.editApplication}
+                element={<EditApplication paths={applicationPaths} />}
               />
-            </Route>
-            <Route
-              path={pages.applications}
-              element={<ApplicationList paths={applicationPaths} />}
-            />
-            <Route
-              path={pages.newApplication}
-              element={<NewApplication paths={applicationPaths} />}
-            />
-            <Route
-              path={pages.editApplication}
-              element={<EditApplication paths={applicationPaths} />}
-            />
-            <Route
-              path={pages.applicationQuestions}
-              element={<ApplicationQuestions paths={applicationPaths} />}
-            />
-            <Route
-              path={pages.editQuestions}
-              element={<EditQuestions paths={applicationPaths} />}
-            />
-            <Route path={pages.resume} element={<ResumeScreen />} />
-            <Route path={pages.share} element={<ShareScreen />} />
-            <Route path={pages.branding} element={<BrandingScreen />} />
-            <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
-            <Route path={pages.settings} element={<SettingsScreen health={health} />} />
-            <Route path="*" element={<Navigate to={pages.today} replace />} />
-          </Routes>
+              <Route
+                path={pages.applicationQuestions}
+                element={<ApplicationQuestions paths={applicationPaths} />}
+              />
+              <Route
+                path={pages.editQuestions}
+                element={<EditQuestions paths={applicationPaths} />}
+              />
+              <Route path={pages.resume} element={<ResumeScreen />} />
+              <Route path={pages.share} element={<ShareScreen />} />
+              <Route path={pages.branding} element={<BrandingScreen />} />
+              <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
+              <Route path={pages.settings} element={<SettingsScreen health={health} />} />
+              <Route path="*" element={<Navigate to={pages.today} replace />} />
+            </Routes>
+          </Suspense>
         </AppShell>
         <Toaster />
       </SignInGate>

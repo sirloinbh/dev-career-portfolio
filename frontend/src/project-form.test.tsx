@@ -1,13 +1,19 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import type { Career } from './career-data';
 import { toast } from './components/ui/sonner';
+import { preloadPages } from './pages';
 import type { Project } from './project-data';
 import { findLive } from './test/live';
 import { parseRequest, unexpectedRequest } from './test/route';
 import { type ErrorBody, validation } from './test/server-errors';
+
+// The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // All projects here are made up for the test.
 

@@ -1,10 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import { type Career, careerPeriodText, roleText } from './career-data';
+import { preloadPages } from './pages';
 import type { Project } from './project-data';
 import { findLive, getLive } from './test/live';
+
+// The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // All companies here are made up for the test.
 
