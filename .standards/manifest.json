@@ -1,5 +1,5 @@
 {
-  "centralSha": "1ef99769184152e931fbef13040c1241ccc66dc7",
+  "centralSha": "4a3a9347e07dcd0470716cedd0b69691a1544446",
   "profile": "app",
   "project": "dev-career-portfolio",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "7ec1d9b028da080d008196d48a83c4e9e014be49e4de14e02f6a4444de10c4cf",
+      "sha256": "a104c3596e6702fd0c898db126845b778105ad677a8db9c6ae5e9b93137b4044",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -301,7 +301,7 @@
     },
     "backend/src/standard/auth.ts": {
       "mode": "full",
-      "sha256": "7cb3e8eb7a319c56d5d89575dbbda06489bc5970b6c8f3ee1f9a1bfa312600e8",
+      "sha256": "25c5e3ae261b48d66f50f4445771ed3c46fd6d48a759fd76c4fd8608856e9db3",
       "source": "templates/app/backend/src/standard/auth.ts"
     },
     "backend/src/standard/db.ts": {
@@ -396,7 +396,7 @@
     },
     "CONTRIBUTING.md": {
       "mode": "full",
-      "sha256": "5e2d515866fcba259183d79429f1044454c0f0b8862934c806748f57d26ab7e7",
+      "sha256": "5e03c25b0e9cebab8cb24a77dd867f0c23cd318afcdd51f91e732c024182b6e1",
       "source": "templates/app/CONTRIBUTING.md.tmpl"
     },
     "database/.gitignore": {
@@ -476,7 +476,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "351d0310e467853eddb244172932d51e9f193a293ba8e60615a42f86b64cd60c",
+      "sha256": "cba9452de97339da2539b3f1f2fcb361762c2f9cb7f97742abf782d433f479c7",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
