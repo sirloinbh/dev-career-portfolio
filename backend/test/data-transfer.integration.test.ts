@@ -367,3 +367,34 @@ test(
     });
   },
 );
+
+test(
+  'an export with 100 attachments round-trips to identical tables (#359)',
+  { skip: !url },
+  async (t) => {
+    const pool = await createSchema();
+    t.after(async () => {
+      await pool.query(`DROP SCHEMA ${schema} CASCADE`);
+      await pool.end();
+    });
+    await seed(pool);
+    // 100 files of 200 kB each with different bytes, on top of the 2 that seed() added.
+    for (let index = 0; index < 100; index += 1) {
+      const bytes = Buffer.alloc(200_000, index);
+      await pool.query(
+        `INSERT INTO attachments (certification_id, filename, content_type, size_bytes, data)
+         VALUES ((SELECT id FROM certifications LIMIT 1), $1, 'application/pdf', $2, $3)`,
+        [`file-${String(index)}.pdf`, bytes.length, bytes],
+      );
+    }
+    await withApi(pool, async (call) => {
+      const before = await exportAll(call);
+      assert.equal(before.tables.attachments?.length, 102);
+      await pool.query(
+        `TRUNCATE ${dataTables.map((table) => table.name).join(', ')} RESTART IDENTITY`,
+      );
+      assert.equal((await call('/api/data/import', { method: 'POST', body: before })).status, 200);
+      assert.deepEqual((await exportAll(call)).tables, before.tables);
+    });
+  },
+);

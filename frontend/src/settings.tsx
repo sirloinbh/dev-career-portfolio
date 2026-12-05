@@ -103,7 +103,7 @@ export function SettingsScreen({ health }: { health: Health }) {
         <h2 id="export-title">Export all data</h2>
         <p className="text-body-sm break-keep text-muted-foreground">
           Download every record as one JSON file. Keep it somewhere safe: it is the way back if the
-          database is ever lost.
+          database is ever lost. Share links and the audit log are not included.
         </p>
         <Button
           type="button"
