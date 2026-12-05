@@ -10,9 +10,15 @@ import { Textarea } from './components/ui/textarea';
 import { AssistantIcon, BackIcon, RetryIcon } from './lib/icons';
 import { noticeOf } from './lib/notice-of';
 import { isDirty, maxDraftAnswer, type ResumeDraftBlock } from './resume-draft-data';
+import { ResponseFeedback } from './ui-local/response-feedback';
+import { StreamingText } from './ui-local/streaming-text';
+import { ThinkingIndicator } from './ui-local/thinking-indicator';
 
 // Editing a draft (#304): each answer is a text box; "Revise with AI" streams a new text next to the old one and
-// changes the answer only when it is accepted. An accepted revision can be undone.
+// changes the answer only when it is accepted. An accepted revision can be undone. "Regenerate" asks for a fresh
+// version the same way (#368), and each AI-written answer can be marked useful or not (kept with the draft).
+
+const regenerateInstruction = 'Write this answer again from scratch, using my stored data.';
 
 type EditBlock = ResumeDraftBlock & { previous: string[] };
 
@@ -36,8 +42,9 @@ function ReviseBox({
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  const run = async () => {
-    if (instruction.trim() === '') return;
+  const run = async (override?: string) => {
+    const asked = override ?? instruction;
+    if (asked.trim() === '') return;
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
@@ -46,7 +53,7 @@ function ReviseBox({
     setProblem('');
     let received = '';
     try {
-      await stream(buildRevisePrompt(block, instruction), {
+      await stream(buildRevisePrompt(block, asked), {
         signal: controller.signal,
         onText: (delta) => {
           received += delta;
@@ -76,7 +83,7 @@ function ReviseBox({
 
   if (!open) {
     return (
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           variant="outline"
@@ -85,6 +92,18 @@ function ReviseBox({
         >
           <AssistantIcon aria-hidden />
           Revise with AI
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={`Regenerate answer: ${block.question}`}
+          onClick={() => {
+            setOpen(true);
+            void run(regenerateInstruction);
+          }}
+        >
+          <RetryIcon aria-hidden />
+          Regenerate
         </Button>
       </div>
     );
@@ -122,15 +141,8 @@ function ReviseBox({
           Close
         </Button>
       </div>
-      <Notice
-        notice={
-          status === 'running'
-            ? { kind: 'status', text: 'Revising…' }
-            : status === 'failed'
-              ? { kind: 'error', text: problem }
-              : undefined
-        }
-      />
+      {status === 'running' && proposal === '' ? <ThinkingIndicator label="Revising…" /> : null}
+      <Notice notice={status === 'failed' ? { kind: 'error', text: problem } : undefined} />
       {status === 'failed' ? (
         <div>
           <Button size="sm" variant="outline" onClick={() => void run()}>
@@ -147,7 +159,7 @@ function ReviseBox({
           </div>
           <div className="flex min-w-0 flex-col gap-1">
             <h5 className="text-caption font-medium text-muted-foreground">Revised</h5>
-            <p className="text-body-sm wrap-anywhere whitespace-pre-wrap">{proposal}</p>
+            <StreamingText text={proposal} streaming={status === 'running'} />
           </div>
         </div>
       ) : null}
@@ -194,7 +206,12 @@ export function ResumeDraftEditor({
   );
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
-  const plain = blocks.map(({ question, answer, aiWritten }) => ({ question, answer, aiWritten }));
+  const plain = blocks.map(({ question, answer, aiWritten, feedback }) => ({
+    question,
+    answer,
+    aiWritten,
+    ...(feedback ? { feedback } : {}),
+  }));
   const dirty = isDirty(plain, saved);
   const tooLong = blocks.some((block) => block.answer.length > maxDraftAnswer);
 
@@ -245,6 +262,13 @@ export function ResumeDraftEditor({
             limit={maxDraftAnswer}
             onChange={(event) => change(index, { answer: event.target.value })}
           />
+          {block.aiWritten ? (
+            <ResponseFeedback
+              subject={block.question}
+              value={block.feedback}
+              onChange={(feedback) => change(index, { feedback })}
+            />
+          ) : null}
           {block.previous.length > 0 ? (
             <div>
               <Button

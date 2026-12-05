@@ -2,7 +2,7 @@ import type { Express } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { HttpError, parseId } from '../standard/http.js';
+import { defineEntity, registerEntityRoutes } from '../entity.js';
 import { calendarDate, objectBodyError, oneOfError, optionalText, requiredText } from './shared.js';
 
 const degrees = ['high_school', 'associate', 'bachelor', 'master', 'doctorate', 'other'] as const;
@@ -85,90 +85,35 @@ export const educationInput = z
     }
   });
 
-type EducationRow = { id: number } & Record<string, unknown>;
+const education = defineEntity<z.output<typeof educationInput>>({
+  table: 'educations',
+  label: 'Education',
+  fields: {
+    school: 'school',
+    major: 'major',
+    degree: 'degree',
+    status: 'status',
+    startDate: 'start_date',
+    endDate: 'end_date',
+    gpa: { column: 'gpa', number: true },
+    gpaScale: { column: 'gpa_scale', number: true },
+    memo: 'memo',
+  },
+});
 
-// bigint and numeric arrive as strings from pg, so the API casts them to JSON numbers here.
-const columns = `id, school, major, degree, status, start_date AS "startDate",
-  end_date AS "endDate", gpa::float8 AS gpa, gpa_scale::float8 AS "gpaScale", memo`;
-
-const notFoundError = () => new HttpError(404, 'Education not found');
+const listOrder = 'start_date DESC, educations.id DESC';
 
 /** The educations in the order the list shows them. `limit` bounds the result for callers that need it (the AI tool). */
-export async function listEducations(db: Pick<Pool, 'query'>, limit?: number) {
-  const { rows } = await db.query<EducationRow>(
-    `SELECT ${columns} FROM educations
-     ORDER BY start_date DESC, educations.id DESC${limit === undefined ? '' : ' LIMIT $1'}`,
-    limit === undefined ? [] : [limit],
-  );
-  return rows;
+export function listEducations(db: Pick<Pool, 'query'>, limit?: number) {
+  return education.list(db, listOrder, limit);
 }
 
 export function registerEducationRoutes(app: Express, pool: Pool) {
-  app.get('/api/educations', async (_req, res) => {
-    res.json({ educations: await listEducations(pool) });
-  });
-
-  app.get('/api/educations/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'education');
-    const { rows } = await pool.query<EducationRow>(
-      `SELECT ${columns} FROM educations WHERE id = $1`,
-      [id],
-    );
-    if (rows.length === 0) throw notFoundError();
-    res.json({ education: rows[0] });
-  });
-
-  app.post('/api/educations', async (req, res) => {
-    const input = educationInput.parse(req.body);
-    const { rows } = await pool.query<EducationRow>(
-      `INSERT INTO educations (school, major, degree, status, start_date, end_date, gpa, gpa_scale, memo)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING ${columns}`,
-      [
-        input.school,
-        input.major,
-        input.degree,
-        input.status,
-        input.startDate,
-        input.endDate,
-        input.gpa,
-        input.gpaScale,
-        input.memo,
-      ],
-    );
-    res.status(201).json({ education: rows[0] });
-  });
-
-  app.put('/api/educations/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'education');
-    const input = educationInput.parse(req.body);
-    const { rows } = await pool.query<EducationRow>(
-      `UPDATE educations
-       SET school = $2, major = $3, degree = $4, status = $5, start_date = $6, end_date = $7,
-           gpa = $8, gpa_scale = $9, memo = $10, updated_at = now()
-       WHERE id = $1
-       RETURNING ${columns}`,
-      [
-        id,
-        input.school,
-        input.major,
-        input.degree,
-        input.status,
-        input.startDate,
-        input.endDate,
-        input.gpa,
-        input.gpaScale,
-        input.memo,
-      ],
-    );
-    if (rows.length === 0) throw notFoundError();
-    res.json({ education: rows[0] });
-  });
-
-  app.delete('/api/educations/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'education');
-    const { rowCount } = await pool.query('DELETE FROM educations WHERE id = $1', [id]);
-    if (rowCount === 0) throw notFoundError();
-    res.status(204).end();
+  registerEntityRoutes(app, pool, {
+    entity: education,
+    input: educationInput,
+    singular: 'education',
+    plural: 'educations',
+    order: listOrder,
   });
 }

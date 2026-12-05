@@ -1,9 +1,16 @@
 import { requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
+import type { Feedback } from './ui-local/response-feedback';
 
 // The saved AI draft of an application form (#304): API calls. The editor is in resume-draft-editor.tsx.
 
-export type ResumeDraftBlock = { question: string; answer: string; aiWritten: boolean };
+/** `feedback` is the owner's mark on the answer (#368); missing or null means none was given. */
+export type ResumeDraftBlock = {
+  question: string;
+  answer: string;
+  aiWritten: boolean;
+  feedback?: Feedback | null;
+};
 export type SavedResumeDraftBlock = ResumeDraftBlock & { updatedAt: string };
 
 /** The server's limits (the cover letter ones). */
@@ -40,7 +47,8 @@ export function isDirty(
       (b, i) =>
         b.question !== saved[i]?.question ||
         b.answer !== saved[i]?.answer ||
-        b.aiWritten !== saved[i]?.aiWritten,
+        b.aiWritten !== saved[i]?.aiWritten ||
+        (b.feedback ?? null) !== (saved[i]?.feedback ?? null),
     )
   );
 }

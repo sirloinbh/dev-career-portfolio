@@ -42,6 +42,11 @@ test('a bad draft or id is refused before any query runs', async () => {
       400,
       'no aiWritten',
     );
+    assert.equal(
+      (await put(path, { blocks: [{ ...block, feedback: 'great' }] })).status,
+      400,
+      'feedback must be useful or not_useful',
+    );
     assert.equal((await put(path, {})).status, 400);
     assert.equal((await put('/api/application-forms/abc/draft', { blocks: [block] })).status, 400);
     const get = await fetch(`http://127.0.0.1:${String(port)}/api/application-forms/abc/draft`);
