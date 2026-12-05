@@ -55,6 +55,29 @@ test(
         ],
       );
       assert.ok(blocks[0]?.updatedAt);
+      assert.deepEqual(
+        blocks.map((b) => (b as { feedback?: string | null }).feedback),
+        [null, null],
+        'no feedback is stored as null',
+      );
+
+      // Feedback is kept with the draft and comes back on a read (#368).
+      const rated = await call(path, {
+        method: 'PUT',
+        body: {
+          blocks: [
+            { question: 'Q1', answer: 'A', aiWritten: true, feedback: 'useful' },
+            { question: 'Q2', answer: 'B', aiWritten: true, feedback: 'not_useful' },
+            { question: 'Q3', answer: 'C', aiWritten: false, feedback: null },
+          ],
+        },
+      });
+      assert.equal(rated.status, 200, JSON.stringify(rated.data));
+      const reread = await call(path);
+      assert.deepEqual(
+        (reread.data.blocks as { feedback: string | null }[]).map((b) => b.feedback),
+        ['useful', 'not_useful', null],
+      );
 
       // Saving again replaces the list.
       const replaced = await call(path, {

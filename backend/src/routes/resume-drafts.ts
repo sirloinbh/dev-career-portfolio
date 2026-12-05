@@ -19,6 +19,9 @@ const blockInput = z.object(
       .string({ error: 'Answer must be text' })
       .max(maxAnswer, `Answer must be at most ${String(maxAnswer)} characters`),
     aiWritten: z.boolean({ error: 'aiWritten must be true or false' }),
+    feedback: z
+      .enum(['useful', 'not_useful'], { error: 'feedback must be useful or not_useful' })
+      .nullish(),
   },
   { error: 'Every draft block must be an object' },
 );
@@ -33,7 +36,7 @@ export const resumeDraftInput = z.object(
   objectBodyError,
 );
 
-const columns = `question, answer, ai_written AS "aiWritten", updated_at AS "updatedAt"`;
+const columns = `question, answer, ai_written AS "aiWritten", feedback, updated_at AS "updatedAt"`;
 
 const formNotFound = () => new HttpError(404, 'Application form not found');
 
@@ -44,7 +47,13 @@ async function readDraft(db: Db, formId: number) {
     `SELECT ${columns} FROM resume_drafts WHERE application_form_id = $1 ORDER BY position`,
     [formId],
   );
-  return rows as { question: string; answer: string; aiWritten: boolean; updatedAt: string }[];
+  return rows as {
+    question: string;
+    answer: string;
+    aiWritten: boolean;
+    feedback: 'useful' | 'not_useful' | null;
+    updatedAt: string;
+  }[];
 }
 
 export function registerResumeDraftRoutes(app: Express, pool: Pool) {
@@ -68,14 +77,15 @@ export function registerResumeDraftRoutes(app: Express, pool: Pool) {
         await formExists(client, id);
         await client.query('DELETE FROM resume_drafts WHERE application_form_id = $1', [id]);
         await client.query(
-          `INSERT INTO resume_drafts (application_form_id, position, question, answer, ai_written)
-         SELECT $1, ordinality - 1, question, answer, ai_written
-         FROM unnest($2::text[], $3::text[], $4::boolean[]) WITH ORDINALITY AS t(question, answer, ai_written, ordinality)`,
+          `INSERT INTO resume_drafts (application_form_id, position, question, answer, ai_written, feedback)
+         SELECT $1, ordinality - 1, question, answer, ai_written, feedback
+         FROM unnest($2::text[], $3::text[], $4::boolean[], $5::text[]) WITH ORDINALITY AS t(question, answer, ai_written, feedback, ordinality)`,
           [
             id,
             input.blocks.map((block) => block.question),
             input.blocks.map((block) => block.answer),
             input.blocks.map((block) => block.aiWritten),
+            input.blocks.map((block) => block.feedback ?? null),
           ],
         );
         return readDraft(client, id);
