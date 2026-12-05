@@ -109,7 +109,7 @@ function Insights({
         <Block title="Applications by status">
           {rows ? (
             <DonutChart
-              title="Applications by status"
+              title="Applications per status"
               valueLabel="Applications"
               slices={statusSlices(rows)}
             />
