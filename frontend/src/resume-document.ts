@@ -226,8 +226,8 @@ ${entry.links.map((link) => `<p><span class="label">${escapeHtml(link.label)}: <
 @page { size: A4; margin: 18mm; }
 body { font: 10.5pt/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #111; margin: 0; }
 h1 { font-size: 20pt; margin: 0 0 8pt; }
-h2 { font-size: 13pt; margin: 16pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #999; }
-h3 { font-size: 11pt; margin: 0; }
+h2 { font-size: 13pt; margin: 16pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #999; break-after: avoid; }
+h3 { font-size: 11pt; margin: 0; break-after: avoid; }
 article { margin: 0 0 10pt; break-inside: avoid; }
 p { margin: 2pt 0; }
 .meta { color: #444; }

@@ -183,6 +183,12 @@ test('the print page escapes typed text and sets A4', () => {
   expect(html).toContain('<p>TypeScript</p>');
 });
 
+test('the print page keeps each heading with the content after it', () => {
+  const html = resumeHtml(buildResume(data, pick({ projects: [2] })));
+  expect(html).toMatch(/h2 \{[^}]*break-after: avoid/);
+  expect(html).toMatch(/h3 \{[^}]*break-after: avoid/);
+});
+
 test('branding links form a Links section in the data, Markdown and print page, only when chosen', () => {
   expect(buildResume(data, pick({ careers: [1] })).map((s) => s.key)).toEqual(['careers']);
   const sections = buildResume(data, pick({ brandingLinks: [8] }));
