@@ -7,6 +7,7 @@ import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { RequestError } from './lib/api';
 import { errorText, useNotice } from './lib/use-notice';
+import { StickyActionBar } from './ui-local/sticky-action-bar';
 
 // What every portfolio item form shares (#39 structure, shared from #41): the server validates, and
 // its messages are shown under the field they are about.
@@ -142,40 +143,52 @@ export function useServerForm<F extends string>(
     );
   };
 
-  const actions = ({ submitLabel, cancelTo }: { submitLabel: string; cancelTo: string }) => (
-    <>
-      <Notice notice={notice.notice} />
-      <div className="flex flex-wrap gap-2">
-        <Button
-          ref={submitButton}
-          type="submit"
-          disabled={pending}
-          aria-busy={pending || undefined}
-        >
-          {pending ? <Spinner size="sm" label="Saving" /> : null}
-          {submitLabel}
-        </Button>
-        {dirty && !pending ? (
-          <ConfirmDialog
-            title="Discard what you typed?"
-            description="Your changes have not been saved and will be lost."
-            confirmLabel="Discard"
-            cancelLabel="Keep editing"
-            onConfirm={() => navigate(cancelTo)}
-            trigger={
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            }
-          />
-        ) : (
-          <Button asChild variant="outline">
-            <Link to={cancelTo}>Cancel</Link>
+  /** With `sticky`, Save and Cancel stay at the bottom of the screen while the form is longer than it (#367). */
+  const actions = ({
+    submitLabel,
+    cancelTo,
+    sticky = false,
+  }: {
+    submitLabel: string;
+    cancelTo: string;
+    sticky?: boolean;
+  }) => {
+    const Bar = sticky ? StickyActionBar : 'div';
+    return (
+      <>
+        <Notice notice={notice.notice} />
+        <Bar className="flex flex-wrap gap-2">
+          <Button
+            ref={submitButton}
+            type="submit"
+            disabled={pending}
+            aria-busy={pending || undefined}
+          >
+            {pending ? <Spinner size="sm" label="Saving" /> : null}
+            {submitLabel}
           </Button>
-        )}
-      </div>
-    </>
-  );
+          {dirty && !pending ? (
+            <ConfirmDialog
+              title="Discard what you typed?"
+              description="Your changes have not been saved and will be lost."
+              confirmLabel="Discard"
+              cancelLabel="Keep editing"
+              onConfirm={() => navigate(cancelTo)}
+              trigger={
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              }
+            />
+          ) : (
+            <Button asChild variant="outline">
+              <Link to={cancelTo}>Cancel</Link>
+            </Button>
+          )}
+        </Bar>
+      </>
+    );
+  };
 
   /** For changes that raise no change event, such as adding, moving or removing a cover letter question. */
   const markDirty = () => setDirty(true);
