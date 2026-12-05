@@ -1,5 +1,5 @@
 import { Briefcase } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -22,11 +22,10 @@ import {
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
-import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { monthsText } from './experience';
 import { controlClass } from './form-fields';
-import { typedDate, useServerForm } from './form-state';
+import { useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { DeleteIcon, EditIcon } from './lib/icons';
@@ -36,6 +35,7 @@ import { careerTools } from './list-tools';
 import { type Project, projectList, projectPeriodText } from './project-data';
 import { TextBlocks } from './text-blocks';
 import { TextControl } from './text-control';
+import { DateRangePicker } from './ui-local/date-range-picker';
 
 /** The projects linked to a career (#224), newest start first as the project list gives them. */
 function LinkedProjects({ projects, paths }: { projects: Project[]; paths: CareerPaths }) {
@@ -205,8 +205,9 @@ function CareerFields({
   onSubmit: (form: CareerForm) => Promise<unknown>;
 }) {
   const [form, setForm] = useState(initial);
-  const endDateInput = useRef<HTMLInputElement>(null);
-  const { fieldId, describe, errorFor, clearOnEdit, submit, actions, pending } =
+  // An empty end date is a job still held, shown as Ongoing; the switch locks the end date while it is on.
+  const [ongoing, setOngoing] = useState(initial.endDate === '');
+  const { fieldId, describe, errorFor, clearError, clearOnEdit, submit, actions, pending } =
     useServerForm(careerFieldOf);
   // Values already used, suggested while typing; a new value is still accepted (#247).
   const known: Partial<Record<string, readonly string[]>> = {
@@ -256,9 +257,7 @@ function CareerFields({
     <form
       noValidate
       onChange={clearOnEdit}
-      onSubmit={submit(() =>
-        onSubmit({ ...form, endDate: typedDate(endDateInput.current, form.endDate) }),
-      )}
+      onSubmit={submit(() => onSubmit({ ...form, endDate: ongoing ? '' : form.endDate }))}
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
@@ -284,31 +283,36 @@ function CareerFields({
         </select>
         {errorFor('employmentType')}
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={fieldId('startDate')}>Start date</Label>
-          <Input
-            id={fieldId('startDate')}
-            type="date"
-            value={form.startDate}
-            onChange={(e) => set('startDate')(e.target.value)}
-            {...describe('startDate')}
-          />
-          {errorFor('startDate')}
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={fieldId('endDate')}>End date</Label>
-          <Input
-            id={fieldId('endDate')}
-            ref={endDateInput}
-            type="date"
-            value={form.endDate}
-            onChange={(e) => set('endDate')(e.target.value)}
-            {...describe('endDate')}
-          />
-          {errorFor('endDate')}
-        </div>
-      </div>
+      <DateRangePicker
+        start={{
+          id: fieldId('startDate'),
+          label: 'Start date',
+          value: form.startDate,
+          onChange: set('startDate'),
+          describe: describe('startDate'),
+          error: errorFor('startDate'),
+        }}
+        end={{
+          id: fieldId('endDate'),
+          label: 'End date',
+          value: form.endDate,
+          onChange: set('endDate'),
+          describe: describe('endDate'),
+          error: errorFor('endDate'),
+        }}
+        ongoing={{
+          id: `${fieldId('endDate')}-ongoing`,
+          label: 'Ongoing',
+          checked: ongoing,
+          onChange: (checked) => {
+            setOngoing(checked);
+            if (checked) {
+              set('endDate')('');
+              clearError('endDate');
+            }
+          },
+        }}
+      />
       {longField('duties', 'Duties')}
       {longField('achievements', 'Achievements')}
       {actions({ submitLabel, cancelTo })}
