@@ -1,4 +1,5 @@
 import { Briefcase, FolderKanban, GraduationCap, History } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { careerList } from './career-data';
@@ -13,6 +14,10 @@ import { serviceToday } from './lib/format';
 import { useListQuery } from './list-query';
 import { projectList } from './project-data';
 import { buildTimeline, type TimelineEntry, type TimelineKind } from './timeline-data';
+import { GanttChart } from './ui-local/gantt-chart';
+import { type GanttRow } from './ui-local/gantt-data';
+import { GroupedList } from './ui-local/grouped-list';
+import { RangeSlider } from './ui-local/range-slider';
 
 // The timeline (#240): careers, education, and projects on one time axis, newest first. It reads the same three lists
 // as their own pages, so a change made there shows here at once.
@@ -46,7 +51,7 @@ function EntryCard({
         <span className="text-body-sm text-muted-foreground">{kindLabels[item.kind]}</span>
         {item.ongoing ? <Badge>Ongoing</Badge> : null}
       </div>
-      <h2 className="text-body font-semibold wrap-anywhere break-keep">
+      <h3 className="text-body font-semibold wrap-anywhere break-keep">
         <Link
           to={paths[item.kind](item.id)}
           className="underline-offset-4 hover:underline focus-visible:underline"
@@ -54,7 +59,7 @@ function EntryCard({
         >
           {item.title}
         </Link>
-      </h2>
+      </h3>
       {item.detail ? <p className="text-body-sm wrap-anywhere break-keep">{item.detail}</p> : null}
       <p className="text-body-sm text-muted-foreground">{item.periodText}</p>
       {item.links.length > 0 ? (
@@ -77,6 +82,36 @@ function EntryCard({
   );
 }
 
+const kindTone = { career: 'primary', education: 'success', project: 'muted' } as const;
+
+/** Every entry, with the projects nested under a career as rows of their own, for the time axis. */
+function ganttRows(clusters: TimelineEntry[][], paths: TimelinePaths): GanttRow[] {
+  return clusters.flat().flatMap((item) =>
+    [item, ...item.projects].map((row) => ({
+      key: row.key,
+      label: row.title,
+      start: row.start,
+      end: row.end,
+      ongoing: row.ongoing,
+      to: paths[row.kind](row.id),
+      periodText: row.periodText,
+      tone: kindTone[row.kind],
+    })),
+  );
+}
+
+/** The cards under a sticky heading per year; a run of overlapping entries goes under the year its newest one began. */
+function yearGroups(clusters: TimelineEntry[][]) {
+  const groups: { year: string; clusters: TimelineEntry[][] }[] = [];
+  for (const cluster of clusters) {
+    const year = cluster[0]?.start.slice(0, 4) ?? '';
+    const last = groups.at(-1);
+    if (last?.year === year) last.clusters.push(cluster);
+    else groups.push({ year, clusters: [cluster] });
+  }
+  return groups;
+}
+
 export function TimelinePage({ paths }: { paths: TimelinePaths }) {
   // Read once per render: ongoing items run up to the service date, not the device's date.
   const today = serviceToday();
@@ -94,6 +129,7 @@ export function TimelinePage({ paths }: { paths: TimelinePaths }) {
           today,
         )
       : undefined;
+  const [pxPerYear, setPxPerYear] = useState(96);
   const count = clusters?.flat().reduce((sum, item) => sum + 1 + item.projects.length, 0) ?? 0;
   return (
     <section aria-labelledby="page-title" aria-busy={firstLoad} className="flex flex-col gap-6">
@@ -117,17 +153,40 @@ export function TimelinePage({ paths }: { paths: TimelinePaths }) {
           description="Add a career, education, or project and it will appear here, newest first."
         />
       ) : null}
-      {clusters?.map((cluster) => (
-        <ul
-          key={cluster[0]?.key}
-          aria-label={cluster.length > 1 ? 'Overlapping entries' : undefined}
-          className="grid items-start gap-4 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]"
-        >
-          {cluster.map((item) => (
-            <EntryCard key={item.key} item={item} paths={paths} />
-          ))}
-        </ul>
-      ))}
+      {clusters && count > 0 ? (
+        <div className="hidden flex-col gap-2 md:flex">
+          <RangeSlider
+            label="Zoom the time axis"
+            value={pxPerYear}
+            min={48}
+            max={240}
+            step={8}
+            valueText={`${String(pxPerYear)} px per year`}
+            onValueChange={setPxPerYear}
+          />
+          <GanttChart rows={ganttRows(clusters, paths)} pxPerYear={pxPerYear} />
+        </div>
+      ) : null}
+      {clusters ? (
+        <GroupedList
+          stickyTop="top-14"
+          groups={yearGroups(clusters).map((group) => ({
+            key: group.year,
+            heading: group.year,
+            children: group.clusters.map((cluster) => (
+              <ul
+                key={cluster[0]?.key}
+                aria-label={cluster.length > 1 ? 'Overlapping entries' : undefined}
+                className="grid items-start gap-4 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]"
+              >
+                {cluster.map((item) => (
+                  <EntryCard key={item.key} item={item} paths={paths} />
+                ))}
+              </ul>
+            )),
+          }))}
+        />
+      ) : null}
     </section>
   );
 }
