@@ -6668,6 +6668,20 @@
                 },
                 "aiWritten": {
                   "type": "boolean"
+                },
+                "feedback": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "useful",
+                        "not_useful"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [

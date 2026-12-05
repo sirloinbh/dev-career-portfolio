@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -78,6 +78,39 @@ test('the button streams a draft into editable answers with the AI notice', asyn
   expect(stream.mock.calls[0]?.[0]).toContain('1. Why us?');
 });
 
+test('a thinking indicator shows until the first words arrive, then the draft streams in', async () => {
+  serve();
+  let send: (text: string) => void = () => undefined;
+  let release: () => void = () => undefined;
+  const stream: DraftStream = (_prompt, { onText }) =>
+    new Promise((resolve) => {
+      send = onText;
+      release = resolve;
+    });
+  renderPanel(stream);
+  await userEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
+  expect(await screen.findByText('Thinking…')).toBeInTheDocument();
+  act(() => send('### Why us?\nI like'));
+  expect(await screen.findByText(/^I like/)).toBeInTheDocument();
+  expect(screen.queryByText('Thinking…')).not.toBeInTheDocument();
+  release();
+});
+
+test('Stop ends the stream and keeps the text received so far as an editable draft', async () => {
+  serve();
+  const stream: DraftStream = (_prompt, { onText, signal }) =>
+    new Promise((_resolve, reject) => {
+      onText('### Why us?\nI like data.');
+      signal.addEventListener('abort', () => reject(new DraftError('The request was cancelled')));
+    });
+  renderPanel(stream);
+  await userEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+  expect(await screen.findByRole('textbox', { name: /^Why us\?/ })).toHaveValue('I like data.');
+  expect(screen.getByText(/Stopped\. The text received so far/)).toBeInTheDocument();
+  expect(screen.queryByText('The request was cancelled')).not.toBeInTheDocument();
+});
+
 test('progress shows the tool the AI read', async () => {
   serve();
   let release: () => void = () => undefined;
@@ -88,7 +121,8 @@ test('progress shows the tool the AI read', async () => {
     });
   renderPanel(stream);
   await userEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
-  expect(await screen.findByText(/Read your data \(list_careers\)/)).toBeInTheDocument();
+  expect(await screen.findByText('Careers')).toBeInTheDocument();
+  expect(screen.getByText('Read from your data:')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
   release();
 });
@@ -272,4 +306,42 @@ test('a saved draft can be deleted', async () => {
     expect(screen.queryByRole('textbox', { name: /^Why us\?/ })).not.toBeInTheDocument(),
   );
   expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
+});
+
+test('Regenerate asks for a fresh answer and changes nothing until Accept', async () => {
+  serve([saved('Why us?', 'Old answer', false)]);
+  const stream = vi.fn(reviseWith('Fresh answer'));
+  renderPanel(stream);
+  const box = await screen.findByRole('textbox', { name: /^Why us\?/ });
+  await userEvent.click(screen.getByRole('button', { name: 'Regenerate answer: Why us?' }));
+  expect(await screen.findByText('Fresh answer')).toBeInTheDocument();
+  expect(stream.mock.calls[0]?.[0]).toContain('Write this answer again from scratch');
+  expect(box).toHaveValue('Old answer');
+  await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+  expect(screen.getByRole('textbox', { name: /^Why us\?/ })).toHaveValue('Fresh answer');
+});
+
+test('feedback on an AI-written answer is saved with the draft and shown after a reload', async () => {
+  const calls = serve([saved('Why us?', 'Answer', true)]);
+  const first = renderPanel(goodStream);
+  await userEvent.click(await screen.findByRole('button', { name: 'Useful: Why us?' }));
+  expect(screen.getByRole('button', { name: 'Useful: Why us?' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+  const sent = JSON.parse(calls.find((call) => call.method === 'PUT')?.body ?? '{}') as {
+    blocks: object[];
+  };
+  expect(sent.blocks).toEqual([
+    { question: 'Why us?', answer: 'Answer', aiWritten: true, feedback: 'useful' },
+  ]);
+  first.unmount();
+  renderPanel(goodStream);
+  expect(await screen.findByRole('button', { name: 'Useful: Why us?' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });

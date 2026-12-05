@@ -20,6 +20,9 @@ import {
   useResumeDraft,
 } from './resume-draft-data';
 import { ResumeDraftEditor } from './resume-draft-editor';
+import { ContextPills } from './ui-local/context-pills';
+import { StreamingText } from './ui-local/streaming-text';
+import { ThinkingIndicator } from './ui-local/thinking-indicator';
 
 // "Draft with AI" for one uploaded form (#303): streams an answer per question from the form's text and shows it
 // below. Nothing is saved here; the notice says so.
@@ -34,6 +37,15 @@ function toBlocks(text: string): ResumeDraftBlock[] {
       aiWritten: true,
     }));
 }
+
+/** What the AI read, named for a person: the stored data behind each read-only tool. */
+const toolData: Record<string, string> = {
+  list_careers: 'Careers',
+  list_educations: 'Education',
+  list_projects: 'Projects',
+  list_certifications: 'Certifications',
+  list_skills: 'Skills',
+};
 
 type Status = 'idle' | 'running' | 'done' | 'failed';
 
@@ -59,6 +71,8 @@ export function AiDraftPanel({
     null,
   );
   const runs = useRef(0);
+  const received = useRef('');
+  const [stopped, setStopped] = useState(false);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -71,23 +85,24 @@ export function AiDraftPanel({
     setText('');
     setTools([]);
     setProblem('');
-    let received = '';
+    setStopped(false);
+    received.current = '';
     try {
       await source(buildDraftPrompt(formText), {
         signal: controller.signal,
         onText: (delta) => {
-          received += delta;
-          if (!controller.signal.aborted) setText(received);
+          received.current += delta;
+          if (!controller.signal.aborted) setText(received.current);
         },
         onTool: (tool) => {
           if (!controller.signal.aborted) setTools((all) => [...all, tool]);
         },
       });
       if (controller.signal.aborted) return;
-      if (received.trim() === '')
+      if (received.current.trim() === '')
         throw new DraftError('The AI service sent an empty answer. Try again.');
       runs.current += 1;
-      setGenerated({ run: runs.current, blocks: toBlocks(received) });
+      setGenerated({ run: runs.current, blocks: toBlocks(received.current) });
       setStatus('done');
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -98,9 +113,17 @@ export function AiDraftPanel({
     }
   };
 
+  // Stop ends the stream and keeps what arrived: it becomes an editable draft, like a finished one (#368).
   const stop = () => {
     abort.current?.abort();
-    setStatus('idle');
+    if (received.current.trim() === '') {
+      setStatus('idle');
+      return;
+    }
+    runs.current += 1;
+    setGenerated({ run: runs.current, blocks: toBlocks(received.current) });
+    setStopped(true);
+    setStatus('done');
   };
 
   const blocks = splitDraft(text);
@@ -127,18 +150,17 @@ export function AiDraftPanel({
           </span>
         ) : null}
       </div>
+      {status === 'running' && text.trim() === '' ? <ThinkingIndicator label="Thinking…" /> : null}
+      <ContextPills
+        label="Read from your data:"
+        items={[...new Set(tools.map((tool) => toolData[tool] ?? tool))]}
+      />
       <Notice
         notice={
-          status === 'running'
-            ? {
-                kind: 'status',
-                text:
-                  tools.length === 0
-                    ? 'Starting the AI draft…'
-                    : `Read your data (${tools.join(', ')}). Writing the draft…`,
-              }
-            : status === 'failed'
-              ? { kind: 'error', text: problem }
+          status === 'failed'
+            ? { kind: 'error', text: problem }
+            : stopped && status === 'done'
+              ? { kind: 'status', text: 'Stopped. The text received so far is kept below.' }
               : undefined
         }
       />
@@ -163,7 +185,10 @@ export function AiDraftPanel({
               {block.question ? (
                 <h4 className="text-body-sm font-semibold wrap-anywhere">{block.question}</h4>
               ) : null}
-              <p className="text-body-sm wrap-anywhere whitespace-pre-wrap">{block.answer}</p>
+              <StreamingText
+                text={block.answer}
+                streaming={status === 'running' && index === blocks.length - 1}
+              />
             </div>
           ))}
         </article>
