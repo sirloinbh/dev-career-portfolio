@@ -160,7 +160,7 @@ test('a new application starts as drafting, and blank fields are sent for the se
     status: 'drafting',
     memo: '추천 채용',
   });
-  const list = await screen.findByRole('list', { name: 'Application list' });
+  const list = await screen.findByRole('group', { name: 'Application list' });
   const item = within(list).getByRole('listitem', { name: '한빛소프트' });
   expect(item).toHaveTextContent('Drafting');
   expect(item).toHaveTextContent('No deadline');
