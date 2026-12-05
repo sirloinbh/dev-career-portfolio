@@ -13,6 +13,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, generatePath, Navigate, Route, Routes } from 'react-router';
 
 import type { ApplicationPaths } from './application-data';
+import { BottomNav } from './bottom-nav';
 import type { CareerPaths } from './career-data';
 import type { CertificationPaths } from './certification-data';
 import { AppShell, type NavItem } from './components/layout/app-shell';
@@ -62,6 +63,7 @@ import { AccountActions, SignInGate } from './sign-in';
 import type { SkillPaths } from './skill-data';
 import { type TimelinePaths } from './timeline';
 import { TodayPage } from './today';
+import type { TabItem } from './ui-local/tab-state';
 
 // Every page URL lives here (central docs/directory-rules.md).
 const pages = {
@@ -169,6 +171,21 @@ const nav: NavItem[] = [
   { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
+
+// Phone bottom bar (#363): the first four menu items as tabs, the rest behind More. Both lists come from `nav`.
+const tabPaths: string[] = [pages.today, pages.educations, pages.applications, pages.resume];
+const toTab = (item: NavItem): TabItem | null =>
+  item.icon
+    ? { to: item.to, label: item.label, icon: item.icon, activePaths: item.activePaths }
+    : null;
+// "Cover letters" wraps in a quarter of a phone's width, so its tab is shorter.
+const tabLabels: Record<string, string> = { [pages.applications]: 'Letters' };
+const bottomTabs = nav
+  .filter((item) => tabPaths.includes(item.to))
+  .flatMap((item) => toTab({ ...item, label: tabLabels[item.to] ?? item.label }) ?? []);
+const moreTabs = nav
+  .filter((item) => !tabPaths.includes(item.to))
+  .flatMap((item) => toTab(item) ?? []);
 
 function useHealth() {
   const [health, setHealth] = useState<Health>({ state: 'loading' });
@@ -297,6 +314,7 @@ function PrivateApp() {
               <Route path="*" element={<Navigate to={pages.today} replace />} />
             </Routes>
           </Suspense>
+          <BottomNav tabs={bottomTabs} more={moreTabs} />
         </AppShell>
         <Toaster />
       </SignInGate>
