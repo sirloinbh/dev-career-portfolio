@@ -140,6 +140,12 @@ function open(path: string) {
 
 const field = (name: string) => screen.getByLabelText(name);
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+/** Adds a skill from the list: type most of the name (an exact name is not offered), then pick the option. */
+const pickSkill = async (name: string) => {
+  type('Add a skill', name.slice(0, -1));
+  fireEvent.click(await screen.findByRole('option', { name }));
+};
+const skillTag = (name: string) => screen.queryByRole('button', { name: `Remove ${name}` });
 const toggleOngoing = () => fireEvent.click(screen.getByRole('switch', { name: 'Ongoing' }));
 const postBody = (api: { calls: Call[] }) => api.calls.find((call) => call.method === 'POST')?.body;
 
@@ -152,8 +158,9 @@ test('a new project with no end date is sent as running and listed as Ongoing', 
   type('Project name', '주문 정산 자동화');
   type('Role', '백엔드 개발');
   type('Start date', '2024-05-01');
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'React' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Redis' }));
+  await pickSkill('React');
+  await pickSkill('Redis');
+  expect(screen.getByText('2 / 30 selected')).toBeInTheDocument();
   type('Repository link', 'https://github.com/example/settlement');
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
@@ -229,13 +236,13 @@ test('a project is edited with its saved values filled in', async () => {
   expect(window.location.pathname).toBe('/projects/1/edit');
   expect(field('Project name')).toHaveValue('사내 위키 검색');
   expect(field('End date')).toHaveValue('2021-08-31');
-  expect(await screen.findByRole('checkbox', { name: 'React' })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: 'Elasticsearch' })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: 'Redis' })).not.toBeChecked();
+  expect(await screen.findByRole('button', { name: 'Remove React' })).toBeInTheDocument();
+  expect(skillTag('Elasticsearch')).toBeInTheDocument();
+  expect(skillTag('Redis')).not.toBeInTheDocument();
   expect(field('Repository link')).toHaveValue('https://github.com/example/wiki');
   expect(field('Service link')).toHaveValue('');
 
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Redis' }));
+  await pickSkill('Redis');
   type('Repository link', '');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
@@ -371,25 +378,26 @@ test("a project is linked to a career picked in the form, and the list shows tha
   expect(item).toHaveTextContent('한빛소프트');
 });
 
-test('a skill that is not in the list is added from the form and checked; a known name just gets checked', async () => {
+test('a skill that is not in the list is added from the form and tagged; a known name just gets tagged', async () => {
   const api = fakeApi([]);
   open('/projects/new');
   await screen.findByRole('heading', { level: 1, name: 'Add project' });
-  await screen.findByRole('checkbox', { name: 'React' });
+  await pickSkill('React');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove React' }));
 
-  // A name already in the list (letter case and spaces ignored) is checked, and nothing is created.
-  type('New skill', '  redis ');
+  // A name already in the list (letter case and spaces ignored) is added, and nothing is created.
+  type('Add a skill', '  redis ');
   fireEvent.click(screen.getByRole('button', { name: 'Add skill' }));
   expect(
-    await screen.findByText('Redis is already in your skills list, so it is checked.'),
+    await screen.findByText('Redis is already in your skills list, so it is added.'),
   ).toBeInTheDocument();
-  expect(screen.getByRole('checkbox', { name: 'Redis' })).toBeChecked();
+  expect(skillTag('Redis')).toBeInTheDocument();
   expect(api.calls.some((call) => call.method === 'POST')).toBe(false);
 
   // A new name is created as "Other", level 1, then checked.
-  type('New skill', 'Terraform');
+  type('Add a skill', 'Terraform');
   fireEvent.click(screen.getByRole('button', { name: 'Add skill' }));
-  expect(await screen.findByRole('checkbox', { name: 'Terraform' })).toBeChecked();
+  expect(await screen.findByRole('button', { name: 'Remove Terraform' })).toBeInTheDocument();
   const created = api.calls.find((call) => call.url === '/api/skills' && call.method === 'POST');
   expect(created?.body).toEqual({ name: 'Terraform', category: 'other', proficiency: 1, memo: '' });
 
@@ -399,4 +407,19 @@ test('a skill that is not in the list is added from the form and checked; a know
   await screen.findByRole('heading', { level: 1, name: 'Projects' });
   const saved = api.calls.find((call) => call.url === '/api/projects' && call.method === 'POST');
   expect(saved?.body).toMatchObject({ skillIds: [3, 200] });
+});
+
+test('removing a tag drops the skill, and pressing Enter on typed text adds it without saving the form', async () => {
+  const api = fakeApi([]);
+  open('/projects/new');
+  await screen.findByRole('heading', { level: 1, name: 'Add project' });
+  await pickSkill('React');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove React' }));
+  expect(skillTag('React')).not.toBeInTheDocument();
+  expect(screen.getByText('0 / 30 selected')).toBeInTheDocument();
+
+  type('Add a skill', 'Redis');
+  fireEvent.keyDown(field('Add a skill'), { key: 'Enter' });
+  expect(await screen.findByRole('button', { name: 'Remove Redis' })).toBeInTheDocument();
+  expect(api.calls.some((call) => call.method === 'POST')).toBe(false);
 });
