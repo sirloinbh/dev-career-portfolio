@@ -10,6 +10,10 @@ The export built every table with one `jsonb_agg` and returned one parsed object
 | `backend/test/data-transfer.integration.test.ts` | A database with 100 attachments exports and re-imports to identical tables (runs in CI).                                                                                                                                                                                                                                                  |
 | `docs/data-format.md`                            | New "Streaming" section.                                                                                                                                                                                                                                                                                                                  |
 
+## Bug found on the way
+
+`encode(data, 'base64')` wraps lines every 76 characters, so an export with a file larger than about 57 bytes could not be imported again ("data must be base64 text"). The export now strips the newlines and the import ignores `\r`/`\n` in `attachments.data` and `application_forms.data`, so earlier exports restore too.
+
 ## Memory bound
 
 Peak server memory for the rows is about one batch: at most 5 files x 6.7 MB (base64) is about 34 MB for the file tables, and 200 small rows for the others, regardless of how many attachments exist. This is a bound from the batch sizes; it was not measured because there is no local PostgreSQL (CI runs the 100-attachment round trip).

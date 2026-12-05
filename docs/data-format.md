@@ -64,6 +64,7 @@ An optional top-level key `level` carries the 7 Level tables (`goal_settings`, `
 - Export is written while it is read. One `REPEATABLE READ` snapshot opens a SQL cursor per table, fetches 200 rows at a time (5 for `attachments` and `application_forms`, whose rows hold up to 6.7 MB of base64) and writes each batch to the response, waiting for the socket to drain. The server holds about one batch, not the file. The bytes are the same JSON document, `version` stays 1, and the key order is `format`, `version`, `exportedAt`, `tables`, `level`.
 - If the read fails after the first bytes are sent, the connection is cut so the download fails instead of looking like a whole file.
 - Import still receives one JSON body (up to 100 MB; no new parser package), but inserts 500 rows per statement inside the one transaction, so no statement carries a whole table.
+- Base64 without line breaks (#359): PostgreSQL's `encode(..., 'base64')` wraps lines every 76 characters, which made any file over about 57 bytes fail to re-import (found by the 100-attachment round trip). The export now strips the line breaks, and the import ignores `\r` and `\n` in a base64 column so files exported earlier still restore.
 - Not exported: share links (`share_links`), the audit log and the migration table. The Settings page says so.
 
 ## Adding a table

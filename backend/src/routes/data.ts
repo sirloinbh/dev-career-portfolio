@@ -149,7 +149,7 @@ async function streamExport(pool: Pool, res: Response) {
     for (const table of dataTables) {
       const binary = binaryColumns[table.name];
       const record = binary
-        ? `to_jsonb(t) || jsonb_build_object('${binary}', encode(t.${binary}, 'base64'))`
+        ? `to_jsonb(t) || jsonb_build_object('${binary}', translate(encode(t.${binary}, 'base64'), E'\\n', ''))`
         : 'to_jsonb(t)';
       await client.query(
         `DECLARE export_cursor NO SCROLL CURSOR FOR
@@ -226,7 +226,10 @@ function fromBase64(table: string, records: Rows, offset = 0): Rows {
   const column = binaryColumns[table];
   if (!column) return records;
   return records.map((record, index) => {
-    const value = record[column];
+    const raw = record[column];
+    // PostgreSQL's encode() breaks base64 into 76-character lines, so files exported before #359 carry newlines; they
+    // are not part of the data, so they are dropped before the check.
+    const value = typeof raw === 'string' ? raw.replace(/[\r\n]/g, '') : raw;
     // Base64 text has a length that is a multiple of 4 (padded); Buffer.from alone would skip bad characters.
     if (typeof value !== 'string' || value.length % 4 !== 0 || !base64Text.test(value)) {
       throw new HttpError(
