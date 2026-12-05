@@ -92,14 +92,14 @@ test('applications keep the API order and show status, position, deadline and me
   setSeoulJustAfterMidnight();
   serve({ status: 200, body: { applications: [near, today, open, sent, done] } });
   openApplications();
-  await screen.findByRole('list', { name: 'Application list' });
+  await screen.findByRole('group', { name: 'Application list' });
   expect(getLive('status')).toHaveTextContent('5 entries');
   expect(screen.getByRole('region', { name: 'Cover letters' })).toHaveAttribute(
     'aria-busy',
     'false',
   );
   expect(
-    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
   ).toEqual(['구름데이터', '한빛소프트', '새벽커머스', '바다물류', '숲게임즈']);
 
   const first = item('구름데이터');
@@ -142,7 +142,7 @@ test('a posting link that is not a web address is never put in an href', async (
     body: { applications: [{ ...near, postingUrl: 'javascript:alert(1)' }] },
   });
   openApplications();
-  await screen.findByRole('list', { name: 'Application list' });
+  await screen.findByRole('group', { name: 'Application list' });
   expect(
     within(item('구름데이터')).queryByRole('link', { name: /Job posting/ }),
   ).not.toBeInTheDocument();
@@ -154,7 +154,7 @@ test('an empty list explains what will appear', async () => {
   openApplications();
   expect(await screen.findByText('No applications added yet')).toBeInTheDocument();
   expect(getLive('status')).toHaveTextContent('0 entries');
-  expect(screen.queryByRole('list', { name: 'Application list' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: 'Application list' })).not.toBeInTheDocument();
 });
 
 test('a failed request shows an English error with the reason', async () => {
@@ -203,9 +203,9 @@ test('display rules: deadline countdown and day counts', () => {
 test('the list is searched by company or position and filtered by stage, then cleared', async () => {
   serve({ status: 200, body: { applications: [near, today, open, sent, done] } });
   openApplications();
-  await screen.findByRole('list', { name: 'Application list' });
+  await screen.findByRole('group', { name: 'Application list' });
   const names = () =>
-    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
 
   // The position is searched too.
   fireEvent.change(screen.getByLabelText('Search'), { target: { value: '백엔드' } });
@@ -229,14 +229,33 @@ test('the list is searched by company or position and filtered by stage, then cl
   expect(names()).toEqual(['구름데이터', '한빛소프트', '새벽커머스', '바다물류', '숲게임즈']);
 });
 
-test('the sort choice orders by deadline with no deadline last, or by company', async () => {
+test('the sort choice orders by deadline with no deadline last, or by company, within each stage group', async () => {
   serve({ status: 200, body: { applications: [near, today, open, sent, done] } });
   openApplications();
-  await screen.findByRole('list', { name: 'Application list' });
+  await screen.findByRole('group', { name: 'Application list' });
   const names = () =>
-    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
   fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'deadline' } });
-  expect(names()).toEqual(['숲게임즈', '바다물류', '한빛소프트', '구름데이터', '새벽커머스']);
+  expect(names()).toEqual(['한빛소프트', '구름데이터', '새벽커머스', '바다물류', '숲게임즈']);
   fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'company' } });
-  expect(names()).toEqual(['구름데이터', '바다물류', '새벽커머스', '숲게임즈', '한빛소프트']);
+  expect(names()).toEqual(['구름데이터', '새벽커머스', '한빛소프트', '바다물류', '숲게임즈']);
+});
+
+test("the phone list groups by the board's columns with the same counts, and a chip shows one group", async () => {
+  serve({ status: 200, body: { applications: [near, today, open, sent, done] } });
+  openApplications();
+  await screen.findByRole('group', { name: 'Application list' });
+  const headings = () =>
+    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+  expect(headings()).toEqual(['Drafting · 3', 'Submitted · 1', 'Closed · 1']);
+  const chips = screen.getByRole('radiogroup', { name: 'Show one stage group' });
+  expect(within(chips).getByRole('radio', { name: 'Interviewing 0' })).toBeInTheDocument();
+  fireEvent.click(within(chips).getByRole('radio', { name: 'Submitted 1' }));
+  expect(headings()).toEqual(['Submitted · 1']);
+  expect(
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+  ).toEqual(['바다물류']);
+  // The chosen chip is chosen again to show every group.
+  fireEvent.click(within(chips).getByRole('radio', { name: 'Submitted 1' }));
+  expect(headings()).toHaveLength(3);
 });

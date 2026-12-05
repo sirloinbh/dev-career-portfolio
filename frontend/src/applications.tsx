@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { FileText } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -25,6 +25,7 @@ import {
 } from './application-data';
 import { ExternalLink } from './components/external-link/external-link';
 import { safeWebUrl } from './components/external-link/web-link';
+import { ToggleChips } from './components/toggle-chips/toggle-chips';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
@@ -51,6 +52,7 @@ import { useKnownValues, useRefreshList } from './list-query';
 import { applicationTools } from './list-tools';
 import { TextBlocks } from './text-blocks';
 import { TextControl } from './text-control';
+import { GroupedList } from './ui-local/grouped-list';
 import { KanbanBoard, type KanbanDragProps } from './ui-local/kanban-board';
 import { useMediaQuery } from './ui-local/use-media-query';
 
@@ -83,9 +85,9 @@ function ApplicationItem({
     >
       <div className="flex flex-wrap items-center gap-2">
         {/* break-keep keeps Korean words whole; wrap-anywhere still breaks a long unspaced name at 390px. */}
-        <h2 id={titleId} className="text-body font-semibold wrap-anywhere break-keep">
+        <h3 id={titleId} className="text-body font-semibold wrap-anywhere break-keep">
           {application.companyName}
-        </h2>
+        </h3>
         <Badge variant={applicationStatusVariant[application.status]}>
           {applicationStatusLabels[application.status]}
         </Badge>
@@ -157,6 +159,49 @@ function MoveTo({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The phone view (#364): the applications grouped by the board's five columns under sticky headings with the same
+ * counts, and chips to show one group. No chip chosen shows every group that has applications.
+ */
+function PhoneGroups({
+  rows,
+  renderRow,
+}: {
+  rows: Application[];
+  renderRow: (row: Application) => ReactNode;
+}) {
+  const [chosen, setChosen] = useState('');
+  const groups = applicationGroups.map((group) => ({
+    ...group,
+    rows: rows.filter((row) => groupOfStatus(row.status).id === group.id),
+  }));
+  const shown = groups.filter(
+    (group) => group.rows.length > 0 && (chosen === '' || chosen === group.id),
+  );
+  return (
+    <div role="group" aria-label="Application list" className="flex flex-col gap-4">
+      <ToggleChips
+        aria-label="Show one stage group"
+        value={chosen}
+        onValueChange={setChosen}
+        options={groups.map((group) => ({
+          value: group.id,
+          label: `${group.label} ${String(group.rows.length)}`,
+        }))}
+      />
+      <GroupedList
+        groups={shown.map((group) => ({
+          key: group.id,
+          heading: `${group.label} · ${String(group.rows.length)}`,
+          children: (
+            <ItemUl label={`${group.label} applications`}>{group.rows.map(renderRow)}</ItemUl>
+          ),
+        }))}
+      />
+    </div>
   );
 }
 
@@ -284,8 +329,9 @@ export function ApplicationList({ paths }: { paths: ApplicationPaths }) {
             )}
           />
         ) : (
-          <ItemUl label="Application list">
-            {rows.map((row) => (
+          <PhoneGroups
+            rows={rows}
+            renderRow={(row) => (
               <ApplicationItem
                 key={row.id}
                 application={row}
@@ -294,8 +340,8 @@ export function ApplicationList({ paths }: { paths: ApplicationPaths }) {
                 onDelete={onDelete}
                 onMove={(application, status) => void move(application, status)}
               />
-            ))}
-          </ItemUl>
+            )}
+          />
         )
       }
     />
