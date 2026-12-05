@@ -28,7 +28,10 @@ export function yearSpan(rows: readonly GanttRow[]) {
 }
 
 /** Left offset and width of a row as percentages of the axis; a bar is never thinner than 0.5% so a one-day entry shows. */
-export function barPlace(row: Pick<GanttRow, 'start' | 'end'>, span: { first: number; last: number }) {
+export function barPlace(
+  row: Pick<GanttRow, 'start' | 'end'>,
+  span: { first: number; last: number },
+) {
   const from = day(`${String(span.first)}-01-01`);
   const total = day(`${String(span.last + 1)}-01-01`) - from;
   const left = ((day(row.start) - from) / total) * 100;

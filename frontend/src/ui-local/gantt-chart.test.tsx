@@ -47,7 +47,10 @@ test('the drawing is hidden from screen readers and out of the tab order', () =>
       <GanttChart rows={rows} pxPerYear={80} />
     </MemoryRouter>,
   );
-  expect(container.querySelector('[data-slot="gantt-chart"]')).toHaveAttribute('aria-hidden', 'true');
+  expect(container.querySelector('[data-slot="gantt-chart"]')).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  );
   for (const a of container.querySelectorAll('a')) expect(a).toHaveAttribute('tabindex', '-1');
 });
 

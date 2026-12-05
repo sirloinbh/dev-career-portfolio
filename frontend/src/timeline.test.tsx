@@ -88,9 +88,15 @@ test('the menu leads to the timeline, which shows every kind newest first with p
   expect(await screen.findByRole('heading', { level: 1, name: 'Timeline' })).toBeInTheDocument();
   await screen.findByLabelText('Career: Hanbit Soft');
 
-  const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+  const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
   // The project is nested in its career, and the two earlier items follow in time order.
   expect(titles).toEqual(['Hanbit Soft', 'Payments', 'Old Co', 'Test U']);
+  // Sticky year headings group the cards.
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    '2020',
+    '2015',
+    '2010',
+  ]);
   const job = screen.getByLabelText('Career: Hanbit Soft');
   expect(within(job).getByText('Ongoing')).toBeInTheDocument();
   expect(within(job).getByRole('list', { name: 'Projects at Hanbit Soft' })).toBeInTheDocument();
@@ -160,7 +166,7 @@ test('overlapping entries share one group', async () => {
   const group = await screen.findByRole('list', { name: 'Overlapping entries' });
   expect(
     within(group)
-      .getAllByRole('heading', { level: 2 })
+      .getAllByRole('heading', { level: 3 })
       .map((h) => h.textContent),
   ).toEqual(['Test U', 'Job A']);
 });
@@ -177,4 +183,36 @@ test('a load error is shown with a retry', async () => {
   window.history.replaceState(null, '', '/timeline');
   render(<App />);
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+});
+
+test('overlapping entries are overlapping bars on a zoomable year axis, linked to their edit pages', async () => {
+  serve({
+    careers: [career(1, 'Hanbit Soft', '2020-01-01', null)],
+    educations: [{ ...school, startDate: '2019-03-01', endDate: '2021-02-28' }],
+    projects: [project],
+  });
+  window.history.replaceState(null, '', '/timeline');
+  const { container } = render(<App />);
+  await screen.findByLabelText('Career: Hanbit Soft');
+  const chart = container.querySelector('[data-slot="gantt-chart"]') as HTMLElement;
+  const bar = (name: string) =>
+    within(chart)
+      .getByText(new RegExp(`^${name} ·`))
+      .closest('a') as HTMLElement;
+  expect(bar('Hanbit Soft')).toHaveAttribute('href', '/careers/1/edit');
+  expect(bar('Payments')).toHaveAttribute('href', '/projects/7/edit');
+  // The degree (2019-2021) and the job (2020 on) overlap on the axis.
+  const left = (el: HTMLElement) => parseFloat(el.style.left);
+  const right = (el: HTMLElement) => left(el) + parseFloat(el.style.width);
+  expect(left(bar('Hanbit Soft'))).toBeLessThan(right(bar('Test U')));
+  expect(left(bar('Test U'))).toBeLessThan(left(bar('Hanbit Soft')));
+
+  const width = () => (chart.firstElementChild as HTMLElement).style.width;
+  const before = width();
+  fireEvent.change(screen.getByRole('slider', { name: 'Zoom the time axis' }), {
+    target: { value: '200' },
+  });
+  expect(width()).not.toBe(before);
+  // The drawing is a second view; the cards stay the accessible one.
+  expect(chart).toHaveAttribute('aria-hidden', 'true');
 });
