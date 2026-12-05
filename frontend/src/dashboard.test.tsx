@@ -192,7 +192,7 @@ test('KPI cards, the status donut and the skill charts summarize the other lists
     await within(kpis).findByRole('link', { name: /Work experience\s*3 years 4 months/ }),
   ).toHaveAttribute('href', '/careers');
 
-  const donut = await screen.findByRole('figure', { name: 'Applications by status' });
+  const donut = await screen.findByRole('figure', { name: 'Applications per status' });
   expect(within(donut).getByRole('row', { name: /Drafting\s*1/ })).toBeInTheDocument();
   expect(within(donut).getByRole('row', { name: /Rejected\s*1/ })).toBeInTheDocument();
 
