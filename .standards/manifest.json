@@ -1,5 +1,5 @@
 {
-  "centralSha": "1be55be3d2d4933fbc6305700a5e7b545f418ce1",
+  "centralSha": "9223b7361afec3a96287c4f190cdbd1f9029b60b",
   "profile": "app",
   "project": "dev-career-portfolio",
   "files": {
@@ -1470,7 +1470,7 @@
     },
     "frontend/src/service-worker.test.tsx": {
       "mode": "full",
-      "sha256": "001906baa70c65f2bec7fb2b32882894817fd7f751e7a683cc4b0fd0452582b4",
+      "sha256": "81a91c52b93cff4946c2fe5b4acb018bb8ef29896de5ee68fc65b0f23eec72ea",
       "source": "templates/ui/frontend/src/service-worker.test.tsx"
     },
     "frontend/src/service-worker.ts": {
