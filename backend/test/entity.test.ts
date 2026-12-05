@@ -152,3 +152,37 @@ test('read-only columns are selected but never written, and a refused update say
   await assert.rejects(guarded.update(update.db, 9, { name: 'x' }), /row 9 is locked/);
   assert.ok(update.calls[0]?.sql.includes('WHERE id = $1 AND source_id IS NULL RETURNING'));
 });
+
+test('a field can wrap its placeholder in an expression for INSERT and UPDATE', async () => {
+  const ordered = defineEntity<{ label: string; sortOrder?: number }>({
+    table: 'links',
+    label: 'Link',
+    fields: {
+      label: 'label',
+      sortOrder: {
+        column: 'sort_order',
+        insert: 'COALESCE(?, (SELECT count(*) FROM links))',
+        update: 'COALESCE(?, sort_order)',
+      },
+    },
+  });
+  assert.equal(ordered.columns, 'id, label, sort_order AS "sortOrder"');
+
+  const insert = recordingDb([{ id: 1 }]);
+  await ordered.insert(insert.db, { label: 'a' });
+  assert.ok(
+    insert.calls[0]?.sql.startsWith(
+      'INSERT INTO links (label, sort_order) VALUES ($1, COALESCE($2, (SELECT count(*) FROM links)))',
+    ),
+  );
+  // A missing value stays undefined, which pg sends as NULL, so COALESCE takes the fallback.
+  assert.deepEqual(insert.calls[0]?.values, ['a', undefined]);
+
+  const update = recordingDb([{ id: 1 }]);
+  await ordered.update(update.db, 1, { label: 'a', sortOrder: 2 });
+  assert.ok(
+    update.calls[0]?.sql.includes(
+      'SET label = $2, sort_order = COALESCE($3, sort_order), updated_at = now()',
+    ),
+  );
+});
