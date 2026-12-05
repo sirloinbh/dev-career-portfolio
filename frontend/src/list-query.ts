@@ -35,10 +35,33 @@ export function useListQuery<Row>(list: ListQuery<Row>, options: { enabled?: boo
   return { query, rows };
 }
 
-/** Marks a list stale and refetches it where it is shown, so the next screen does not show the rows from before a write. */
+/** Screens that summarize every list: the Dashboard counts and the search results (the Timeline reads the lists themselves). */
+const summaryPaths = ['/api/dashboard', '/api/search'];
+
+/** True for a cached read that shows data from other lists, which a write to any list can change (#358). */
+function isSummaryKey(queryKey: readonly unknown[]) {
+  const first = queryKey[0];
+  return (
+    typeof first === 'string' &&
+    summaryPaths.some((path) => first === path || first.startsWith(`${path}?`))
+  );
+}
+
+/**
+ * Marks a list stale and refetches it where it is shown, so the next screen does not show the rows from before a write.
+ * The Dashboard and the search results are refreshed with it: they count and find rows of every list, so without this a
+ * save followed by a visit to the Dashboard within the 30 s fresh time would show the old counts.
+ */
 export function useRefreshList(path: string) {
   const client = useQueryClient();
-  return useCallback(() => client.invalidateQueries({ queryKey: apiKey(path) }), [client, path]);
+  return useCallback(
+    () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: apiKey(path) }),
+        client.invalidateQueries({ predicate: (query) => isSummaryKey(query.queryKey) }),
+      ]),
+    [client, path],
+  );
 }
 
 /**
