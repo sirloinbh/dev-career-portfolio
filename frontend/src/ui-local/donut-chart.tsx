@@ -65,7 +65,7 @@ export function DonutChart({
       {total === 0 ? (
         <p className="text-body-sm text-muted-foreground">No data to show.</p>
       ) : (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div aria-hidden="true" className="relative size-32 shrink-0">
             <svg viewBox="0 0 100 100" className="size-full -rotate-90">
               {donutArcs(slices).map(({ slice, length, offset }) => (
@@ -101,6 +101,7 @@ export function DonutChart({
               caption={title}
               data={slices.map((s) => ({ label: s.label, value: s.value }))}
               valueLabel={valueLabel}
+              className="[&_caption]:sr-only"
             />
           </div>
         </div>

@@ -1,4 +1,6 @@
-import type { Express } from 'express';
+import { once } from 'node:events';
+
+import type { Express, Response } from 'express';
 import express from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
@@ -105,29 +107,81 @@ export function withoutRetiredColumns(tables: Record<string, Rows>): Record<stri
   );
 }
 
-async function exportTables(pool: Pool) {
+// Rows per FETCH. A table with files holds up to 5 MB (6.7 MB as base64) per row, so it reads few rows at a time:
+// the peak is about one batch (5 x 6.7 MB = 34 MB for files, 200 small rows for the rest).
+const exportBatchSize = 200;
+const exportBinaryBatchSize = 5;
+const importBatchSize = 500;
+
+/** Writes one chunk and waits for the socket to drain, so a slow client never makes the server buffer the file. */
+async function write(res: Response, chunk: string) {
+  if (res.write(chunk)) return;
+  // A client that leaves never drains, so stop waiting when the connection closes and end the export.
+  const ac = new AbortController();
+  const closed = once(res, 'close', { signal: ac.signal }).then(() => {
+    throw new Error('The client closed the connection during the export');
+  });
+  try {
+    const drained = once(res, 'drain', { signal: ac.signal });
+    drained.catch(() => undefined); // an AbortError after the close wins the race is not an error
+    await Promise.race([drained, closed]);
+  } finally {
+    ac.abort();
+    closed.catch(() => undefined);
+  }
+}
+
+/**
+ * Streams the export file (#359). Each table is read through a SQL cursor in small batches and every row is written as
+ * soon as it arrives, so memory stays near one batch instead of the whole file. The bytes are the same JSON as before
+ * (version 1), and the REPEATABLE READ snapshot still makes every table come from one moment.
+ */
+async function streamExport(pool: Pool, res: Response) {
   const client = await pool.connect();
   try {
-    // One snapshot for every table, so the file never mixes two moments.
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const tables: Record<string, Rows> = {};
+    res.status(200).type('application/json');
+    await write(
+      res,
+      `{"format":${JSON.stringify(exportFormat)},"version":${String(exportVersion)},"exportedAt":${JSON.stringify(new Date().toISOString())},"tables":{`,
+    );
+    let firstTable = true;
     for (const table of dataTables) {
       const binary = binaryColumns[table.name];
       const record = binary
-        ? `to_jsonb(t) || jsonb_build_object('${binary}', encode(t.${binary}, 'base64'))`
+        ? `to_jsonb(t) || jsonb_build_object('${binary}', translate(encode(t.${binary}, 'base64'), E'\\n', ''))`
         : 'to_jsonb(t)';
-      const { rows: result } = await client.query<{ rows: Rows }>(
-        `SELECT coalesce(jsonb_agg(${record} ORDER BY ${table.order}), '[]'::jsonb) AS rows
-         FROM ${table.name} t`,
+      await client.query(
+        `DECLARE export_cursor NO SCROLL CURSOR FOR
+         SELECT ${record} AS record FROM ${table.name} t ORDER BY ${table.order}`,
       );
-      tables[table.name] = result[0]?.rows ?? [];
+      await write(res, `${firstTable ? '' : ','}${JSON.stringify(table.name)}:[`);
+      firstTable = false;
+      let firstRow = true;
+      for (;;) {
+        const { rows: batch } = await client.query<{ record: unknown }>(
+          `FETCH ${String(binary ? exportBinaryBatchSize : exportBatchSize)} FROM export_cursor`,
+        );
+        if (batch.length === 0) break;
+        await write(
+          res,
+          (firstRow ? '' : ',') + batch.map((item) => JSON.stringify(item.record)).join(','),
+        );
+        firstRow = false;
+      }
+      await client.query('CLOSE export_cursor');
+      await write(res, ']');
     }
     const level = await exportLevel(client);
     await client.query('COMMIT');
-    return { tables, level };
+    await write(res, `},"level":${JSON.stringify(level)}}`);
+    res.end();
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
+    // Once the first bytes are sent the status cannot change; cutting the connection makes the download fail
+    // instead of looking like a complete file.
+    if (res.headersSent) res.destroy();
+    else throw error;
   } finally {
     client.release();
   }
@@ -168,16 +222,19 @@ async function checkColumns(pool: Pool, tables: Record<string, Rows>) {
 const base64Text = /^[A-Za-z0-9+/]*={0,2}$/;
 
 /** Turns a bytea column's base64 text into the hex form jsonb_populate_recordset reads. */
-function fromBase64(table: string, records: Rows): Rows {
+function fromBase64(table: string, records: Rows, offset = 0): Rows {
   const column = binaryColumns[table];
   if (!column) return records;
   return records.map((record, index) => {
-    const value = record[column];
+    const raw = record[column];
+    // PostgreSQL's encode() breaks base64 into 76-character lines, so files exported before #359 carry newlines; they
+    // are not part of the data, so they are dropped before the check.
+    const value = typeof raw === 'string' ? raw.replace(/[\r\n]/g, '') : raw;
     // Base64 text has a length that is a multiple of 4 (padded); Buffer.from alone would skip bad characters.
     if (typeof value !== 'string' || value.length % 4 !== 0 || !base64Text.test(value)) {
       throw new HttpError(
         400,
-        `Table ${table}, row ${String(index + 1)}: ${column} must be base64 text`,
+        `Table ${table}, row ${String(offset + index + 1)}: ${column} must be base64 text`,
       );
     }
     return { ...record, [column]: `\\x${Buffer.from(value, 'base64').toString('hex')}` };
@@ -200,9 +257,11 @@ async function replaceAll(
     const imported: Record<string, number> = {};
     for (const table of dataTables) {
       current = table.name;
-      const records = fromBase64(table.name, tables[table.name] ?? []);
-      imported[table.name] = records.length;
-      if (records.length > 0) {
+      const all = tables[table.name] ?? [];
+      imported[table.name] = all.length;
+      // Batches keep each statement's JSON text small instead of serialising a whole table at once (#359).
+      for (let start = 0; start < all.length; start += importBatchSize) {
+        const records = fromBase64(table.name, all.slice(start, start + importBatchSize), start);
         // jsonb_populate_recordset turns each JSON value into the column's own type, and the
         // table's constraints decide whether the row is accepted.
         await client.query(
@@ -242,14 +301,7 @@ async function replaceAll(
 
 export function registerDataTransferRoutes(app: Express, pool: Pool) {
   app.get('/api/data/export', async (_req, res) => {
-    const { tables, level } = await exportTables(pool);
-    res.json({
-      format: exportFormat,
-      version: exportVersion,
-      exportedAt: new Date().toISOString(),
-      tables,
-      level,
-    });
+    await streamExport(pool, res);
   });
 
   // A whole export is bigger than the 256 kB every other route accepts, so this route has its own

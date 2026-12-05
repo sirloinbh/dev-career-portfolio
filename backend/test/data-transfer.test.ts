@@ -90,3 +90,67 @@ test('an older export that still has projects.technologies is read without that 
     projects: [{ id: 2, name: 'B' }],
   });
 });
+
+// #359: the export is written while rows are fetched, a few at a time, and still reads as one JSON document.
+test('the export streams table by table in small batches and is one valid version 1 document', async () => {
+  const fetchSizes: number[] = [];
+  const remaining = new Map<string, number>();
+  let table = '';
+  const client = {
+    release: () => undefined,
+    query: async (sql: string) => {
+      const declare = /FROM (\w+) t ORDER BY/.exec(sql);
+      if (sql.includes('DECLARE')) {
+        table = declare?.[1] ?? '';
+        // 12 rows in every table that holds files, 450 in the others.
+        remaining.set(table, table === 'attachments' || table === 'application_forms' ? 12 : 450);
+        return { rows: [] };
+      }
+      const fetch = /^FETCH (\d+)/.exec(sql);
+      if (fetch) {
+        const size = Number(fetch[1]);
+        fetchSizes.push(size);
+        const left = remaining.get(table) ?? 0;
+        const count = Math.min(size, left);
+        remaining.set(table, left - count);
+        return { rows: Array.from({ length: count }, (_, id) => ({ record: { id, table } })) };
+      }
+      return { rows: [] }; // BEGIN, CLOSE, COMMIT and the Level tables
+    },
+  };
+  const pool = { connect: async () => client } as unknown as Pool;
+  await withApi(pool, async (call) => {
+    const { status, data } = await call('/api/data/export');
+    assert.equal(status, 200);
+    const file = data as { format: string; version: number; tables: Record<string, unknown[]> };
+    assert.equal(file.format, exportFormat);
+    assert.equal(file.version, exportVersion);
+    assert.deepEqual(
+      Object.keys(file.tables),
+      dataTables.map((entry) => entry.name),
+    );
+    assert.equal(file.tables.careers?.length, 450);
+    assert.equal(file.tables.attachments?.length, 12);
+    assert.equal(file.tables.app_settings?.length, 450);
+  });
+  // Files are read 5 rows at a time, everything else 200 at a time; nothing asks for a whole table.
+  assert.equal(Math.max(...fetchSizes), 200);
+  assert.ok(fetchSizes.includes(5));
+});
+
+test('a failure while the export is being written cuts the download instead of finishing the file', async () => {
+  let rolledBack = false;
+  const client = {
+    release: () => undefined,
+    query: async (sql: string) => {
+      if (sql.startsWith('ROLLBACK')) rolledBack = true;
+      if (sql.startsWith('FETCH')) throw new Error('connection lost');
+      return { rows: [] };
+    },
+  };
+  const pool = { connect: async () => client } as unknown as Pool;
+  await withApi(pool, async (call) => {
+    await assert.rejects(call('/api/data/export'));
+  });
+  assert.ok(rolledBack);
+});
