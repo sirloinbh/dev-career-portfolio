@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { defineEntity } from '../src/entity.js';
+import { withApi } from './helpers.js';
 
 type Input = { name: string; startDate: string; score: number | null };
 
@@ -78,4 +79,28 @@ test('list adds a LIMIT only when one is given', async () => {
   await thing.list(all.db, 'id DESC');
   assert.deepEqual(all.calls[0]?.values, []);
   assert.ok(all.calls[0]?.sql.endsWith('ORDER BY id DESC'));
+});
+
+test('a list route can add fields to its answer (careers add the experience totals)', async () => {
+  const rows = [
+    {
+      id: 1,
+      company: 'A',
+      department: '',
+      position: '',
+      employmentType: 'full_time',
+      startDate: '2020-01-01',
+      endDate: null,
+      duties: '',
+      achievements: '',
+    },
+  ];
+  const pool = { query: async () => ({ rows, rowCount: 1 }) } as unknown as Pool;
+  await withApi(pool, async (call) => {
+    const { status, data } = await call('/api/careers');
+    assert.equal(status, 200);
+    assert.deepEqual(data.careers, rows);
+    assert.equal(typeof data.today, 'string');
+    assert.ok('experience' in data);
+  });
 });
