@@ -23,6 +23,7 @@ import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Label } from './components/ui/label';
+import { Textarea } from './components/ui/textarea';
 import { monthsText } from './experience';
 import { controlClass } from './form-fields';
 import { useServerForm } from './form-state';
@@ -239,11 +240,10 @@ function CareerFields({
   const longField = (field: keyof CareerForm, label: string) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
-      <textarea
+      <Textarea
         id={fieldId(field)}
         rows={4}
-        maxLength={2000}
-        className={cn(controlClass, 'min-h-24 py-2')}
+        limit={2000}
         value={form[field]}
         onChange={(e) => set(field)(e.target.value)}
         {...describe(field)}
@@ -315,7 +315,7 @@ function CareerFields({
       />
       {longField('duties', 'Duties')}
       {longField('achievements', 'Achievements')}
-      {actions({ submitLabel, cancelTo })}
+      {actions({ submitLabel, cancelTo, sticky: true })}
     </form>
   );
 }
