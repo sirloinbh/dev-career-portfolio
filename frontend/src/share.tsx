@@ -1,4 +1,3 @@
-import { Copy } from 'lucide-react';
 import { useState } from 'react';
 
 import { type BrandingLink, brandingList } from './branding-data';
@@ -24,8 +23,12 @@ import {
   shareUrl,
   useShareLinks,
 } from './share-data';
+import { CopyLinkButton } from './ui-local/copy-link';
+import { ShareSheetButton } from './ui-local/share-sheet';
+import { SplitView } from './ui-local/split-view';
+import { useUndoable } from './ui-local/undo-toast';
 
-// The share screen (#236): pick items, create a link, copy it once, and turn links off. The public page is in share-page.tsx.
+// The share screen (#236, #369): pick items, create a link, copy or share it once, and turn links off (with a short undo). The public page is in share-page.tsx.
 
 const names = {
   careers: (c: Career) => c.company,
@@ -91,14 +94,9 @@ export function ShareScreen() {
     }));
   const none = shareKinds.every((kind) => picked[kind].length === 0);
 
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setMessage({ kind: 'status', text: 'Link copied.' });
-    } catch {
-      setMessage({ kind: 'error', text: 'Could not copy. Select the link and copy it by hand.' });
-    }
-  }
+  const undoable = useUndoable();
+  const turnOff = (link: { id: number; label: string }) =>
+    undoable.run(link.id, () => revoke.mutate(link.id), `Turning off ${link.label}…`);
 
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
@@ -116,61 +114,79 @@ export function ShareScreen() {
               value={created}
               onFocus={(e) => e.target.select()}
             />
-            <Button type="button" variant="outline" onClick={() => void copy(created)}>
-              <Copy aria-hidden />
-              Copy
-            </Button>
+            <CopyLinkButton
+              text={created}
+              onResult={(copied) =>
+                setMessage(
+                  copied
+                    ? { kind: 'status', text: 'Link copied.' }
+                    : {
+                        kind: 'error',
+                        text: 'Could not copy. Select the link and copy it by hand.',
+                      },
+                )
+              }
+            />
+            <ShareSheetButton url={created} title="My portfolio" />
           </div>
         </div>
       ) : null}
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          create.mutate();
-        }}
-      >
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="share-label">Name of the link (only you see it)</Label>
-          <Input
-            id="share-label"
-            value={label}
-            maxLength={100}
-            onChange={(e) => setLabel(e.target.value)}
-          />
-        </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          {shareKinds.map((kind) => {
-            const rows = lists[kind] as { id: number }[];
-            const name = names[kind] as (row: unknown) => string;
-            return (
-              <fieldset key={kind} className="flex flex-col gap-2 rounded-xl border p-4">
-                <legend className="px-1 text-body-sm font-medium">{shareKindTitles[kind]}</legend>
-                {rows.length === 0 ? (
-                  <p className="text-caption text-muted-foreground">Nothing added yet.</p>
-                ) : (
-                  rows.map((row) => (
-                    <label key={row.id} className="flex items-center gap-2 text-body-sm">
-                      <input
-                        type="checkbox"
-                        className="size-4"
-                        checked={picked[kind].includes(row.id)}
-                        onChange={(e) => toggle(kind, row.id, e.target.checked)}
-                      />
-                      <span className="wrap-anywhere break-keep">{name(row)}</span>
-                    </label>
-                  ))
-                )}
-              </fieldset>
-            );
-          })}
-        </div>
-        <div>
-          <Button type="submit" disabled={label.trim() === '' || none || create.isPending}>
-            Create link
-          </Button>
-        </div>
-      </form>
+      <SplitView
+        secondaryLabel="Preview of what the link shows"
+        secondary={<SharePreview lists={lists} picked={picked} />}
+        primary={
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              create.mutate();
+            }}
+          >
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="share-label">Name of the link (only you see it)</Label>
+              <Input
+                id="share-label"
+                value={label}
+                maxLength={100}
+                onChange={(e) => setLabel(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {shareKinds.map((kind) => {
+                const rows = lists[kind] as { id: number }[];
+                const name = names[kind] as (row: unknown) => string;
+                return (
+                  <fieldset key={kind} className="flex flex-col gap-2 rounded-xl border p-4">
+                    <legend className="px-1 text-body-sm font-medium">
+                      {shareKindTitles[kind]}
+                    </legend>
+                    {rows.length === 0 ? (
+                      <p className="text-caption text-muted-foreground">Nothing added yet.</p>
+                    ) : (
+                      rows.map((row) => (
+                        <label key={row.id} className="flex items-center gap-2 text-body-sm">
+                          <input
+                            type="checkbox"
+                            className="size-4"
+                            checked={picked[kind].includes(row.id)}
+                            onChange={(e) => toggle(kind, row.id, e.target.checked)}
+                          />
+                          <span className="wrap-anywhere break-keep">{name(row)}</span>
+                        </label>
+                      ))
+                    )}
+                  </fieldset>
+                );
+              })}
+            </div>
+            <div>
+              <Button type="submit" disabled={label.trim() === '' || none || create.isPending}>
+                Create link
+              </Button>
+            </div>
+          </form>
+        }
+      />
       <section aria-labelledby="share-links-title" className="flex flex-col gap-3">
         <h2 id="share-links-title">Links</h2>
         {links.isError ? (
@@ -199,14 +215,29 @@ export function ShareScreen() {
                       : `Created ${formatDate(link.createdAt.slice(0, 10))}`}
                   </span>
                 </div>
-                {link.revokedAt ? null : (
+                {link.revokedAt ? null : undoable.pending.includes(link.id) ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-caption text-muted-foreground" role="status">
+                      Turning off…
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Undo turning off ${link.label}`}
+                      onClick={() => undoable.undo(link.id)}
+                    >
+                      Undo
+                    </Button>
+                  </div>
+                ) : (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     aria-label={`Turn off ${link.label}`}
                     disabled={revoke.isPending}
-                    onClick={() => revoke.mutate(link.id)}
+                    onClick={() => turnOff(link)}
                   >
                     Turn off
                   </Button>
@@ -217,5 +248,46 @@ export function ShareScreen() {
         )}
       </section>
     </section>
+  );
+}
+
+// What the link would show, from the current picks (the link itself is shown only once, so the page cannot be loaded here).
+function SharePreview({
+  lists,
+  picked,
+}: {
+  lists: Record<ShareKind, { id: number }[]>;
+  picked: Record<ShareKind, number[]>;
+}) {
+  const groups = shareKinds
+    .map((kind) => ({
+      kind,
+      names: (lists[kind] as { id: number }[])
+        .filter((row) => picked[kind].includes(row.id))
+        .map((row) => (names[kind] as (row: unknown) => string)(row)),
+    }))
+    .filter((group) => group.names.length > 0);
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="text-body-sm font-medium">Preview</h2>
+      {groups.length === 0 ? (
+        <p className="text-caption text-muted-foreground">
+          Pick items to see what the person with the link will read.
+        </p>
+      ) : (
+        groups.map((group) => (
+          <section key={group.kind} className="flex flex-col gap-1">
+            <h3 className="text-caption font-medium">{shareKindTitles[group.kind]}</h3>
+            <ul className="flex flex-col gap-0.5 text-body-sm">
+              {group.names.map((name) => (
+                <li key={name} className="wrap-anywhere">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
   );
 }
