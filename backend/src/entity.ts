@@ -102,13 +102,16 @@ export function registerEntityRoutes<Input extends object>(
     singular: string;
     plural: string;
     order: string;
+    /** A list answer with more than `{ <plural>: rows }` (careers add the experience totals). */
+    listBody?: (rows: Row<Input>[]) => object;
   },
 ) {
-  const { entity, input, singular, plural, order } = config;
+  const { entity, input, singular, plural, order, listBody } = config;
   const base = `/api/${plural}`;
 
   app.get(base, async (_req, res) => {
-    res.json({ [plural]: await entity.list(pool, order) });
+    const rows = await entity.list(pool, order);
+    res.json(listBody ? listBody(rows) : { [plural]: rows });
   });
   app.get(`${base}/:id`, async (req, res) => {
     res.json({ [singular]: await entity.get(pool, parseId(req.params.id, singular)) });
