@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { EmptyState } from './components/ui/empty-state';
+import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import {
@@ -15,6 +16,7 @@ import {
 } from './dashboard-data';
 import { type Health, healthText } from './health';
 import { formatDate, serviceToday } from './lib/format';
+import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiQuery } from './lib/query';
 import { daysUntil } from './service-date';
 
@@ -53,11 +55,7 @@ export function DashboardScreen({ paths, health }: { paths: DashboardPaths; heal
         {healthText(health)}
       </p>
       {query.isPending ? <SkeletonList rows={3} /> : null}
-      {query.isError ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {query.error.message}
-        </p>
-      ) : null}
+      <Notice notice={noticeOf(query.isError ? query.error.message : null)} />
       {data ? (
         <>
           <ul

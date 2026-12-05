@@ -8,6 +8,7 @@ import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Textarea } from './components/ui/textarea';
 import { AssistantIcon, BackIcon, RetryIcon } from './lib/icons';
+import { noticeOf } from './lib/notice-of';
 import { isDirty, maxDraftAnswer, type ResumeDraftBlock } from './resume-draft-data';
 
 // Editing a draft (#304): each answer is a text box; "Revise with AI" streams a new text next to the old one and
@@ -277,11 +278,7 @@ export function ResumeDraftEditor({
           ) : null}
         </div>
       ))}
-      {problem ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {problem}
-        </p>
-      ) : null}
+      <Notice notice={noticeOf(problem)} />
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={saving || !dirty || tooLong} onClick={() => void save()}>
           {saving ? 'Saving…' : 'Save draft'}
