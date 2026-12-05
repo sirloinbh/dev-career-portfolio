@@ -7,8 +7,9 @@ import {
   CertManagerUnavailableError,
   notConnectedClient,
 } from '../cert-manager-client.js';
+import { defineEntity, registerEntityRoutes } from '../entity.js';
 import { withTransaction } from '../standard/db.js';
-import { HttpError, parseId } from '../standard/http.js';
+import { HttpError } from '../standard/http.js';
 import { calendarDate, objectBodyError, optionalText, requiredText } from './shared.js';
 
 export const certificationInput = z
@@ -36,22 +37,40 @@ export const certificationInput = z
     }
   });
 
-type CertificationRow = { id: number } & Record<string, unknown>;
+const certification = defineEntity<z.output<typeof certificationInput>>({
+  table: 'certifications',
+  label: 'Certification',
+  fields: {
+    name: 'name',
+    issuer: 'issuer',
+    acquiredDate: 'acquired_date',
+    expiryDate: 'expiry_date',
+    score: 'score',
+    memo: 'memo',
+  },
+  readOnlyColumns: ['cert_manager_id AS "certManagerId"'],
+  // A row copied from Cert Manager takes the update only when its imported fields are unchanged (the browser sends
+  // the whole form, so a notes-only edit passes). Otherwise nothing is updated and whenUpdateMissed tells why.
+  // The placeholders follow the field order above: name $2, issuer $3, acquiredDate $4, expiryDate $5, score $6.
+  updateWhere: `(cert_manager_id IS NULL
+    OR (name, issuer, acquired_date, expiry_date, score)
+       IS NOT DISTINCT FROM ($2::text, $3::text, $4::date, $5::date, $6::text))`,
+  whenUpdateMissed: async (db, id) => {
+    const { rowCount } = await db.query('SELECT 1 FROM certifications WHERE id = $1', [id]);
+    if (rowCount === 0) return new HttpError(404, 'Certification not found');
+    return new HttpError(
+      400,
+      'This certification comes from Cert Manager. Only the notes can be changed here',
+    );
+  },
+});
 
-const columns = `id, name, issuer, acquired_date AS "acquiredDate",
-  expiry_date AS "expiryDate", score, memo, cert_manager_id AS "certManagerId"`;
-
-const notFoundError = () => new HttpError(404, 'Certification not found');
+const listOrder = 'acquired_date DESC, certifications.id DESC';
 
 /** The certifications in the order the list shows them. `limit` bounds the result for callers that need it (the AI tool). */
-export async function listCertifications(db: Pick<Pool, 'query'>, limit?: number) {
+export function listCertifications(db: Pick<Pool, 'query'>, limit?: number) {
   // The same acquisition date shows the one added last first.
-  const { rows } = await db.query<CertificationRow>(
-    `SELECT ${columns} FROM certifications
-     ORDER BY acquired_date DESC, certifications.id DESC${limit === undefined ? '' : ' LIMIT $1'}`,
-    limit === undefined ? [] : [limit],
-  );
-  return rows;
+  return certification.list(db, listOrder, limit);
 }
 
 /** The result of one import: how many rows were added, changed, left as they were, and how many items were skipped. */
@@ -62,18 +81,12 @@ export function registerCertificationRoutes(
   pool: Pool,
   certManager: CertManagerClient = notConnectedClient,
 ) {
-  app.get('/api/certifications', async (_req, res) => {
-    res.json({ certifications: await listCertifications(pool) });
-  });
-
-  app.get('/api/certifications/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'certification');
-    const { rows } = await pool.query<CertificationRow>(
-      `SELECT ${columns} FROM certifications WHERE id = $1`,
-      [id],
-    );
-    if (rows.length === 0) throw notFoundError();
-    res.json({ certification: rows[0] });
+  registerEntityRoutes(app, pool, {
+    entity: certification,
+    input: certificationInput,
+    singular: 'certification',
+    plural: 'certifications',
+    order: listOrder,
   });
 
   // #297: copies the earned certifications of Cert Manager. A row with the same cert_manager_id is updated (memo kept),
@@ -115,50 +128,5 @@ export function registerCertificationRoutes(
       };
     });
     res.json({ import: result });
-  });
-
-  app.post('/api/certifications', async (req, res) => {
-    const input = certificationInput.parse(req.body);
-    const { rows } = await pool.query<CertificationRow>(
-      `INSERT INTO certifications (name, issuer, acquired_date, expiry_date, score, memo)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING ${columns}`,
-      [input.name, input.issuer, input.acquiredDate, input.expiryDate, input.score, input.memo],
-    );
-    res.status(201).json({ certification: rows[0] });
-  });
-
-  app.put('/api/certifications/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'certification');
-    const input = certificationInput.parse(req.body);
-    // A row copied from Cert Manager takes the update only when its imported fields are unchanged (the browser sends
-    // the whole form, so a notes-only edit passes). Otherwise nothing is updated and the check below tells why.
-    const { rows } = await pool.query<CertificationRow>(
-      `UPDATE certifications
-       SET name = $2, issuer = $3, acquired_date = $4, expiry_date = $5, score = $6, memo = $7,
-           updated_at = now()
-       WHERE id = $1
-         AND (cert_manager_id IS NULL
-              OR (name, issuer, acquired_date, expiry_date, score)
-                 IS NOT DISTINCT FROM ($2::text, $3::text, $4::date, $5::date, $6::text))
-       RETURNING ${columns}`,
-      [id, input.name, input.issuer, input.acquiredDate, input.expiryDate, input.score, input.memo],
-    );
-    if (rows.length === 0) {
-      const { rowCount } = await pool.query('SELECT 1 FROM certifications WHERE id = $1', [id]);
-      if (rowCount === 0) throw notFoundError();
-      throw new HttpError(
-        400,
-        'This certification comes from Cert Manager. Only the notes can be changed here',
-      );
-    }
-    res.json({ certification: rows[0] });
-  });
-
-  app.delete('/api/certifications/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'certification');
-    const { rowCount } = await pool.query('DELETE FROM certifications WHERE id = $1', [id]);
-    if (rowCount === 0) throw notFoundError();
-    res.status(204).end();
   });
 }

@@ -25,6 +25,12 @@ export function defineEntity<Input extends object>(config: {
   fields: { [K in keyof Input & string]: Field };
   /** The UPDATE sets `updated_at = now()` (every table has it except the join tables). Default true. */
   touchUpdatedAt?: boolean;
+  /** Columns that are read but never written, as full SELECT expressions (`cert_manager_id AS "certManagerId"`). */
+  readOnlyColumns?: string[];
+  /** Extra condition for the UPDATE (after `WHERE id = $1`); it may use the field placeholders `$2...` in field order. */
+  updateWhere?: string;
+  /** The error to throw when the UPDATE changed no row. Default: 404. Lets a refused update say why. */
+  whenUpdateMissed?: (db: Db, id: number) => Promise<Error>;
 }) {
   const { table, label } = config;
   const entries = Object.entries<Field>(config.fields);
@@ -38,6 +44,7 @@ export function defineEntity<Input extends object>(config: {
       if (typeof field !== 'string') return `${column}::float8 AS "${key}"`;
       return column === key ? column : `${column} AS "${key}"`;
     }),
+    ...(config.readOnlyColumns ?? []),
   ].join(', ');
 
   const values = (input: Input) => keyList.map((key) => input[key]);
@@ -74,10 +81,11 @@ export function defineEntity<Input extends object>(config: {
       const sets = entries.map(([, field], index) => `${columnOf(field)} = $${String(index + 2)}`);
       if (config.touchUpdatedAt !== false) sets.push('updated_at = now()');
       const { rows } = await db.query<Row<Input>>(
-        `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $1 RETURNING ${columns}`,
+        `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $1${config.updateWhere ? ` AND ${config.updateWhere}` : ''} RETURNING ${columns}`,
         [id, ...values(input)],
       );
-      if (!rows[0]) throw notFound();
+      if (!rows[0])
+        throw config.whenUpdateMissed ? await config.whenUpdateMissed(db, id) : notFound();
       return rows[0];
     },
     async remove(db: Db, id: number) {

@@ -132,3 +132,23 @@ test('a duplicate skill name is a 409 on create and update, and one skill carrie
     assert.deepEqual(one.data.skill, { ...skill, projects: [], usedMonths: 0 });
   });
 });
+
+test('read-only columns are selected but never written, and a refused update says why', async () => {
+  const guarded = defineEntity<{ name: string }>({
+    table: 'guarded',
+    label: 'Guarded',
+    fields: { name: 'name' },
+    readOnlyColumns: ['source_id AS "sourceId"'],
+    updateWhere: 'source_id IS NULL',
+    whenUpdateMissed: (_db, id) => Promise.resolve(new Error(`row ${String(id)} is locked`)),
+  });
+  assert.equal(guarded.columns, 'id, name, source_id AS "sourceId"');
+
+  const insert = recordingDb([{ id: 1 }]);
+  await guarded.insert(insert.db, { name: 'x' });
+  assert.ok(insert.calls[0]?.sql.startsWith('INSERT INTO guarded (name) VALUES ($1)'));
+
+  const update = recordingDb([], 0);
+  await assert.rejects(guarded.update(update.db, 9, { name: 'x' }), /row 9 is locked/);
+  assert.ok(update.calls[0]?.sql.includes('WHERE id = $1 AND source_id IS NULL RETURNING'));
+});
