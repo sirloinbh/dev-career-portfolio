@@ -39,7 +39,7 @@ export function useListQuery<Row>(list: ListQuery<Row>, options: { enabled?: boo
 const summaryPaths = ['/api/dashboard', '/api/search'];
 
 /** True for a cached read that shows data from other lists, which a write to any list can change (#358). */
-export function isSummaryKey(queryKey: readonly unknown[]) {
+function isSummaryKey(queryKey: readonly unknown[]) {
   const first = queryKey[0];
   return (
     typeof first === 'string' &&
