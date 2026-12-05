@@ -95,7 +95,13 @@ function Insights({
         <KpiCard
           label="Work experience"
           value={experience ? monthsText(experience.workMonths) : '–'}
-          note={experience ? `Internships: ${monthsText(experience.internMonths)}` : 'Loading'}
+          note={
+            experience
+              ? `Internships: ${monthsText(experience.internMonths)}`
+              : careers.isError
+                ? 'Not available'
+                : 'Loading'
+          }
           to={paths.careers}
         />
       </DashboardGrid>
@@ -108,7 +114,7 @@ function Insights({
               slices={statusSlices(rows)}
             />
           ) : (
-            emptyText('Loading')
+            emptyText(applications.query.isError ? 'Not available' : 'Loading')
           )}
         </Block>
         <Block title="Skills">
@@ -146,7 +152,7 @@ function Insights({
               )}
             </div>
           ) : (
-            emptyText('Loading')
+            emptyText(skills.query.isError ? 'Not available' : 'Loading')
           )}
         </Block>
       </DashboardGrid>
