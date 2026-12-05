@@ -393,7 +393,8 @@ test(
       await pool.query(
         `TRUNCATE ${dataTables.map((table) => table.name).join(', ')} RESTART IDENTITY`,
       );
-      assert.equal((await call('/api/data/import', { method: 'POST', body: before })).status, 200);
+      const restored = await call('/api/data/import', { method: 'POST', body: before });
+      assert.equal(restored.status, 200, JSON.stringify(restored.data));
       assert.deepEqual((await exportAll(call)).tables, before.tables);
     });
   },
