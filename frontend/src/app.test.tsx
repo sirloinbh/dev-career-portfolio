@@ -244,3 +244,35 @@ test('add and edit pages keep the tab bar and mark their own tab', async () => {
     unmount();
   }
 });
+
+test('the phone bottom bar has four tabs and a More sheet with the other pages (#363)', async () => {
+  health({ today: '2026-10-26' });
+  window.history.replaceState(null, '', '/');
+  render(<App />);
+  const bar = screen.getByRole('navigation', { name: 'Quick menu' });
+  expect(
+    within(bar)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Today', 'Profile', 'Letters', 'Resume']);
+  fireEvent.click(within(bar).getByRole('button', { name: 'More' }));
+  const more = await screen.findByRole('navigation', { name: 'More pages' });
+  expect(
+    within(more)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Timeline', 'Share', 'Branding', 'Dashboard', 'Level', 'Settings']);
+  fireEvent.click(within(more).getByRole('link', { name: 'Settings' }));
+  expect(window.location.pathname).toBe('/settings');
+});
+
+test('the Profile tab stays marked on a Profile area page (#363)', () => {
+  health({ today: '2026-10-26' });
+  window.history.replaceState(null, '', '/skills');
+  render(<App />);
+  const bar = screen.getByRole('navigation', { name: 'Quick menu' });
+  expect(within(bar).getByRole('link', { name: 'Profile' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});

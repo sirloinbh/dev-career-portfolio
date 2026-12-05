@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
@@ -40,6 +40,45 @@ const summary: Dashboard = {
   ],
 };
 
+const applications = [
+  {
+    id: 1,
+    companyName: '구름데이터',
+    position: null,
+    postingUrl: null,
+    deadline: '2026-11-18',
+    status: 'drafting',
+    memo: null,
+  },
+  {
+    id: 2,
+    companyName: '바다물류',
+    position: null,
+    postingUrl: null,
+    deadline: null,
+    status: 'first_interview',
+    memo: null,
+  },
+  {
+    id: 3,
+    companyName: '산업체',
+    position: null,
+    postingUrl: null,
+    deadline: null,
+    status: 'rejected',
+    memo: null,
+  },
+];
+const skills = ['TypeScript', 'SQL', 'Docker'].map((name, i) => ({
+  id: i + 1,
+  name,
+  category: i === 0 ? 'language' : 'tool',
+  proficiency: 5 - i,
+  memo: null,
+  projects: [],
+  usedMonths: 12 * (3 - i),
+}));
+
 function serve(body: Dashboard | 'offline') {
   vi.stubGlobal(
     'fetch',
@@ -47,6 +86,23 @@ function serve(body: Dashboard | 'offline') {
       const request = parseRequest(input, init);
       if (request.method === 'GET' && request.path === '/api/health') {
         return Promise.resolve(new Response(JSON.stringify({ today: '2026-11-16' })));
+      }
+      if (request.method === 'GET' && request.path === '/api/applications') {
+        return Promise.resolve(new Response(JSON.stringify({ applications })));
+      }
+      if (request.method === 'GET' && request.path === '/api/skills') {
+        return Promise.resolve(new Response(JSON.stringify({ skills })));
+      }
+      if (request.method === 'GET' && request.path === '/api/careers') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              careers: [],
+              today: '2026-11-16',
+              experience: { workMonths: 40, internMonths: 6 },
+            }),
+          ),
+        );
       }
       if (request.method !== 'GET' || request.path !== '/api/dashboard')
         return unexpectedRequest(request);
@@ -121,4 +177,29 @@ test('a failed load is announced', async () => {
   expect(
     await screen.findByText(/reach|fetch/i, { selector: '[role="alert"]' }),
   ).toBeInTheDocument();
+});
+
+test('KPI cards, the status donut and the skill charts summarize the other lists', async () => {
+  serve(summary);
+  const kpis = await screen.findByRole('group', { name: 'Key numbers' });
+  const active = await within(kpis).findByRole('link', { name: /Active applications\s*2\s*open/ });
+  expect(active).toHaveAttribute('href', '/applications');
+  expect(within(kpis).getByRole('link', { name: /Deadlines\s*1\s*in 7 days/ })).toHaveAttribute(
+    'href',
+    '/applications',
+  );
+  expect(
+    await within(kpis).findByRole('link', { name: /Work experience\s*3 years 4 months/ }),
+  ).toHaveAttribute('href', '/careers');
+
+  const donut = await screen.findByRole('figure', { name: 'Applications by status' });
+  expect(within(donut).getByRole('row', { name: /Drafting\s*1/ })).toBeInTheDocument();
+  expect(within(donut).getByRole('row', { name: /Rejected\s*1/ })).toBeInTheDocument();
+
+  expect(
+    await screen.findByRole('figure', { name: 'Average proficiency by category (1 to 5)' }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: 'Top skills' }));
+  const radar = screen.getByRole('figure', { name: 'Proficiency of the top skills' });
+  expect(within(radar).getByRole('row', { name: /TypeScript\s*5/ })).toBeInTheDocument();
 });

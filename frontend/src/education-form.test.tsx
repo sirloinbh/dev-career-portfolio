@@ -173,16 +173,15 @@ test('the server message is shown under the field it is about, and focus moves t
   expect(window.location.pathname).toBe('/educations/new');
 });
 
-test('a half-typed graduation date is sent as text the server refuses, not as no date', async () => {
+test('a half-typed graduation date is sent as typed so the server refuses it', async () => {
   const api = fakeApi([]);
   open('/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
-  // A browser reads an unfinished date ("2019-02-__") as '' and flags it as bad input.
-  Object.defineProperty(field('Graduation date'), 'validity', { value: { badInput: true } });
+  type('Graduation date', '2019-02-');
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(api.calls.some((call) => call.method === 'POST')).toBe(true));
   expect(api.calls.find((call) => call.method === 'POST')?.body).toMatchObject({
-    endDate: 'incomplete',
+    endDate: '2019-02-',
   });
 });
 
@@ -190,8 +189,7 @@ test('choosing Enrolled drops a half-typed graduation date instead of sending it
   const api = fakeApi([]);
   open('/educations/new');
   await screen.findByRole('heading', { level: 1, name: 'Add education' });
-  // A disabled date input still reports its unfinished parts as bad input.
-  Object.defineProperty(field('Graduation date'), 'validity', { value: { badInput: true } });
+  type('Graduation date', '2019-02-');
   fireEvent.change(field('Status'), { target: { value: 'enrolled' } });
   expect(field('Graduation date')).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
