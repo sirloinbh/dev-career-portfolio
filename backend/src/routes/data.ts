@@ -115,7 +115,20 @@ const importBatchSize = 500;
 
 /** Writes one chunk and waits for the socket to drain, so a slow client never makes the server buffer the file. */
 async function write(res: Response, chunk: string) {
-  if (!res.write(chunk)) await once(res, 'drain');
+  if (res.write(chunk)) return;
+  // A client that leaves never drains, so stop waiting when the connection closes and end the export.
+  const ac = new AbortController();
+  const closed = once(res, 'close', { signal: ac.signal }).then(() => {
+    throw new Error('The client closed the connection during the export');
+  });
+  try {
+    const drained = once(res, 'drain', { signal: ac.signal });
+    drained.catch(() => undefined); // an AbortError after the close wins the race is not an error
+    await Promise.race([drained, closed]);
+  } finally {
+    ac.abort();
+    closed.catch(() => undefined);
+  }
 }
 
 /**
