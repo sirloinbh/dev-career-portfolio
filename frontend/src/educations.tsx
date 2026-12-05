@@ -9,6 +9,7 @@ import { Combobox } from './components/ui/combobox';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { Textarea } from './components/ui/textarea';
 import {
   degreeLabels,
   degrees,
@@ -286,18 +287,17 @@ function EducationFields({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={fieldId('memo')}>Notes</Label>
-        <textarea
+        <Textarea
           id={fieldId('memo')}
           rows={4}
-          maxLength={2000}
-          className={cn(controlClass, 'min-h-24 py-2')}
+          limit={2000}
           value={form.memo}
           onChange={(e) => set('memo')(e.target.value)}
           {...describe('memo')}
         />
         {errorFor('memo')}
       </div>
-      {actions({ submitLabel, cancelTo })}
+      {actions({ submitLabel, cancelTo, sticky: true })}
     </form>
   );
 }

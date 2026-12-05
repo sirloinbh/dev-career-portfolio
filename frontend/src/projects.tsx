@@ -10,6 +10,7 @@ import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Label } from './components/ui/label';
+import { Textarea } from './components/ui/textarea';
 import { isValidId } from './entity-id';
 import { controlClass } from './form-fields';
 import { useServerForm } from './form-state';
@@ -253,11 +254,10 @@ function ProjectFields({
   const longField = (field: TextField, label: string, maxLength: number) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={fieldId(field)}>{label}</Label>
-      <textarea
+      <Textarea
         id={fieldId(field)}
         rows={maxLength > 500 ? 4 : 2}
-        maxLength={maxLength}
-        className={cn(controlClass, maxLength > 500 ? 'min-h-24 py-2' : 'min-h-16 py-2')}
+        limit={maxLength}
         value={form[field]}
         onChange={(e) => set(field)(e.target.value)}
         {...describe(field)}
@@ -343,7 +343,7 @@ function ProjectFields({
         maxLength: 500,
         type: 'url',
       })}
-      {actions({ submitLabel, cancelTo })}
+      {actions({ submitLabel, cancelTo, sticky: true })}
     </form>
   );
 }

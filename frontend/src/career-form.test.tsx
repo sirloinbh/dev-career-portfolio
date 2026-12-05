@@ -301,3 +301,26 @@ test('form values become the API input and back', () => {
     achievements: '',
   });
 });
+
+test('the long fields show a live character counter, and text past the limit is flagged before saving', async () => {
+  fakeApi([]);
+  open('/careers/new');
+  await screen.findByRole('heading', { level: 1, name: 'Add career' });
+  expect(field('Duties')).toHaveAccessibleDescription(expect.stringContaining('0/2000'));
+  type('Duties', 'a'.repeat(2003));
+  expect(field('Duties')).toHaveAttribute('aria-invalid', 'true');
+  expect(field('Duties')).toHaveAccessibleDescription(expect.stringContaining('3 over the limit'));
+  type('Duties', 'abc');
+  expect(field('Duties')).not.toHaveAttribute('aria-invalid');
+});
+
+test('Save and Cancel sit in a bar that stays at the bottom of the screen', async () => {
+  fakeApi([]);
+  open('/careers/new');
+  await screen.findByRole('heading', { level: 1, name: 'Add career' });
+  const bar = screen
+    .getByRole('button', { name: 'Add' })
+    .closest('[data-slot="sticky-action-bar"]');
+  expect(bar).not.toBeNull();
+  expect(within(bar as HTMLElement).getByRole('link', { name: 'Cancel' })).toBeInTheDocument();
+});
