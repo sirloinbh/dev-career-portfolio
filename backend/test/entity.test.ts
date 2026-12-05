@@ -104,3 +104,31 @@ test('a list route can add fields to its answer (careers add the experience tota
     assert.ok('experience' in data);
   });
 });
+
+test('a duplicate skill name is a 409 on create and update, and one skill carries its projects', async () => {
+  const taken = Object.assign(new Error('duplicate'), {
+    code: '23505',
+    constraint: 'skills_name_unique',
+  });
+  const skill = { id: 4, name: 'TypeScript', category: 'language', proficiency: 4, memo: '' };
+  const pool = {
+    query: async (sql: string) => {
+      if (sql.startsWith('INSERT') || sql.startsWith('UPDATE')) throw taken;
+      if (sql.includes('FROM project_skills')) return { rows: [], rowCount: 0 };
+      return { rows: [skill], rowCount: 1 };
+    },
+  } as unknown as Pool;
+  await withApi(pool, async (call) => {
+    const body = { name: 'TypeScript', category: 'language', proficiency: 4, memo: '' };
+    for (const [path, method] of [
+      ['/api/skills', 'POST'],
+      ['/api/skills/4', 'PUT'],
+    ] as const) {
+      const { status, data } = await call(path, { method, body });
+      assert.equal(status, 409);
+      assert.equal(data.error, 'This skill is already registered');
+    }
+    const one = await call('/api/skills/4');
+    assert.deepEqual(one.data.skill, { ...skill, projects: [], usedMonths: 0 });
+  });
+});

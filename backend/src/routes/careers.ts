@@ -66,7 +66,8 @@ export function registerCareerRoutes(app: Express, pool: Pool) {
     plural: 'careers',
     order: listOrder,
     // The totals come with the list (#355), so the screen never works them out with the device date.
-    listBody: (careers) => {
+    list: async (db) => {
+      const careers = await listCareers(db);
       const today = serviceDate();
       return { careers, today, experience: experienceOf(careers, today) };
     },

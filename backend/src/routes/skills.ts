@@ -2,7 +2,8 @@ import type { Express } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { HttpError, parseId, serviceDate } from '../standard/http.js';
+import { defineEntity, registerEntityRoutes, type Row } from '../entity.js';
+import { HttpError, serviceDate } from '../standard/http.js';
 import { usedMonths } from '../usage-period.js';
 import { objectBodyError, oneOfError, optionalText, requiredText } from './shared.js';
 
@@ -34,11 +35,11 @@ export const skillInput = z.object(
   objectBodyError,
 );
 
-type SkillRow = { id: number } & Record<string, unknown>;
-
-const columns = 'id, name, category, proficiency, memo';
-
-const notFoundError = () => new HttpError(404, 'Skill not found');
+const skill = defineEntity<z.output<typeof skillInput>>({
+  table: 'skills',
+  label: 'Skill',
+  fields: { name: 'name', category: 'category', proficiency: 'proficiency', memo: 'memo' },
+});
 
 /** The unique index on lower(name) refused the row: the name is taken, whatever its case. */
 async function refuseDuplicateName<T>(query: Promise<T>) {
@@ -61,8 +62,8 @@ export async function listSkills(db: Db, limit?: number) {
   // the name order the same on every database locale: Latin letters first, then Korean alphabetical order.
   const params: unknown[] = [categories];
   if (limit !== undefined) params.push(limit);
-  const { rows } = await db.query<SkillRow>(
-    `SELECT ${columns} FROM skills
+  const { rows } = await db.query<Row<z.output<typeof skillInput>>>(
+    `SELECT ${skill.columns} FROM skills
      ORDER BY array_position($1::text[], category), proficiency DESC, lower(name) COLLATE "C"${limit === undefined ? '' : ' LIMIT $2'}`,
     params,
   );
@@ -91,61 +92,23 @@ async function listSkillsWithUsage(db: Db, today: string) {
 }
 
 export function registerSkillRoutes(app: Express, pool: Pool) {
-  app.get('/api/skills', async (_req, res) => {
-    res.json({ skills: await listSkillsWithUsage(pool, serviceDate()) });
-  });
-
-  // One skill in the shape of a list row: the projects that used it and how many whole months they cover.
-  app.get('/api/skills/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'skill');
-    const { rows } = await pool.query<SkillRow>(`SELECT ${columns} FROM skills WHERE id = $1`, [
-      id,
-    ]);
-    if (rows.length === 0) throw notFoundError();
-    const used = await pool.query<UsedIn>(
-      `SELECT p.id, p.name, p.start_date AS "startDate", p.end_date AS "endDate"
-       FROM project_skills ps JOIN projects p ON p.id = ps.project_id
-       WHERE ps.skill_id = $1 ORDER BY p.start_date DESC, p.id DESC`,
-      [id],
-    );
-    res.json({
-      skill: { ...rows[0], projects: used.rows, usedMonths: usedMonths(used.rows, serviceDate()) },
-    });
-  });
-
-  app.post('/api/skills', async (req, res) => {
-    const input = skillInput.parse(req.body);
-    const { rows } = await refuseDuplicateName(
-      pool.query<SkillRow>(
-        `INSERT INTO skills (name, category, proficiency, memo)
-         VALUES ($1, $2, $3, $4)
-         RETURNING ${columns}`,
-        [input.name, input.category, input.proficiency, input.memo],
-      ),
-    );
-    res.status(201).json({ skill: rows[0] });
-  });
-
-  app.put('/api/skills/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'skill');
-    const input = skillInput.parse(req.body);
-    const { rows } = await refuseDuplicateName(
-      pool.query<SkillRow>(
-        `UPDATE skills
-         SET name = $2, category = $3, proficiency = $4, memo = $5, updated_at = now()
-         WHERE id = $1
-         RETURNING ${columns}`,
-        [id, input.name, input.category, input.proficiency, input.memo],
-      ),
-    );
-    if (rows.length === 0) throw notFoundError();
-    res.json({ skill: rows[0] });
-  });
-
-  app.delete('/api/skills/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'skill');
-    const { rowCount } = await pool.query('DELETE FROM skills WHERE id = $1', [id]);
-    if (rowCount === 0) throw notFoundError();
-    res.status(204).end();
+  registerEntityRoutes(app, pool, {
+    entity: skill,
+    input: skillInput,
+    singular: 'skill',
+    plural: 'skills',
+    order: 'id',
+    list: async (db) => ({ skills: await listSkillsWithUsage(db, serviceDate()) }),
+    // One skill in the shape of a list row: the projects that used it and how many whole months they cover.
+    one: async (row, db) => {
+      const used = await db.query<UsedIn>(
+        `SELECT p.id, p.name, p.start_date AS "startDate", p.end_date AS "endDate"
+         FROM project_skills ps JOIN projects p ON p.id = ps.project_id
+         WHERE ps.skill_id = $1 ORDER BY p.start_date DESC, p.id DESC`,
+        [row.id],
+      );
+      return { ...row, projects: used.rows, usedMonths: usedMonths(used.rows, serviceDate()) };
+    },
+    guardWrite: refuseDuplicateName,
   });
 }

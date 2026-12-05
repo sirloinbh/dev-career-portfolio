@@ -102,26 +102,31 @@ export function registerEntityRoutes<Input extends object>(
     singular: string;
     plural: string;
     order: string;
-    /** A list answer with more than `{ <plural>: rows }` (careers add the experience totals). */
-    listBody?: (rows: Row<Input>[]) => object;
+    /** Replaces the list answer `{ <plural>: rows }` (careers add the experience totals, skills their projects). */
+    list?: (db: Pool) => Promise<object>;
+    /** Replaces the single answer `{ <singular>: row }` of `GET /:id`; `row` is already loaded (404 handled). */
+    one?: (row: Row<Input>, db: Pool) => Promise<unknown>;
+    /** Wraps the INSERT and UPDATE, to turn a database refusal into a clearer error (skills: duplicate name). */
+    guardWrite?: <T>(work: Promise<T>) => Promise<T>;
   },
 ) {
-  const { entity, input, singular, plural, order, listBody } = config;
+  const { entity, input, singular, plural, order } = config;
+  const guard = config.guardWrite ?? (<T>(work: Promise<T>) => work);
   const base = `/api/${plural}`;
 
   app.get(base, async (_req, res) => {
-    const rows = await entity.list(pool, order);
-    res.json(listBody ? listBody(rows) : { [plural]: rows });
+    res.json(config.list ? await config.list(pool) : { [plural]: await entity.list(pool, order) });
   });
   app.get(`${base}/:id`, async (req, res) => {
-    res.json({ [singular]: await entity.get(pool, parseId(req.params.id, singular)) });
+    const row = await entity.get(pool, parseId(req.params.id, singular));
+    res.json({ [singular]: config.one ? await config.one(row, pool) : row });
   });
   app.post(base, async (req, res) => {
-    res.status(201).json({ [singular]: await entity.insert(pool, input.parse(req.body)) });
+    res.status(201).json({ [singular]: await guard(entity.insert(pool, input.parse(req.body))) });
   });
   app.put(`${base}/:id`, async (req, res) => {
     const id = parseId(req.params.id, singular);
-    res.json({ [singular]: await entity.update(pool, id, input.parse(req.body)) });
+    res.json({ [singular]: await guard(entity.update(pool, id, input.parse(req.body))) });
   });
   app.delete(`${base}/:id`, async (req, res) => {
     await entity.remove(pool, parseId(req.params.id, singular));
