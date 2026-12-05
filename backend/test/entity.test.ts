@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { Pool } from 'pg';
+
+import { defineEntity } from '../src/entity.js';
+
+type Input = { name: string; startDate: string; score: number | null };
+
+const thing = defineEntity<Input>({
+  table: 'things',
+  label: 'Thing',
+  fields: { name: 'name', startDate: 'start_date', score: { column: 'score', number: true } },
+});
+
+function recordingDb(rows: unknown[] = [], rowCount = rows.length) {
+  const calls: { sql: string; values: unknown[] }[] = [];
+  const db = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql: sql.replace(/\s+/g, ' '), values });
+      return { rows, rowCount };
+    },
+  } as unknown as Pool;
+  return { db, calls };
+}
+
+const input: Input = { name: 'a', startDate: '2026-01-02', score: 3.5 };
+
+test('the SELECT list, INSERT and UPDATE all come from the one field map', async () => {
+  assert.equal(thing.columns, 'id, name, start_date AS "startDate", score::float8 AS "score"');
+
+  const insert = recordingDb([{ id: 1 }]);
+  await thing.insert(insert.db, input);
+  assert.deepEqual(insert.calls, [
+    {
+      sql: `INSERT INTO things (name, start_date, score) VALUES ($1, $2, $3) RETURNING ${thing.columns}`,
+      values: ['a', '2026-01-02', 3.5],
+    },
+  ]);
+
+  const update = recordingDb([{ id: 7 }]);
+  await thing.update(update.db, 7, input);
+  assert.deepEqual(update.calls, [
+    {
+      sql: `UPDATE things SET name = $2, start_date = $3, score = $4, updated_at = now() WHERE id = $1 RETURNING ${thing.columns}`,
+      values: [7, 'a', '2026-01-02', 3.5],
+    },
+  ]);
+});
+
+test('a table without updated_at leaves it out of the UPDATE', async () => {
+  const plain = defineEntity<{ name: string }>({
+    table: 'plain',
+    label: 'Plain',
+    fields: { name: 'name' },
+    touchUpdatedAt: false,
+  });
+  const { db, calls } = recordingDb([{ id: 1 }]);
+  await plain.update(db, 1, { name: 'x' });
+  assert.equal(calls[0]?.sql.includes('updated_at'), false);
+});
+
+test('list, get, update and remove answer 404 in English when nothing matches', async () => {
+  const empty = recordingDb([], 0);
+  await assert.rejects(thing.get(empty.db, 1), { status: 404, message: 'Thing not found' });
+  await assert.rejects(thing.update(empty.db, 1, input), { status: 404 });
+  await assert.rejects(thing.remove(empty.db, 1), { status: 404 });
+  assert.deepEqual(await thing.list(empty.db, 'id'), []);
+});
+
+test('list adds a LIMIT only when one is given', async () => {
+  const bounded = recordingDb();
+  await thing.list(bounded.db, 'id DESC', 5);
+  assert.deepEqual(bounded.calls[0]?.values, [5]);
+  assert.ok(bounded.calls[0]?.sql.endsWith('ORDER BY id DESC LIMIT $1'));
+
+  const all = recordingDb();
+  await thing.list(all.db, 'id DESC');
+  assert.deepEqual(all.calls[0]?.values, []);
+  assert.ok(all.calls[0]?.sql.endsWith('ORDER BY id DESC'));
+});
