@@ -1,24 +1,40 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 
+import { applicationList } from './application-data';
+import type { Experience } from './career-data';
+import { BarChart } from './components/chart/chart';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
+import { SegmentedControl } from './components/ui/segmented-control';
 import { SkeletonList } from './components/ui/skeleton';
 import {
+  activeApplications,
   type Dashboard,
   type DashboardSection,
   dashboardSections,
   dateWithCountdown,
+  deadlinesWithin,
   itemCountText,
   sectionLabels,
+  skillCategoryStats,
+  statusSlices,
+  topSkills,
 } from './dashboard-data';
+import { monthsText } from './experience';
 import { type Health, healthText } from './health';
 import { formatDate, serviceToday } from './lib/format';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiQuery } from './lib/query';
+import { useListQuery } from './list-query';
 import { daysUntil } from './service-date';
+import { maxProficiency, skillList } from './skill-data';
+import { DashboardGrid } from './ui-local/dashboard-layout';
+import { DonutChart } from './ui-local/donut-chart';
+import { KpiCard } from './ui-local/kpi-card';
+import { RadarChart } from './ui-local/radar-chart';
 
 export type DashboardPaths = Record<DashboardSection, string>;
 
@@ -37,6 +53,112 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const emptyText = (text: string) => <p className="text-body-sm text-muted-foreground">{text}</p>;
+
+/** Key numbers, the status donut and the skill charts (#366). Each part waits for its own list and says so if it fails. */
+function Insights({
+  paths,
+  today,
+  deadlineDays,
+}: {
+  paths: DashboardPaths;
+  today: string;
+  deadlineDays: number;
+}) {
+  const applications = useListQuery(applicationList);
+  const skills = useListQuery(skillList);
+  const careers = useApiQuery<{ experience: Experience }>(apiKey('/api/careers'), '/api/careers');
+  const [skillView, setSkillView] = useState<'bars' | 'radar'>('bars');
+  const rows = applications.rows;
+  const skillRows = skills.rows;
+  const experience = careers.data?.experience;
+  const stats = skillRows ? skillCategoryStats(skillRows) : [];
+  const top = skillRows ? topSkills(skillRows, 6) : [];
+  const failed = [applications.query, skills.query, careers].some((q) => q.isError);
+  return (
+    <>
+      <Notice notice={noticeOf(failed ? 'Some charts could not be loaded.' : null)} />
+      <DashboardGrid kind="kpi" label="Key numbers">
+        <KpiCard
+          label="Active applications"
+          value={rows ? String(activeApplications(rows).length) : '–'}
+          unit="open"
+          note="Everything except rejected or withdrawn"
+          to={paths.applications}
+        />
+        <KpiCard
+          label="Deadlines"
+          value={rows ? String(deadlinesWithin(rows, today, deadlineDays).length) : '–'}
+          unit={`in ${String(deadlineDays)} days`}
+          note="Drafts due soon"
+          to={paths.applications}
+        />
+        <KpiCard
+          label="Work experience"
+          value={experience ? monthsText(experience.workMonths) : '–'}
+          note={
+            experience
+              ? `Internships: ${monthsText(experience.internMonths)}`
+              : careers.isError
+                ? 'Not available'
+                : 'Loading'
+          }
+          to={paths.careers}
+        />
+      </DashboardGrid>
+      <DashboardGrid kind="panels">
+        <Block title="Applications by status">
+          {rows ? (
+            <DonutChart
+              title="Applications by status"
+              valueLabel="Applications"
+              slices={statusSlices(rows)}
+            />
+          ) : (
+            emptyText(applications.query.isError ? 'Not available' : 'Loading')
+          )}
+        </Block>
+        <Block title="Skills">
+          {skillRows ? (
+            <div className="flex flex-col gap-3">
+              <SegmentedControl
+                label="Skill chart"
+                value={skillView}
+                onValueChange={setSkillView}
+                options={[
+                  { value: 'bars', label: 'By category' },
+                  { value: 'radar', label: 'Top skills' },
+                ]}
+              />
+              {skillView === 'bars' ? (
+                <>
+                  <BarChart
+                    title="Average proficiency by category (1 to 5)"
+                    valueLabel="Proficiency"
+                    data={stats.map((s) => ({ label: s.label, value: s.proficiency }))}
+                  />
+                  <BarChart
+                    title="Average months used by category"
+                    valueLabel="Months"
+                    data={stats.map((s) => ({ label: s.label, value: s.usedMonths }))}
+                  />
+                </>
+              ) : (
+                <RadarChart
+                  title="Proficiency of the top skills"
+                  valueLabel="Proficiency"
+                  max={maxProficiency}
+                  data={top.map((s) => ({ label: s.name, value: s.proficiency }))}
+                />
+              )}
+            </div>
+          ) : (
+            emptyText(skills.query.isError ? 'Not available' : 'Loading')
+          )}
+        </Block>
+      </DashboardGrid>
+    </>
+  );
+}
 
 export function DashboardScreen({ paths, health }: { paths: DashboardPaths; health: Health }) {
   const query = useApiQuery<Dashboard>(apiKey('/api/dashboard'), '/api/dashboard');
@@ -58,6 +180,7 @@ export function DashboardScreen({ paths, health }: { paths: DashboardPaths; heal
       <Notice notice={noticeOf(query.isError ? query.error.message : null)} />
       {data ? (
         <>
+          <Insights paths={paths} today={data.today} deadlineDays={7} />
           <ul
             aria-label="Items per section"
             className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6"
