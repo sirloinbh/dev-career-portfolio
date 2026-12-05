@@ -8,32 +8,27 @@ import {
 } from './application-data';
 import { Badge } from './components/ui/badge';
 import { SkeletonList } from './components/ui/skeleton';
-import { formatDate } from './lib/format';
 import { errorText } from './lib/use-notice';
+import { Timeline } from './ui-local/timeline';
 
 // The stage changes of one application (#229), oldest first. Read-only: a change is made by editing the
-// application and choosing another status.
+// application and choosing another status, or with Move to on the Cover letters screen.
 
-function ChangeRow({ change }: { change: StatusChange }) {
+function ChangeText({ change }: { change: StatusChange }) {
   return (
-    <li className="flex flex-col gap-1 py-2 text-body-sm sm:flex-row sm:items-center sm:gap-3">
-      <time dateTime={change.date} className="shrink-0 text-muted-foreground sm:w-40">
-        {formatDate(change.date)}
-      </time>
-      <span className="flex flex-wrap items-center gap-2">
-        {change.fromStatus ? (
-          <>
-            <Badge variant="outline">{applicationStatusLabels[change.fromStatus]}</Badge>
-            <ArrowRight aria-label="changed to" className="size-4 text-muted-foreground" />
-          </>
-        ) : (
-          <span className="text-muted-foreground">Started as</span>
-        )}
-        <Badge variant={applicationStatusVariant[change.status]}>
-          {applicationStatusLabels[change.status]}
-        </Badge>
-      </span>
-    </li>
+    <span className="flex flex-wrap items-center gap-2">
+      {change.fromStatus ? (
+        <>
+          <Badge variant="outline">{applicationStatusLabels[change.fromStatus]}</Badge>
+          <ArrowRight aria-label="changed to" className="size-4 text-muted-foreground" />
+        </>
+      ) : (
+        <span className="text-muted-foreground">Started as</span>
+      )}
+      <Badge variant={applicationStatusVariant[change.status]}>
+        {applicationStatusLabels[change.status]}
+      </Badge>
+    </span>
   );
 }
 
@@ -57,14 +52,14 @@ export function StatusHistory({
         </p>
       ) : null}
       {history.data ? (
-        <ol
-          aria-label="Status changes"
-          className="flex max-w-xl flex-col divide-y rounded-xl border bg-card px-4 text-card-foreground shadow-sm"
-        >
-          {history.data.history.map((change) => (
-            <ChangeRow key={change.id} change={change} />
-          ))}
-        </ol>
+        <Timeline
+          label="Status changes"
+          entries={history.data.history.map((change) => ({
+            key: change.id,
+            date: change.date,
+            content: <ChangeText change={change} />,
+          }))}
+        />
       ) : null}
     </section>
   );
