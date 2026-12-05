@@ -140,6 +140,7 @@ function open(path: string) {
 
 const field = (name: string) => screen.getByLabelText(name);
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const toggleOngoing = () => fireEvent.click(screen.getByRole('switch', { name: 'Ongoing' }));
 const postBody = (api: { calls: Call[] }) => api.calls.find((call) => call.method === 'POST')?.body;
 
 test('a new project with no end date is sent as running and listed as Ongoing', async () => {
@@ -204,16 +205,16 @@ test('the server message is shown under the field it is about, and focus moves t
   expect(window.location.pathname).toBe('/projects/new');
 });
 
-test('a half-typed end date is sent as text the server refuses, not as running', async () => {
+test('a half-typed end date is sent as typed so the server refuses it', async () => {
   const api = fakeApi([]);
   open('/projects/new');
   await screen.findByRole('heading', { level: 1, name: 'Add project' });
-  // A browser reads an unfinished date ("2023-12-__") as '' and flags it as bad input.
-  Object.defineProperty(field('End date'), 'validity', { value: { badInput: true } });
+  toggleOngoing();
+  type('End date', '2023-12-');
   api.refuseNext(validation(['endDate', 'End date must be a date in YYYY-MM-DD format']));
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(field('End date')).toHaveFocus());
-  expect(postBody(api)).toMatchObject({ endDate: 'incomplete' });
+  expect(postBody(api)).toMatchObject({ endDate: '2023-12-' });
 });
 
 test('a project is edited with its saved values filled in', async () => {
@@ -281,12 +282,12 @@ test('saving a project deleted after the form opened says it is gone', async () 
   expect(window.location.pathname).toBe('/projects/1/edit');
 });
 
-test('clearing the end date of a finished project makes it Ongoing', async () => {
+test('turning Ongoing on for a finished project clears the end date and makes it Ongoing', async () => {
   const api = fakeApi([past]);
   open('/projects/1/edit');
   await screen.findByRole('heading', { level: 1, name: 'Edit project' });
   await screen.findByRole('button', { name: 'Save' });
-  type('End date', '');
+  toggleOngoing();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   const item = await screen.findByRole('listitem', { name: '사내 위키 검색' });
   expect(api.calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ endDate: null });

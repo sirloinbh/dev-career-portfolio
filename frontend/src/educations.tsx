@@ -1,5 +1,5 @@
 import { GraduationCap } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { AttachmentSection } from './attachment-section';
@@ -28,13 +28,14 @@ import {
 } from './education-data';
 import { isValidId } from './entity-id';
 import { controlClass } from './form-fields';
-import { typedDate, useServerForm } from './form-state';
+import { useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { useKnownValues } from './list-query';
 import { educationTools } from './list-tools';
+import { DateRangePicker } from './ui-local/date-range-picker';
 
 function EducationItem({
   education,
@@ -142,7 +143,6 @@ function EducationFields({
   onSubmit: (form: EducationForm) => Promise<unknown>;
 }) {
   const [form, setForm] = useState(initial);
-  const endDateInput = useRef<HTMLInputElement>(null);
   const { fieldId, describe, errorFor, clearError, clearOnEdit, submit, actions, pending } =
     useServerForm(educationFieldOf);
   const set = (field: keyof EducationForm) => (value: string) =>
@@ -157,9 +157,7 @@ function EducationFields({
     <form
       noValidate
       onChange={clearOnEdit}
-      onSubmit={submit(() =>
-        onSubmit({ ...form, endDate: typedDate(endDateInput.current, form.endDate) }),
-      )}
+      onSubmit={submit(() => onSubmit(form))}
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
@@ -226,8 +224,6 @@ function EducationFields({
               }));
               if (enrolledNow) {
                 clearError('endDate');
-                // A half-typed date reads as '' already, so React leaves the input alone; clear it here.
-                if (endDateInput.current) endDateInput.current.value = '';
               }
             }}
             {...describe('status')}
@@ -241,32 +237,25 @@ function EducationFields({
           {errorFor('status')}
         </div>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={fieldId('startDate')}>Enrollment date</Label>
-          <Input
-            id={fieldId('startDate')}
-            type="date"
-            value={form.startDate}
-            onChange={(e) => set('startDate')(e.target.value)}
-            {...describe('startDate')}
-          />
-          {errorFor('startDate')}
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={fieldId('endDate')}>Graduation date</Label>
-          <Input
-            id={fieldId('endDate')}
-            ref={endDateInput}
-            type="date"
-            disabled={enrolled}
-            value={form.endDate}
-            onChange={(e) => set('endDate')(e.target.value)}
-            {...describe('endDate')}
-          />
-          {errorFor('endDate')}
-        </div>
-      </div>
+      <DateRangePicker
+        start={{
+          id: fieldId('startDate'),
+          label: 'Enrollment date',
+          value: form.startDate,
+          onChange: set('startDate'),
+          describe: describe('startDate'),
+          error: errorFor('startDate'),
+        }}
+        end={{
+          id: fieldId('endDate'),
+          label: 'Graduation date',
+          value: form.endDate,
+          onChange: set('endDate'),
+          describe: describe('endDate'),
+          error: errorFor('endDate'),
+        }}
+        endDisabled={enrolled}
+      />
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor={fieldId('gpa')}>GPA</Label>

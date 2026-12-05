@@ -119,6 +119,7 @@ function open(path: string) {
 
 const field = (name: string) => screen.getByLabelText(name);
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const toggleOngoing = () => fireEvent.click(screen.getByRole('switch', { name: 'Ongoing' }));
 
 test('a new career with no end date is sent as a job still held and listed as Current', async () => {
   const api = fakeApi([]);
@@ -157,6 +158,7 @@ test('the server message is shown under the field it is about, and focus moves t
   await screen.findByRole('heading', { level: 1, name: 'Add career' });
   type('Company', '한빛소프트');
   type('Start date', '2023-03-02');
+  toggleOngoing();
   type('End date', '2020-02-28');
   api.refuseNext(validation(['endDate', 'End date cannot be earlier than start date']));
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -194,12 +196,12 @@ test('a career is edited with its saved values filled in', async () => {
   expect(await screen.findByText('정산 배치 시간 단축')).toBeInTheDocument();
 });
 
-test('clearing the end date of a past job makes it Current', async () => {
+test('turning Ongoing on for a past job clears the end date and makes it Current', async () => {
   const api = fakeApi([past]);
   open('/careers/1/edit');
   await screen.findByRole('heading', { level: 1, name: 'Edit career' });
   await screen.findByRole('button', { name: 'Save' });
-  type('End date', '');
+  toggleOngoing();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   const item = await screen.findByRole('listitem', { name: '한빛소프트' });
   expect(api.calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ endDate: null });
@@ -263,19 +265,19 @@ test('a row that is already gone (404) counts as deleted', async () => {
   expect(screen.queryByText(/Could not delete/)).not.toBeInTheDocument();
 });
 
-test('a half-typed end date is sent as text the server refuses, not as a job still held', async () => {
+test('a half-typed end date is sent as typed so the server refuses it', async () => {
   const api = fakeApi([]);
   open('/careers/new');
   await screen.findByRole('heading', { level: 1, name: 'Add career' });
   type('Company', '한빛소프트');
   type('Start date', '2023-03-02');
-  // A browser reads an unfinished date ("2023-12-__") as '' and flags it as bad input.
-  Object.defineProperty(field('End date'), 'validity', { value: { badInput: true } });
+  toggleOngoing();
+  type('End date', '2023-12-');
   api.refuseNext(validation(['endDate', 'End date must be a date in YYYY-MM-DD format']));
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(field('End date')).toHaveFocus());
   expect(api.calls.find((call) => call.method === 'POST')?.body).toMatchObject({
-    endDate: 'incomplete',
+    endDate: '2023-12-',
   });
   expect(field('End date')).toHaveAccessibleDescription(
     expect.stringContaining('End date must be a date in YYYY-MM-DD format'),
