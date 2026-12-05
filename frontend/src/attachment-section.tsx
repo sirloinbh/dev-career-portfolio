@@ -15,9 +15,11 @@ import {
 } from './attachment-data';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
+import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { DeleteIcon, DownloadIcon, UploadIcon } from './lib/icons';
+import { noticeOf } from './lib/notice-of';
 import { errorText } from './lib/use-notice';
 import { useRefreshList } from './list-query';
 
@@ -147,9 +149,7 @@ export function AttachmentSection({
         PDF, PNG, JPEG or WebP, up to 5 MB each. Files are saved at once and are not part of the
         form above.
       </p>
-      <p role="alert" className="text-body-sm text-destructive">
-        {problem}
-      </p>
+      <Notice notice={noticeOf(problem)} />
       {attachments.isPending ? <SkeletonList rows={1} /> : null}
       {attachments.isError ? (
         <p role="alert" className="text-body-sm text-destructive">

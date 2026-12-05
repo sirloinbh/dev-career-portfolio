@@ -17,6 +17,7 @@ import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { type Education, educationList } from './education-data';
 import { DownloadIcon } from './lib/icons';
+import { noticeOf } from './lib/notice-of';
 import { useListQuery } from './list-query';
 import { type Project, projectList } from './project-data';
 import {
@@ -162,11 +163,7 @@ export function ResumeScreen() {
                   </option>
                 ))}
               </NativeSelect>
-              {startNote ? (
-                <p role="status" className="text-caption text-muted-foreground">
-                  {startNote}
-                </p>
-              ) : null}
+              <Notice notice={noticeOf(startNote, 'status')} />
             </div>
           ) : null}
           {resumeSectionKeys.map((key) => {
@@ -239,11 +236,7 @@ export function ResumeScreen() {
               Print or save as PDF
             </Button>
           </div>
-          {note ? (
-            <p role="alert" className="text-body-sm text-destructive">
-              {note}
-            </p>
-          ) : null}
+          <Notice notice={noticeOf(note)} />
           <Preview sections={sections} />
         </div>
       </div>

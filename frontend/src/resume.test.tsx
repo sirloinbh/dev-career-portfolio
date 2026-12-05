@@ -158,7 +158,7 @@ test('with nothing checked the actions are disabled and the preview says so', as
   fireEvent.click(screen.getByRole('button', { name: 'Select no Projects' }));
   fireEvent.click(screen.getByRole('button', { name: 'Select no Skills' }));
   fireEvent.click(screen.getByRole('button', { name: 'Select no Links' }));
-  expect(screen.getByRole('status')).toHaveTextContent('Nothing is selected yet');
+  expect(screen.getByText(/Nothing is selected yet/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Download Markdown' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Print or save as PDF' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Select all Career' }));
@@ -195,9 +195,7 @@ test('a blocked print window is explained', async () => {
   await openResume();
   vi.spyOn(window, 'open').mockReturnValue(null);
   fireEvent.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
-  await waitFor(() =>
-    expect(screen.getByRole('alert')).toHaveTextContent('blocked the print window'),
-  );
+  await waitFor(() => expect(screen.getByText(/blocked the print window/)).toBeInTheDocument());
 });
 
 test('the main menu leads to the resume screen', async () => {

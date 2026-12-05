@@ -18,10 +18,12 @@ import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
+import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Textarea } from './components/ui/textarea';
 import { DeleteIcon, DownloadIcon, UploadIcon } from './lib/icons';
+import { noticeOf } from './lib/notice-of';
 import { errorText } from './lib/use-notice';
 import { useListQuery, useRefreshList } from './list-query';
 
@@ -142,11 +144,7 @@ function FormCard({
           rows={8}
           onChange={(event) => setText(event.target.value)}
         />
-        {problem ? (
-          <p role="alert" className="text-body-sm text-destructive">
-            {problem}
-          </p>
-        ) : null}
+        <Notice notice={noticeOf(problem)} />
         <div>
           <Button
             size="sm"
@@ -224,11 +222,7 @@ export function ApplicationFormUpload({ draftStream }: { draftStream?: DraftStre
         PDF, PNG, JPEG or WebP, up to 5 MB. Text is read from PDFs only; for an image or a scanned
         form, paste the text. Word (.docx) and HWP forms are not supported.
       </p>
-      {problem ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {problem}
-        </p>
-      ) : null}
+      <Notice notice={noticeOf(problem)} />
       {forms.isPending ? <SkeletonList rows={1} /> : null}
       {forms.isError ? (
         <p role="alert" className="text-body-sm text-destructive">

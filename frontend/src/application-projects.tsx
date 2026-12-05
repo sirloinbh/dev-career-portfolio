@@ -6,7 +6,9 @@ import {
   useHighlightedProjects,
 } from './application-projects-data';
 import { Button } from './components/ui/button';
+import { Notice } from './components/ui/notice';
 import { toast } from './components/ui/sonner';
+import { noticeOf } from './lib/notice-of';
 import { errorText } from './lib/use-notice';
 import { useListQuery, useRefreshList } from './list-query';
 import { projectList } from './project-data';
@@ -78,11 +80,7 @@ export function ApplicationProjects({ applicationId }: { applicationId: string }
       {saved.isError ? (
         <p className="text-body-sm text-destructive">Could not load the highlighted projects.</p>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <Notice notice={noticeOf(error)} />
       <Button
         type="button"
         className="w-fit"
