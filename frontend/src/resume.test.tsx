@@ -228,3 +228,17 @@ test('the Links section is checked at first, can be unchecked, and follows into 
   fireEvent.click(screen.getByRole('button', { name: 'Download Markdown' }));
   expect(await saved?.text()).not.toContain('github.com/example');
 });
+
+test('on a phone a switch moves between the checklists and the preview', async () => {
+  const preview = await openResume();
+  const items = screen.getByRole('group', { name: 'Career' }).parentElement as HTMLElement;
+  const panel = preview.parentElement as HTMLElement;
+  // The checklists show first; the preview panel is hidden below the lg width.
+  expect(items).toHaveClass('flex');
+  expect(panel).toHaveClass('hidden', 'lg:flex');
+  fireEvent.click(screen.getByRole('radio', { name: 'Preview' }));
+  expect(panel).toHaveClass('flex');
+  expect(items).toHaveClass('hidden', 'lg:flex');
+  fireEvent.click(screen.getByRole('radio', { name: 'Items' }));
+  expect(items).toHaveClass('flex');
+});
