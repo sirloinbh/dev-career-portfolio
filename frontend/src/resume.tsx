@@ -14,6 +14,7 @@ import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
+import { SegmentedControl } from './components/ui/segmented-control';
 import { SkeletonList } from './components/ui/skeleton';
 import { type Education, educationList } from './education-data';
 import { DownloadIcon } from './lib/icons';
@@ -71,6 +72,8 @@ export function ResumeScreen() {
   const [picked, setPicked] = useState<Partial<Record<ResumeSectionKey, readonly number[]>>>({});
   const [note, setNote] = useState('');
   const [startNote, setStartNote] = useState('');
+  // Below the lg width one panel shows at a time, so the checklists and the preview are two taps apart (#418).
+  const [panel, setPanel] = useState<'items' | 'preview'>('items');
 
   /** Checks only the projects the application highlights; the other sections keep their checks. */
   async function startFrom(applicationId: string) {
@@ -147,7 +150,17 @@ export function ResumeScreen() {
 
     content = (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4">
+        <SegmentedControl
+          label="Resume panel"
+          className="lg:hidden"
+          value={panel}
+          onValueChange={setPanel}
+          options={[
+            { value: 'items', label: 'Items' },
+            { value: 'preview', label: 'Preview' },
+          ]}
+        />
+        <div className={`flex-col gap-4 lg:flex ${panel === 'items' ? 'flex' : 'hidden'}`}>
           {applications && applications.length > 0 ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="resume-start">Start from an application</Label>
@@ -219,7 +232,9 @@ export function ResumeScreen() {
             );
           })}
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
+        <div
+          className={`min-w-0 flex-col gap-4 lg:flex ${panel === 'preview' ? 'flex' : 'hidden'}`}
+        >
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
