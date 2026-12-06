@@ -187,36 +187,54 @@ async function streamExport(pool: Pool, res: Response) {
   }
 }
 
-/** Refuses a table whose rows do not have exactly the columns the database has. */
+/**
+ * Refuses a table whose rows have a column the database does not have, or lack a NOT NULL column that has no default.
+ * A column that is nullable or has a default may be missing (a backup made before the column was added, #419). The
+ * result lists, for each table with such a gap, the columns the file does have, so the import leaves the rest out
+ * of the INSERT and the database fills them with NULL or the default.
+ */
 async function checkColumns(pool: Pool, tables: Record<string, Rows>) {
-  const { rows: columns } = await pool.query<{ table: string; column: string }>(
-    `SELECT table_name AS "table", column_name AS "column"
+  const { rows: columns } = await pool.query<{ table: string; column: string; optional: boolean }>(
+    `SELECT table_name AS "table", column_name AS "column",
+            (is_nullable = 'YES' OR column_default IS NOT NULL) AS optional
      FROM information_schema.columns
-     WHERE table_schema = current_schema() AND table_name::text = ANY($1::text[])`,
+     WHERE table_schema = current_schema() AND table_name::text = ANY($1::text[])
+     ORDER BY table_name, ordinal_position`,
     [dataTables.map((table) => table.name)],
   );
-  const known = new Map<string, Set<string>>();
-  for (const { table, column } of columns) {
-    known.set(table, (known.get(table) ?? new Set()).add(column));
+  const known = new Map<string, Map<string, boolean>>();
+  for (const { table, column, optional } of columns) {
+    known.set(table, (known.get(table) ?? new Map()).set(column, optional));
   }
+  const insertColumns = new Map<string, string[]>();
   for (const table of dataTables) {
-    const expected = known.get(table.name) ?? new Set<string>();
+    const expected = known.get(table.name) ?? new Map<string, boolean>();
+    let firstMissing = '';
     (tables[table.name] ?? []).forEach((record, index) => {
+      const row = `Table ${table.name}, row ${String(index + 1)}`;
       for (const column of Object.keys(record)) {
         if (!expected.has(column)) {
           throw new HttpError(400, `Table ${table.name}: unknown column ${column}`);
         }
       }
-      for (const column of expected) {
-        if (!(column in record)) {
-          throw new HttpError(
-            400,
-            `Table ${table.name}, row ${String(index + 1)}: missing column ${column}`,
-          );
-        }
+      const missing = [...expected.keys()].filter((column) => !(column in record));
+      for (const column of missing) {
+        if (!expected.get(column)) throw new HttpError(400, `${row}: missing column ${column}`);
+      }
+      // One INSERT covers a whole table, so every row must leave out the same columns.
+      if (index === 0) firstMissing = missing.join(',');
+      else if (missing.join(',') !== firstMissing) {
+        throw new HttpError(400, `${row}: has different columns from row 1`);
+      }
+      if (index === 0 && missing.length > 0) {
+        insertColumns.set(
+          table.name,
+          [...expected.keys()].filter((column) => column in record),
+        );
       }
     });
   }
+  return insertColumns;
 }
 
 const base64Text = /^[A-Za-z0-9+/]*={0,2}$/;
@@ -244,6 +262,7 @@ function fromBase64(table: string, records: Rows, offset = 0): Rows {
 async function replaceAll(
   pool: Pool,
   tables: Record<string, Rows>,
+  insertColumns: Map<string, string[]>,
   level: z.output<typeof levelBackup> | undefined,
 ) {
   const client = await pool.connect();
@@ -264,9 +283,13 @@ async function replaceAll(
         const records = fromBase64(table.name, all.slice(start, start + importBatchSize), start);
         // jsonb_populate_recordset turns each JSON value into the column's own type, and the
         // table's constraints decide whether the row is accepted.
+        // A table whose rows lack a nullable or defaulted column names the columns the file has, so the others
+        // take their default instead of NULL (#419).
+        const named = insertColumns.get(table.name)?.map((column) => `"${column}"`);
+        const list = named ? ` (${named.join(', ')})` : '';
         await client.query(
-          `INSERT INTO ${table.name} OVERRIDING SYSTEM VALUE
-           SELECT * FROM jsonb_populate_recordset(null::${table.name}, $1::jsonb)`,
+          `INSERT INTO ${table.name}${list} OVERRIDING SYSTEM VALUE
+           SELECT ${named ? named.join(', ') : '*'} FROM jsonb_populate_recordset(null::${table.name}, $1::jsonb)`,
           [JSON.stringify(records)],
         );
       }
@@ -309,7 +332,7 @@ export function registerDataTransferRoutes(app: Express, pool: Pool) {
   app.post(importPath, express.json({ limit: '100mb' }), async (req, res) => {
     const file = importFile.parse(req.body);
     const tables = withoutRetiredColumns(file.tables);
-    await checkColumns(pool, tables);
-    res.json({ imported: await replaceAll(pool, tables, file.level) });
+    const insertColumns = await checkColumns(pool, tables);
+    res.json({ imported: await replaceAll(pool, tables, insertColumns, file.level) });
   });
 }

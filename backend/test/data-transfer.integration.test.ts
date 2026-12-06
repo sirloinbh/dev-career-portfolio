@@ -399,3 +399,60 @@ test(
     });
   },
 );
+
+test(
+  'a file made before migrations 024 and 028 restores, and a missing NOT NULL column is still refused (#419)',
+  { skip: !url },
+  async (t) => {
+    const pool = await createSchema();
+    t.after(async () => {
+      await pool.query(`DROP SCHEMA ${schema} CASCADE`);
+      await pool.end();
+    });
+    await seed(pool);
+    await withApi(pool, async (call) => {
+      const before = await exportAll(call);
+      // An old backup: certifications without cert_manager_id (024), resume_drafts without feedback (028).
+      const strip = (rows: Record<string, unknown>[] | undefined, column: string) =>
+        (rows ?? []).map(({ [column]: _dropped, ...rest }) => rest);
+      assert.ok((before.tables.resume_drafts ?? []).length > 0);
+      const old = {
+        ...before,
+        tables: {
+          ...before.tables,
+          certifications: strip(before.tables.certifications, 'cert_manager_id'),
+          resume_drafts: strip(before.tables.resume_drafts, 'feedback'),
+        },
+      };
+      const imported = await call('/api/data/import', { method: 'POST', body: old });
+      assert.equal(imported.status, 200, JSON.stringify(imported.data));
+      const after = await exportAll(call);
+      assert.deepEqual(after.tables, before.tables, 'the missing columns come back as NULL');
+
+      // A missing NOT NULL column without a default is still refused, and nothing changes.
+      const refuse = async (tables: Tables, message: RegExp) => {
+        const { status, data } = await call('/api/data/import', {
+          method: 'POST',
+          body: { ...before, tables },
+        });
+        assert.equal(status, 400);
+        assert.match(String(data.error), message);
+        assert.deepEqual((await exportAll(call)).tables, before.tables);
+      };
+      await refuse(
+        { ...before.tables, skills: strip(before.tables.skills, 'name') },
+        /Table skills, row 1: missing column name/,
+      );
+      // Rows of one table must leave out the same columns.
+      const [first, second] = before.tables.attachments ?? [];
+      assert.ok(first && second);
+      await refuse(
+        {
+          ...before.tables,
+          attachments: [first, ...strip([second], 'created_at')],
+        },
+        /row 2: has different columns from row 1/,
+      );
+    });
+  },
+);
