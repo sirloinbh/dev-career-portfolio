@@ -33,7 +33,7 @@ async function expectRefused(body: unknown, message: string | RegExp) {
   await withApi(refusingPool, async (call) => {
     const { status, data } = await call('/api/data/import', { method: 'POST', body });
     assert.equal(status, 400);
-    assert.match(String(data.error), message instanceof RegExp ? message : new RegExp(message));
+    assert.match(String(data['error']), message instanceof RegExp ? message : new RegExp(message));
   });
 }
 
@@ -79,11 +79,11 @@ test('an older export that still has projects.technologies is read without that 
     skills: [{ id: 1, name: 'technologies' }],
   };
   const cleaned = withoutRetiredColumns(tables);
-  assert.deepEqual(cleaned.projects, [
+  assert.deepEqual(cleaned['projects'], [
     { id: 1, name: 'A' },
     { id: 2, name: 'B' },
   ]);
-  assert.equal(cleaned.skills, tables.skills);
+  assert.equal(cleaned['skills'], tables.skills);
   // The input is not changed, and a file without the key comes back equal.
   assert.deepEqual(tables.projects[0], { id: 1, name: 'A', technologies: ['TypeScript'] });
   assert.deepEqual(withoutRetiredColumns({ projects: [{ id: 2, name: 'B' }] }), {
@@ -129,9 +129,9 @@ test('the export streams table by table in small batches and is one valid versio
       Object.keys(file.tables),
       dataTables.map((entry) => entry.name),
     );
-    assert.equal(file.tables.careers?.length, 450);
-    assert.equal(file.tables.attachments?.length, 12);
-    assert.equal(file.tables.app_settings?.length, 450);
+    assert.equal(file.tables['careers']?.length, 450);
+    assert.equal(file.tables['attachments']?.length, 12);
+    assert.equal(file.tables['app_settings']?.length, 450);
   });
   // Files are read 5 rows at a time, everything else 200 at a time; nothing asks for a whole table.
   assert.equal(Math.max(...fetchSizes), 200);
@@ -193,13 +193,13 @@ test('an old-shape file leaves its missing optional columns out of the INSERT an
 
     const required = await call('/api/data/import', { method: 'POST', body: rows({ id: 1 }) });
     assert.equal(required.status, 400);
-    assert.match(String(required.data.error), /Table skills, row 1: missing column title/);
+    assert.match(String(required.data['error']), /Table skills, row 1: missing column title/);
 
     const mixed = await call('/api/data/import', {
       method: 'POST',
       body: rows({ id: 1, title: 'a', note: 'n' }, { id: 2, title: 'b' }),
     });
     assert.equal(mixed.status, 400);
-    assert.match(String(mixed.data.error), /row 2: has different columns from row 1/);
+    assert.match(String(mixed.data['error']), /row 2: has different columns from row 1/);
   });
 });

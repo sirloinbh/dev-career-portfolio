@@ -37,7 +37,7 @@ function FormCard({
   draftStream,
 }: {
   form: ApplicationFormFile;
-  draftStream?: DraftStream;
+  draftStream?: DraftStream | undefined;
   onSaved: () => Promise<unknown>;
   onDelete: (form: ApplicationFormFile) => Promise<void>;
 }) {

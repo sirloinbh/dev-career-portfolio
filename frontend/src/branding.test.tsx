@@ -5,6 +5,7 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { App } from './app';
 import { type BrandingLink, reorderCalls } from './branding-data';
 import { preloadPages } from './pages';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -100,14 +101,14 @@ test('the menu has Branding after Share, and the page shows saved links with pla
   const list = await screen.findByRole('list', { name: 'Links' });
   const items = within(list).getAllByRole('listitem');
   expect(items).toHaveLength(2);
-  expect(within(items[0]).getByText('My GitHub')).toBeTruthy();
-  expect(within(items[0]).getByText('GitHub')).toBeTruthy();
+  expect(within(must(items[0])).getByText('My GitHub')).toBeTruthy();
+  expect(within(must(items[0])).getByText('GitHub')).toBeTruthy();
   expect(
-    within(items[0])
+    within(must(items[0]))
       .getByRole('link', { name: /github\.com\/example/ })
       .getAttribute('href'),
   ).toBe('https://github.com/example');
-  expect(within(items[1]).getByText('Blog')).toBeTruthy();
+  expect(within(must(items[1])).getByText('Blog')).toBeTruthy();
 });
 
 test('a link can be added, and a refused address shows the server message', async () => {
@@ -158,7 +159,7 @@ test('moving a link down swaps the saved order', async () => {
   await userEvent.setup().click(await screen.findByRole('button', { name: 'Move My GitHub down' }));
   await waitFor(() => {
     const items = within(screen.getByRole('list', { name: 'Links' })).getAllByRole('listitem');
-    expect(within(items[0]).getByText('Second')).toBeTruthy();
+    expect(within(must(items[0])).getByText('Second')).toBeTruthy();
   });
   expect(writes.map((w) => [w.url, (w.body as BrandingLink).sortOrder])).toEqual([
     ['/api/branding-links/2', 0],

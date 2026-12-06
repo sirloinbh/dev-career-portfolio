@@ -13,6 +13,7 @@ import {
 import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
 import { findLive } from './test/live';
+import { must } from './test/must';
 import { parseRequest, unexpectedRequest } from './test/route';
 import { type ErrorBody, validation } from './test/server-errors';
 
@@ -339,7 +340,7 @@ test('the form can be filled and saved with Tab and Enter alone', async () => {
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Certifications' }),
   ).toBeInTheDocument();
-  expect(posts()[0].body).toEqual({
+  expect(must(posts()[0]).body).toEqual({
     name: 'SQLD',
     issuer: '한국데이터산업진흥원',
     acquiredDate: '2023-06-23',
@@ -365,17 +366,19 @@ test('the form is built for keyboard use: native controls in order and a submit 
   for (const input of inputs) expect(['INPUT', 'TEXTAREA']).toContain(input.tagName);
   for (let index = 1; index < inputs.length; index++) {
     expect(
-      inputs[index - 1].compareDocumentPosition(inputs[index]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      must(inputs[index - 1]).compareDocumentPosition(must(inputs[index])) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   }
-  const form = inputs[0].closest('form');
+  const form = must(inputs[0]).closest('form');
   const submit = screen.getByRole('button', { name: 'Add' });
   expect(submit).toHaveAttribute('type', 'submit');
   expect(form).toContainElement(submit);
   for (const input of inputs) expect(form).toContainElement(input);
   // The submit button comes after the last field, so Tab reaches it last.
   expect(
-    inputs[inputs.length - 1].compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING,
+    must(inputs[inputs.length - 1]).compareDocumentPosition(submit) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });
 

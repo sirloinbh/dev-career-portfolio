@@ -53,7 +53,7 @@ test('the prompt goes to shared-ai with the bearer token and the event stream co
   assert.equal(text, events);
   assert.equal(calls[0]?.url, 'http://shared-ai-api:3111/api/service/chat');
   const headers = calls[0]?.init.headers as Record<string, string>;
-  assert.equal(headers.authorization, 'Bearer secret-token');
+  assert.equal(headers['authorization'], 'Bearer secret-token');
   assert.deepEqual(JSON.parse(calls[0]?.init.body as string), {
     messages: [{ role: 'user', content: 'Draft this' }],
     context: { app: 'dev-career-portfolio', page: '/resume' },

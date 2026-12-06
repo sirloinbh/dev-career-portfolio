@@ -56,7 +56,7 @@ export function AiDraftPanel({
 }: {
   formId: number;
   formText: string;
-  stream?: DraftStream;
+  stream?: DraftStream | undefined;
 }) {
   const source = useMemo(() => stream ?? defaultDraftStream(), [stream]);
   const [status, setStatus] = useState<Status>('idle');

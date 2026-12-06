@@ -25,7 +25,7 @@ test(
           body: { name, startDate, endDate: null },
         });
         assert.equal(response.status, 201);
-        return (response.data.project as { id: number }).id;
+        return (response.data['project'] as { id: number }).id;
       };
       const older = await addProject('Older', '2020-01-01');
       const newer = await addProject('Newer', '2024-01-01');
@@ -33,7 +33,7 @@ test(
         method: 'POST',
         body: { companyName: '한국소프트', status: 'drafting' },
       });
-      const applicationId = (created.data.application as { id: number }).id;
+      const applicationId = (created.data['application'] as { id: number }).id;
       const path = `/api/applications/${String(applicationId)}/projects`;
 
       assert.deepEqual((await call(path)).data, { projectIds: [] });
@@ -55,7 +55,7 @@ test(
       // An unknown project is a 400 and changes nothing.
       const unknown = await call(path, { method: 'PUT', body: { projectIds: [older, 999999] } });
       assert.equal(unknown.status, 400);
-      assert.equal(unknown.data.error, 'Project not found');
+      assert.equal(unknown.data['error'], 'Project not found');
       assert.deepEqual((await call(path)).data, { projectIds: [older] });
 
       // An unknown application is a 404 on both verbs.

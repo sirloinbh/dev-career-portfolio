@@ -99,8 +99,8 @@ test('a list route can add fields to its answer (careers add the experience tota
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/careers');
     assert.equal(status, 200);
-    assert.deepEqual(data.careers, rows);
-    assert.equal(typeof data.today, 'string');
+    assert.deepEqual(data['careers'], rows);
+    assert.equal(typeof data['today'], 'string');
     assert.ok('experience' in data);
   });
 });
@@ -126,10 +126,10 @@ test('a duplicate skill name is a 409 on create and update, and one skill carrie
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 409);
-      assert.equal(data.error, 'This skill is already registered');
+      assert.equal(data['error'], 'This skill is already registered');
     }
     const one = await call('/api/skills/4');
-    assert.deepEqual(one.data.skill, { ...skill, projects: [], usedMonths: 0 });
+    assert.deepEqual(one.data['skill'], { ...skill, projects: [], usedMonths: 0 });
   });
 });
 

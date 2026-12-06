@@ -66,7 +66,7 @@ function ProjectItem({
   /** The names of the skills this project used (#225). */
   skillNames: string[];
   /** The company of the linked career, if there is one (#224). */
-  careerCompany?: string;
+  careerCompany?: string | undefined;
   paths: ProjectPaths;
   onDelete: (project: Project) => Promise<void>;
 }) {

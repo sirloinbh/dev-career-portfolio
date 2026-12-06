@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { test } from 'node:test';
 
 import { fetchBlockedPorts, listenForFetch } from './helpers.js';
+import { must } from './must.js';
 
 // #77: listen(0) can get a port fetch refuses, which failed unrelated tests with "bad port".
 
@@ -33,7 +34,7 @@ test('a blocked port is closed and another one is used', async () => {
   );
   try {
     assert.equal(started.length, 2);
-    assert.equal(started[0].listening, false);
+    assert.equal(must(started[0]).listening, false);
     assert.equal(server, started[1]);
     const response = await fetch(`http://127.0.0.1:${String(port)}/`);
     assert.equal(await response.text(), 'ok');

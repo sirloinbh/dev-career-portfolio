@@ -25,7 +25,7 @@ async function expectRefused(body: unknown, message: string) {
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/careers', { method: 'POST', body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 
@@ -76,7 +76,7 @@ test('an update is validated the same way as a create', async () => {
       body: { ...valid, endDate: '2019-03-03' },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'End date cannot be earlier than start date');
+    assert.equal(data['error'], 'End date cannot be earlier than start date');
   });
 });
 
@@ -89,7 +89,7 @@ test('a malformed id is refused before any query', async () => {
     for (const request of [{ method: 'PUT', body: valid }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/careers/abc', request);
       assert.equal(status, 400);
-      assert.equal(data.error, 'Invalid career ID');
+      assert.equal(data['error'], 'Invalid career ID');
     }
   });
 });

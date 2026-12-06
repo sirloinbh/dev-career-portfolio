@@ -10,7 +10,7 @@ export type Attachment = {
   contentType: string;
   sizeBytes: number;
   /** Set for an education's files only (#294). */
-  kind?: AttachmentKind | null;
+  kind?: AttachmentKind | null | undefined;
   createdAt: string;
 };
 

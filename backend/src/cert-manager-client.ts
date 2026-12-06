@@ -143,7 +143,7 @@ export function createCertManagerClient(options: {
 
 /** The client for this deployment: real when AI_SERVICE_URL and AI_SERVICE_TOKEN are set, otherwise "not connected". */
 export function certManagerClientFromEnv(env: NodeJS.ProcessEnv): CertManagerClient {
-  const baseUrl = env.AI_SERVICE_URL?.trim();
-  const token = env.AI_SERVICE_TOKEN?.trim();
+  const baseUrl = env['AI_SERVICE_URL']?.trim();
+  const token = env['AI_SERVICE_TOKEN']?.trim();
   return baseUrl && token ? createCertManagerClient({ baseUrl, token }) : notConnectedClient;
 }

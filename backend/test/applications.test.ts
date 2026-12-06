@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
 const valid = { companyName: '한국소프트', status: 'drafting' };
 
@@ -20,7 +21,7 @@ async function expectRefused(body: unknown, message: string) {
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/applications', { method: 'POST', body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 
@@ -78,7 +79,7 @@ test('an update is validated the same way as a create', async () => {
       body: { ...valid, companyName: ' ' },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'Company name is required');
+    assert.equal(data['error'], 'Company name is required');
   });
 });
 
@@ -91,7 +92,7 @@ test('a malformed id is refused before any query', async () => {
     for (const request of [{ method: 'PUT', body: valid }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/applications/abc', request);
       assert.equal(status, 400);
-      assert.equal(data.error, 'Invalid application ID');
+      assert.equal(data['error'], 'Invalid application ID');
     }
   });
 });
@@ -156,7 +157,7 @@ test('a failed save rolls back and writes no history row', async () => {
   const sent: string[] = [];
   const client = {
     query: async (sql: string) => {
-      sent.push(sql.split(/\s/)[0]);
+      sent.push(must(sql.split(/\s/)[0]));
       if (sql.startsWith('UPDATE')) throw new Error('boom');
       return { rows: [{ status: 'drafting' }], rowCount: 1 };
     },
@@ -179,6 +180,6 @@ test('the status history needs a valid application id', async () => {
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/applications/abc/status-history');
     assert.equal(status, 400);
-    assert.equal(data.error, 'Invalid application ID');
+    assert.equal(data['error'], 'Invalid application ID');
   });
 });

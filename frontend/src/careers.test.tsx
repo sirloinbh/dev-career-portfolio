@@ -6,6 +6,7 @@ import { type Career, careerPeriodText, roleText } from './career-data';
 import { preloadPages } from './pages';
 import type { Project } from './project-data';
 import { findLive, getLive } from './test/live';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -206,7 +207,7 @@ function serveReloads(...gets: Array<{ status: number; body: object }>) {
       if (String(input) === '/api/projects') {
         return Promise.resolve(new Response(JSON.stringify({ projects: [] })));
       }
-      const next = queue.shift() ?? gets[gets.length - 1];
+      const next = must(queue.shift() ?? gets[gets.length - 1]);
       return Promise.resolve(new Response(JSON.stringify(next.body), { status: next.status }));
     }),
   );

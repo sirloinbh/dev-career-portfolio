@@ -20,7 +20,7 @@ async function expectRefused(body: unknown, message: string) {
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/skills', { method: 'POST', body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 
@@ -65,7 +65,7 @@ test('an update is validated the same way as a create', async () => {
       body: { ...valid, proficiency: 7 },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'Proficiency must be a whole number from 1 to 5');
+    assert.equal(data['error'], 'Proficiency must be a whole number from 1 to 5');
   });
 });
 
@@ -78,7 +78,7 @@ test('a malformed id is refused before any query', async () => {
     for (const request of [{ method: 'PUT', body: valid }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/skills/abc', request);
       assert.equal(status, 400);
-      assert.equal(data.error, 'Invalid skill ID');
+      assert.equal(data['error'], 'Invalid skill ID');
     }
   });
 });
@@ -103,7 +103,7 @@ test('a name already taken is a 409 that names the skill, on create and on updat
     ] as const) {
       const { status, data } = await call(path, { method, body: valid });
       assert.equal(status, 409);
-      assert.equal(data.error, 'This skill is already registered');
+      assert.equal(data['error'], 'This skill is already registered');
     }
   });
 });
@@ -112,6 +112,6 @@ test('another unique violation keeps the general 409 message', async () => {
   await withApi(duplicatePool('skills_pkey'), async (call) => {
     const { status, data } = await call('/api/skills', { method: 'POST', body: valid });
     assert.equal(status, 409);
-    assert.equal(data.error, 'This item already exists');
+    assert.equal(data['error'], 'This item already exists');
   });
 });

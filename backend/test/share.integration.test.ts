@@ -44,7 +44,7 @@ test(
         },
       });
       assert.equal(created.status, 201);
-      const token = created.data.token as string;
+      const token = created.data['token'] as string;
 
       const shared = await call(`/api/share/${token}`);
       assert.equal(shared.status, 200);
@@ -57,10 +57,10 @@ test(
       const listed = await call('/api/share-links');
       assert.ok(!JSON.stringify(listed.data).includes(token), 'the list never holds a token');
 
-      const link = created.data.shareLink as { id: number };
+      const link = created.data['shareLink'] as { id: number };
       const revoked = await call(`/api/share-links/${String(link.id)}/revoke`, { method: 'POST' });
       assert.equal(revoked.status, 200);
-      assert.ok((revoked.data.shareLink as { revokedAt: string | null }).revokedAt);
+      assert.ok((revoked.data['shareLink'] as { revokedAt: string | null }).revokedAt);
       assert.equal((await call(`/api/share/${token}`)).status, 404);
       // Revoking again keeps the first revocation time and still answers 200.
       assert.equal(
@@ -101,10 +101,10 @@ test(
         body: { label: 'integration links', brandingLinks: [second?.id, first?.id] },
       });
       assert.equal(created.status, 201);
-      const shared = await call(`/api/share/${created.data.token as string}`);
+      const shared = await call(`/api/share/${created.data['token'] as string}`);
       assert.equal(shared.status, 200);
       assert.deepEqual(
-        (shared.data.brandingLinks as { label: string }[]).map((link) => link.label),
+        (shared.data['brandingLinks'] as { label: string }[]).map((link) => link.label),
         ['integration first', 'integration second'],
       );
       assert.doesNotMatch(JSON.stringify(shared.data), /integration private/);

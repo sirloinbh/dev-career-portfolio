@@ -53,7 +53,7 @@ test('uploading a PDF form stores its extracted text', async () => {
   assert.equal(inserts[0]?.[0], '지원서.pdf');
   assert.equal(inserts[0]?.[1], 'application/pdf');
   assert.equal(inserts[0]?.[4], 'Motivation (500 chars)');
-  assert.equal((data.applicationForm as { id: number }).id, 1);
+  assert.equal((data['applicationForm'] as { id: number }).id, 1);
 });
 
 test('an image form is stored with empty text so the owner can paste it', async () => {
@@ -81,7 +81,7 @@ test('a broken PDF is refused with a message that says to paste the text', async
     bytes: pdf,
   });
   assert.equal(status, 400);
-  assert.equal(data.error, 'This PDF could not be read. Paste its text instead.');
+  assert.equal(data['error'], 'This PDF could not be read. Paste its text instead.');
   assert.equal(inserts.length, 0);
 });
 
@@ -90,13 +90,13 @@ test('an unsupported type, an oversized file and a missing file are refused', as
   const pool = fakePool(inserts);
   const wrong = await upload(pool, formsPath, { name: 'a.pdf', bytes: Buffer.from('MZ exe') });
   assert.equal(wrong.status, 400);
-  assert.equal(wrong.data.error, 'File must be a PDF, PNG, JPEG or WebP');
+  assert.equal(wrong.data['error'], 'File must be a PDF, PNG, JPEG or WebP');
   const big = await upload(pool, formsPath, {
     name: 'big.pdf',
     bytes: Buffer.concat([pdf, Buffer.alloc(maxAttachmentBytes)]),
   });
   assert.equal(big.status, 400);
-  assert.equal(big.data.error, 'File must be at most 5 MB');
+  assert.equal(big.data['error'], 'File must be at most 5 MB');
   assert.equal((await upload(pool, formsPath, undefined)).status, 400);
   assert.equal(inserts.length, 0);
 });

@@ -13,6 +13,7 @@ import {
 } from './cover-letter-data';
 import { preloadPages } from './pages';
 import { findLive } from './test/live';
+import { must } from './test/must';
 import { parseRequest, unexpectedRequest } from './test/route';
 import { type ErrorBody, validation } from './test/server-errors';
 
@@ -157,7 +158,7 @@ test('Edit questions opens the form with the saved questions, and Save keeps the
 
   expect(await screen.findByRole('heading', { level: 1, name: '구름데이터' })).toBeInTheDocument();
   expect(window.location.pathname).toBe('/applications/1');
-  expect(api.puts()[0].body).toEqual({
+  expect(must(api.puts()[0]).body).toEqual({
     questions: [
       { id: 7, question: '지원 동기', answer: '데이터 플랫폼을 만들고 싶습니다.', charLimit: 500 },
       { id: 3, question: '협업 경험', answer: '세 팀과 일정을 맞췄습니다.', charLimit: null },
@@ -177,7 +178,7 @@ test('a new question goes last without an id, and its question field gets focus'
   type(fieldIn(3, 'Character limit'), '300');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.puts()).toHaveLength(1));
-  expect((api.puts()[0].body as { questions: unknown[] }).questions[2]).toEqual({
+  expect((must(api.puts()[0]).body as { questions: unknown[] }).questions[2]).toEqual({
     question: '입사 후 포부',
     answer: '',
     charLimit: 300,
@@ -317,7 +318,7 @@ test('a server message is shown under the field of the question it names', async
   expect(fieldIn(1, 'Question')).not.toHaveAttribute('aria-invalid');
   // The text that is not a number went as it is, so the server could explain.
   expect(
-    (api.puts()[0].body as { questions: { charLimit: unknown }[] }).questions[0].charLimit,
+    (must(api.puts()[0]).body as { questions: { charLimit: unknown }[] }).questions[0]?.charLimit,
   ).toBe('만');
 });
 
@@ -419,7 +420,7 @@ test('an application without questions can start one, or save none', async () =>
   expect(await screen.findByText(/No questions. Choose Add question/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.puts()).toHaveLength(1));
-  expect(api.puts()[0].body).toEqual({ questions: [] });
+  expect(must(api.puts()[0]).body).toEqual({ questions: [] });
 });
 
 test('the form for an application that no longer exists says so', async () => {
@@ -495,5 +496,5 @@ test('Find earlier answers searches other applications and copies one into the f
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.puts()).toHaveLength(1));
-  expect(api.store()[1].answer).toBe('사용자 데이터를 다루는 일이 즐겁습니다.');
+  expect(must(api.store()[1]).answer).toBe('사용자 데이터를 다루는 일이 즐겁습니다.');
 });

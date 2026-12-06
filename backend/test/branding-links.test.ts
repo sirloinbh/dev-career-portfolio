@@ -20,7 +20,7 @@ async function expectRefused(body: unknown, message: string, method = 'POST', pa
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call(`/api/branding-links${path}`, { method, body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 

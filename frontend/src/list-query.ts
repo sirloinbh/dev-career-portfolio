@@ -11,7 +11,7 @@ export type ListQuery<Row> = {
   path: string;
   rows: (body: unknown) => Row[];
   /** Takes the one row out of the answer of `GET path/:id` (`{ career: {...} }`); without it the Edit screen reads the list. */
-  one?: (body: unknown) => Row;
+  one?: ((body: unknown) => Row) | undefined;
 };
 
 /** A ListQuery for an answer of type `Body`: `listQuery('/api/careers', (body: { careers: Career[] }) => body.careers)`. */

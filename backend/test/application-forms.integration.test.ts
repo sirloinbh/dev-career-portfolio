@@ -39,7 +39,7 @@ test(
 
     const sent = await upload(pool, '/api/application-forms', { name: '지원서.pdf', bytes });
     assert.equal(sent.status, 201);
-    const form = sent.data.applicationForm as Form;
+    const form = sent.data['applicationForm'] as Form;
     assert.equal(form.filename, '지원서.pdf');
     // Helvetica (WinAnsi) has no Korean glyphs, so only the Latin line is read back.
     assert.match(form.extractedText, /Describe a project/);
@@ -48,7 +48,7 @@ test(
       const list = await call('/api/application-forms');
       assert.equal(list.status, 200);
       assert.deepEqual(
-        (list.data.applicationForms as Form[]).map((f) => f.id),
+        (list.data['applicationForms'] as Form[]).map((f) => f.id),
         [form.id],
       );
       assert.equal((await call(`/api/application-forms/${String(form.id)}`)).status, 200);
@@ -59,7 +59,7 @@ test(
         body: { extractedText: '1. 지원 동기를 쓰시오 (500자)', applicationId },
       });
       assert.equal(fixed.status, 200, JSON.stringify(fixed.data));
-      const saved = fixed.data.applicationForm as Form;
+      const saved = fixed.data['applicationForm'] as Form;
       assert.equal(saved.extractedText, '1. 지원 동기를 쓰시오 (500자)');
       assert.equal(saved.applicationId, applicationId);
       // Leaving the link out keeps it; null clears it.
@@ -67,7 +67,7 @@ test(
         method: 'PUT',
         body: { extractedText: 'again' },
       });
-      assert.equal((kept.data.applicationForm as Form).applicationId, applicationId);
+      assert.equal((kept.data['applicationForm'] as Form).applicationId, applicationId);
       assert.equal(
         (
           await call(`/api/application-forms/${String(form.id)}`, {
@@ -81,7 +81,7 @@ test(
         method: 'PUT',
         body: { extractedText: 'again', applicationId: null },
       });
-      assert.equal((cleared.data.applicationForm as Form).applicationId, null);
+      assert.equal((cleared.data['applicationForm'] as Form).applicationId, null);
       assert.equal(
         (
           await call('/api/application-forms/999999', {

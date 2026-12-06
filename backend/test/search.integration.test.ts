@@ -30,7 +30,7 @@ test(
       await pool.end();
     });
     await withApi(pool, async (call) => {
-      const found = (await call('/api/search?q=ZQ311')).data.results as Result[];
+      const found = (await call('/api/search?q=ZQ311')).data['results'] as Result[];
       assert.deepEqual(found.map((r) => r.href).sort(), [
         `/applications/${application.rows[0]?.id}`,
         `/skills/${skill.rows[0]?.id}/edit`,
@@ -39,12 +39,12 @@ test(
         found.find((r) => r.href.startsWith('/applications'))?.snippet,
         'Application · Backend · submitted',
       );
-      const both = (await call('/api/search?q=zq311%20systems')).data.results as Result[];
+      const both = (await call('/api/search?q=zq311%20systems')).data['results'] as Result[];
       assert.deepEqual(
         both.map((r) => r.title),
         ['Zq311 Rust'],
       );
-      assert.deepEqual((await call('/api/search?q=%25')).data.results, []);
+      assert.deepEqual((await call('/api/search?q=%25')).data['results'], []);
     });
   },
 );

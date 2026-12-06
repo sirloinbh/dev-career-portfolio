@@ -24,7 +24,7 @@ async function expectRefused(body: unknown, message: string) {
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/certifications', { method: 'POST', body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 
@@ -87,7 +87,7 @@ test('an update is validated the same way as a create', async () => {
       body: { ...valid, expiryDate: '2020-01-01' },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'Expiry date cannot be earlier than the date earned');
+    assert.equal(data['error'], 'Expiry date cannot be earlier than the date earned');
   });
 });
 
@@ -100,7 +100,7 @@ test('a malformed id is refused before any query', async () => {
     for (const request of [{ method: 'PUT', body: valid }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/certifications/abc', request);
       assert.equal(status, 400);
-      assert.equal(data.error, 'Invalid certification ID');
+      assert.equal(data['error'], 'Invalid certification ID');
     }
   });
 });

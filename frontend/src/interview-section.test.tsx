@@ -30,7 +30,7 @@ type Body = Record<string, unknown>;
 function serve(initial: Interview[]) {
   let interviews = [...initial];
   let nextId = 100;
-  const calls: { method: string; url: string; body?: Body }[] = [];
+  const calls: { method: string; url: string; body?: Body | undefined }[] = [];
   const sorted = () =>
     [...interviews].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   vi.stubGlobal(
@@ -48,7 +48,7 @@ function serve(initial: Interview[]) {
       if (url === '/api/applications/1/questions') return json({ questions: [] });
       if (url === '/api/applications/1/interviews') {
         if (method === 'POST') {
-          if (body?.date === '') {
+          if (body?.['date'] === '') {
             return json(
               {
                 error: 'Date must be a date in YYYY-MM-DD format',

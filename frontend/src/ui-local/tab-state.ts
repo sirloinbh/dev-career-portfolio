@@ -8,7 +8,7 @@ export type TabItem = {
   label: string;
   icon: LucideIcon;
   /** More paths the tab stands for; `/a` matches `/a` and `/a/b`, not `/ab`. */
-  activePaths?: string[];
+  activePaths?: string[] | undefined;
 };
 
 const isUnder = (pathname: string, path: string) =>

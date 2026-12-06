@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Client, type Pool } from 'pg';
 
 import { lockApplications, testDatabaseUrl, withApi } from './helpers.js';
+import { must } from './must.js';
 
 const url = testDatabaseUrl();
 
@@ -41,11 +42,15 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
     async (call) => {
       const none = await call('/api/dashboard');
       assert.equal(none.status, 200);
-      assert.equal(none.data.today, today);
-      assert.deepEqual(none.data.windows, { deadlineDays: 14, interviewDays: 14, expiryDays: 90 });
-      assert.deepEqual(none.data.upcomingDeadlines, []);
-      assert.deepEqual(none.data.expiringCertifications, []);
-      const empty = none.data.counts as Record<string, number>;
+      assert.equal(none.data['today'], today);
+      assert.deepEqual(none.data['windows'], {
+        deadlineDays: 14,
+        interviewDays: 14,
+        expiryDays: 90,
+      });
+      assert.deepEqual(none.data['upcomingDeadlines'], []);
+      assert.deepEqual(none.data['expiringCertifications'], []);
+      const empty = none.data['counts'] as Record<string, number>;
       for (const section of ['educations', 'skills', 'certifications', 'applications']) {
         assert.equal(empty[section], 0);
       }
@@ -66,11 +71,13 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
 
       // Interviews: the window is by day in Asia/Seoul, so midnight just after the start and 23:59 on the last day
       // count, and the minute before the start and the first minute after the end do not (#271).
-      const owner = (
-        await client.query<{ id: number }>(
-          `SELECT id FROM applications WHERE company_name = 'Soon'`,
-        )
-      ).rows[0].id;
+      const owner = must(
+        (
+          await client.query<{ id: number }>(
+            `SELECT id FROM applications WHERE company_name = 'Soon'`,
+          )
+        ).rows[0],
+      ).id;
       const interview = (round: number, local: string) =>
         client.query(
           `INSERT INTO interviews (application_id, round, scheduled_at, format)
@@ -103,15 +110,15 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
       );
 
       const { data } = await call('/api/dashboard');
-      const counts = data.counts as Record<string, number>;
+      const counts = data['counts'] as Record<string, number>;
       assert.deepEqual(
-        [counts.educations, counts.skills, counts.certifications, counts.applications],
+        [counts['educations'], counts['skills'], counts['certifications'], counts['applications']],
         [1, 1, 5, 7],
       );
-      assert.equal(typeof counts.careers, 'number');
-      assert.equal(typeof counts.projects, 'number');
+      assert.equal(typeof counts['careers'], 'number');
+      assert.equal(typeof counts['projects'], 'number');
       assert.deepEqual(
-        (data.upcomingDeadlines as { companyName: string; deadline: string }[]).map((row) => [
+        (data['upcomingDeadlines'] as { companyName: string; deadline: string }[]).map((row) => [
           row.companyName,
           row.deadline,
         ]),
@@ -122,19 +129,20 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
         ],
       );
       assert.deepEqual(
-        (data.upcomingInterviews as { round: number; date: string; time: string }[]).map((row) => [
-          row.round,
-          row.date,
-          row.time,
-        ]),
+        (data['upcomingInterviews'] as { round: number; date: string; time: string }[]).map(
+          (row) => [row.round, row.date, row.time],
+        ),
         [
           [2, '2026-11-16', '00:00'],
           [3, '2026-11-30', '23:59'],
         ],
       );
-      assert.equal((data.upcomingInterviews as { companyName: string }[])[0].companyName, 'Soon');
+      assert.equal(
+        must((data['upcomingInterviews'] as { companyName: string }[])[0]).companyName,
+        'Soon',
+      );
       assert.deepEqual(
-        (data.expiringCertifications as { name: string; expiryDate: string }[]).map((row) => [
+        (data['expiringCertifications'] as { name: string; expiryDate: string }[]).map((row) => [
           row.name,
           row.expiryDate,
         ]),
@@ -149,7 +157,7 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
       await client.query(`UPDATE certifications SET updated_at = '2099-01-02T00:00:00Z'`);
       await client.query(`UPDATE skills SET updated_at = '2099-06-01T00:00:00Z'`);
       await client.query(`UPDATE educations SET updated_at = '2099-05-01T00:00:00Z'`);
-      const recent = (await call('/api/dashboard')).data.recentlyChanged as {
+      const recent = (await call('/api/dashboard')).data['recentlyChanged'] as {
         section: string;
         title: string;
       }[];

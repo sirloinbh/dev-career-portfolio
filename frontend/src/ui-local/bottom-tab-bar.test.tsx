@@ -3,6 +3,7 @@ import { Home, User } from 'lucide-react';
 import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 
+import { must } from '../test/must';
 import { BottomTabBar } from './bottom-tab-bar';
 import { isTabActive } from './tab-state';
 
@@ -22,9 +23,9 @@ test('marks the tab of the current page, including its activePaths', () => {
 });
 
 test('the root tab is current only on the root, and a path prefix needs a slash', () => {
-  expect(isTabActive('/', items[0])).toBe(true);
-  expect(isTabActive('/careers', items[0])).toBe(false);
-  expect(isTabActive('/skillset', items[1])).toBe(false);
+  expect(isTabActive('/', must(items[0]))).toBe(true);
+  expect(isTabActive('/careers', must(items[0]))).toBe(false);
+  expect(isTabActive('/skillset', must(items[1]))).toBe(false);
 });
 
 test('renders the last slot after the tabs', () => {

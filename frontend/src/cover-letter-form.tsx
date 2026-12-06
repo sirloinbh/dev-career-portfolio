@@ -77,7 +77,11 @@ function QuestionsForm({
     const to = from + by;
     if (to < 0 || to >= drafts.length) return;
     const next = [...drafts];
-    [next[from], next[to]] = [next[to], next[from]];
+    const moving = next[from];
+    const other = next[to];
+    if (!moving || !other) return;
+    next[from] = other;
+    next[to] = moving;
     setDrafts(next);
     // Moving the card can drop focus; keep it on the same button, or the other one at either end.
     const direction = by < 0 ? 'up' : 'down';

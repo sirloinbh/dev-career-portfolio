@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 
+import { must } from '../test/must';
 import { Timeline } from './timeline';
 
 test('each entry shows its date and content in the order given', () => {
@@ -17,5 +18,5 @@ test('each entry shows its date and content in the order given', () => {
   expect(items).toHaveLength(2);
   expect(items[0]).toHaveTextContent('Nov 1, 2026');
   expect(items[0]).toHaveTextContent('Started');
-  expect(items[1].querySelector('time')).toHaveAttribute('datetime', '2026-11-09');
+  expect(must(items[1]).querySelector('time')).toHaveAttribute('datetime', '2026-11-09');
 });

@@ -11,6 +11,7 @@ import {
   type SkillWithUsage,
 } from './skill-data';
 import { findLive, getLive } from './test/live';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -223,7 +224,7 @@ test('grouping keeps the API order within a group', () => {
   const groups = groupSkills([postgres, go, typescript]);
   expect(groups.map((group) => group.category)).toEqual(['language', 'database']);
   // The API sends the strongest first; the screen does not re-sort.
-  expect(groups[0].skills.map((item) => item.name)).toEqual(['Go', 'TypeScript']);
+  expect(must(groups[0]).skills.map((item) => item.name)).toEqual(['Go', 'TypeScript']);
   expect(proficiencyText(1)).toBe('Proficiency 1 of 5, Beginner');
 });
 

@@ -22,7 +22,7 @@ test(
       const add = async (body: Record<string, unknown>) => {
         const response = await call('/api/branding-links', { method: 'POST', body });
         assert.equal(response.status, 201);
-        return response.data.brandingLink as BrandingLink;
+        return response.data['brandingLink'] as BrandingLink;
       };
 
       // Without sortOrder a new link goes last; spaces around the text go.
@@ -54,7 +54,7 @@ test(
       const names = async () => {
         const list = await call('/api/branding-links');
         assert.equal(list.status, 200);
-        return (list.data.brandingLinks as BrandingLink[]).map((row) => row.label);
+        return (list.data['brandingLinks'] as BrandingLink[]).map((row) => row.label);
       };
       assert.deepEqual(await names(), ['GitHub', '기술 블로그', 'LinkedIn']);
 
@@ -64,7 +64,7 @@ test(
         body: { platform: 'other', label: 'Notes', url: 'http://notes.example.com' },
       });
       assert.equal(edited.status, 200);
-      assert.deepEqual(edited.data.brandingLink, {
+      assert.deepEqual(edited.data['brandingLink'], {
         id: blog.id,
         platform: 'other',
         label: 'Notes',

@@ -34,7 +34,7 @@ test(
           body: { companyName, status: 'first_interview' },
         });
         assert.equal(response.status, 201);
-        return (response.data.application as { id: number }).id;
+        return (response.data['application'] as { id: number }).id;
       };
       const first = await addApplication('한국소프트');
       const second = await addApplication('카카오');
@@ -43,7 +43,7 @@ test(
       const list = async (id: number) => {
         const response = await call(path(id));
         assert.equal(response.status, 200);
-        return response.data.interviews as Interview[];
+        return response.data['interviews'] as Interview[];
       };
 
       assert.deepEqual(await list(first), []);
@@ -65,8 +65,8 @@ test(
         body: { round: 1, date: '2026-12-03', time: '23:59', format: 'phone', retrospective: ' ' },
       });
       assert.equal(earlier.status, 201);
-      const secondRound = later.data.interview as Interview;
-      const firstRound = earlier.data.interview as Interview;
+      const secondRound = later.data['interview'] as Interview;
+      const firstRound = earlier.data['interview'] as Interview;
       assert.deepEqual(secondRound, {
         id: secondRound.id,
         round: 2,
@@ -103,7 +103,7 @@ test(
         },
       });
       assert.equal(updated.status, 200);
-      assert.deepEqual(updated.data.interview, {
+      assert.deepEqual(updated.data['interview'], {
         id: firstRound.id,
         round: 1,
         date: '2026-12-12',
@@ -123,14 +123,14 @@ test(
         body: { round: 1, date: '2026-12-12', time: '09:05', format: 'video' },
       });
       assert.equal(wrongOwner.status, 404);
-      assert.equal(wrongOwner.data.error, 'Interview not found');
+      assert.equal(wrongOwner.data['error'], 'Interview not found');
       assert.equal((await call(path(second, firstRound.id), { method: 'DELETE' })).status, 404);
       assert.equal((await list(first)).length, 2);
 
       // A missing application is a 404 for the list and for adding.
       const missing = await call(path(999_999));
       assert.equal(missing.status, 404);
-      assert.equal(missing.data.error, 'Application not found');
+      assert.equal(missing.data['error'], 'Application not found');
       const addToMissing = await call(path(999_999), {
         method: 'POST',
         body: { round: 1, date: '2026-12-12', time: '09:05', format: 'video' },

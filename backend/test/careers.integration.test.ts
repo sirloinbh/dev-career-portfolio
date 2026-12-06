@@ -45,17 +45,17 @@ test('careers are stored, listed newest first, updated and deleted', { skip: !ur
       body: { company: '다온테크', employmentType: 'contract', startDate: '2023-07-03' },
     });
     assert.equal(current.status, 201);
-    const job = current.data.career as Record<string, unknown>;
-    assert.equal(job.endDate, null);
-    assert.equal(job.department, null);
-    assert.equal(job.duties, null);
+    const job = current.data['career'] as Record<string, unknown>;
+    assert.equal(job['endDate'], null);
+    assert.equal(job['department'], null);
+    assert.equal(job['duties'], null);
 
     const created = await call('/api/careers', { method: 'POST', body: startup });
     assert.equal(created.status, 201);
-    const career = created.data.career as Record<string, unknown>;
-    assert.equal(typeof career.id, 'number');
+    const career = created.data['career'] as Record<string, unknown>;
+    assert.equal(typeof career['id'], 'number');
     assert.deepEqual(career, {
-      id: career.id,
+      id: career['id'],
       company: '한빛소프트',
       department: '플랫폼팀',
       position: '백엔드 개발자',
@@ -68,7 +68,7 @@ test('careers are stored, listed newest first, updated and deleted', { skip: !ur
 
     const list = await call('/api/careers');
     assert.equal(list.status, 200);
-    const companies = (list.data.careers as { company: string }[]).map((row) => row.company);
+    const companies = (list.data['careers'] as { company: string }[]).map((row) => row.company);
     assert.deepEqual(companies, ['다온테크', '한빛소프트', '누리랩']);
 
     const updated = await call(`/api/careers/${String(career.id)}`, {
@@ -86,7 +86,7 @@ test('careers are stored, listed newest first, updated and deleted', { skip: !ur
     });
     assert.equal(updated.status, 200);
     // Every column changes, so a column left out of SET or two swapped parameters would show here.
-    assert.deepEqual(updated.data.career, {
+    assert.deepEqual(updated.data['career'], {
       id: career.id,
       company: '한빛소프트',
       department: '결제팀',
@@ -101,12 +101,12 @@ test('careers are stored, listed newest first, updated and deleted', { skip: !ur
     const removed = await call(`/api/careers/${String(career.id)}`, { method: 'DELETE' });
     assert.equal(removed.status, 204);
     const after = await call('/api/careers');
-    assert.equal((after.data.careers as unknown[]).length, 2);
+    assert.equal((after.data['careers'] as unknown[]).length, 2);
 
     for (const request of [{ method: 'PUT', body: startup }, { method: 'DELETE' }]) {
       const missing = await call(`/api/careers/${String(career.id)}`, request);
       assert.equal(missing.status, 404);
-      assert.equal(missing.data.error, 'Career not found');
+      assert.equal(missing.data['error'], 'Career not found');
     }
   });
 });
@@ -154,7 +154,7 @@ test(
         assert.equal(status, 201, employmentType);
       }
       const list = await call('/api/careers');
-      const companies = (list.data.careers as { company: string }[]).map((row) => row.company);
+      const companies = (list.data['careers'] as { company: string }[]).map((row) => row.company);
       assert.deepEqual(companies, [...types].reverse());
     });
   },
