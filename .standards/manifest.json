@@ -1,5 +1,5 @@
 {
-  "centralSha": "97df7ae3b8cb66667ebed1b1a1f015f91cc363a6",
+  "centralSha": "fa6c35fb2880d2a139c91cafdc1bf99142b0eedc",
   "profile": "app",
   "project": "dev-career-portfolio",
   "files": {
@@ -486,7 +486,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "cba9452de97339da2539b3f1f2fcb361762c2f9cb7f97742abf782d433f479c7",
+      "sha256": "b689e7d174da5baedd731758c4fd254c86c82165e5cd85f95854dcd44eda7fcd",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
