@@ -154,3 +154,52 @@ test('a failure while the export is being written cuts the download instead of f
   });
   assert.ok(rolledBack);
 });
+
+// #419: a column the file lacks is left out of the INSERT when it is nullable or has a default.
+test('an old-shape file leaves its missing optional columns out of the INSERT and refuses a missing required one', async () => {
+  const columnRows = dataTables.flatMap((table) => [
+    { table: table.name, column: 'id', optional: false },
+    { table: table.name, column: 'note', optional: true },
+    { table: table.name, column: 'title', optional: false },
+  ]);
+  const statements: string[] = [];
+  const client = {
+    release: () => undefined,
+    query: async (sql: string) => {
+      statements.push(sql.replace(/\s+/g, ' '));
+      return { rows: [], rowCount: 0 };
+    },
+  };
+  const pool = {
+    query: async () => ({ rows: columnRows }),
+    connect: async () => client,
+  } as unknown as Pool;
+  const rows = (...records: Record<string, unknown>[]) => ({
+    ...valid(),
+    tables: { ...emptyTables(), skills: records },
+  });
+  await withApi(pool, async (call) => {
+    const ok = await call('/api/data/import', {
+      method: 'POST',
+      body: rows({ id: 1, title: 'a' }, { id: 2, title: 'b' }),
+    });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    const insert = statements.find((sql) => sql.startsWith('INSERT INTO skills'));
+    assert.ok(
+      insert?.startsWith(
+        'INSERT INTO skills ("id", "title") OVERRIDING SYSTEM VALUE SELECT "id", "title" FROM',
+      ),
+    );
+
+    const required = await call('/api/data/import', { method: 'POST', body: rows({ id: 1 }) });
+    assert.equal(required.status, 400);
+    assert.match(String(required.data.error), /Table skills, row 1: missing column title/);
+
+    const mixed = await call('/api/data/import', {
+      method: 'POST',
+      body: rows({ id: 1, title: 'a', note: 'n' }, { id: 2, title: 'b' }),
+    });
+    assert.equal(mixed.status, 400);
+    assert.match(String(mixed.data.error), /row 2: has different columns from row 1/);
+  });
+});

@@ -36,8 +36,8 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 - Attachment owner and kind (#294): a file belongs to exactly one of `certification_id`, `project_id` or `education_id`. A file of an education also has `kind` (`graduation_certificate` or `transcript`); `kind` is `null` for every other file, and an education keeps one file of each kind. Both columns are exported and imported like any other column, so a re-import keeps the files and their kind.
 - Application forms (#301): the `application_forms` table (uploaded form file, its extracted or pasted text, optional `application_id`) is exported like attachments: `data` is base64 text and must be valid base64 on import. A form's `application_id` stays as it is, so the link survives the round trip.
 - Branding links (#298): `branding_links` is exported like any other table (`platform`, `label`, `url`, `sort_order`).
-- Cert Manager import (#297): `certifications` has a nullable `cert_manager_id` (the key of the Cert Manager record a row was copied from). It travels like any column, so an import file must carry it; a file exported before migration 024 has no such column and is refused.
-- Resume drafts (#304): `resume_drafts` holds the saved AI draft of a form, one row per question (`application_form_id`, `position`, `question`, `answer`, `ai_written`, `feedback`). `feedback` (#368) is `useful`, `not_useful` or `null`. It is exported like any other table and comes after `application_forms`; a file exported before migration 028 whose `resume_drafts` has rows lacks `feedback` and is refused (an empty list still imports).
+- Cert Manager import (#297): `certifications` has a nullable `cert_manager_id` (the key of the Cert Manager record a row was copied from). It is exported like any column, and a file exported before migration 024 (no such column) still imports: the missing column becomes `null` (#419).
+- Resume drafts (#304): `resume_drafts` holds the saved AI draft of a form, one row per question (`application_form_id`, `position`, `question`, `answer`, `ai_written`, `feedback`). `feedback` (#368) is `useful`, `not_useful` or `null`. It is exported like any other table and comes after `application_forms`; a file exported before migration 028 lacks `feedback` and still imports: the missing column becomes `null` (#419).
 - Dropped columns (#332): an export made before `projects.technologies` was dropped still has that key in its `projects` rows. The import ignores it (it is removed before the column check), so such a file still restores. A newer file never has it.
 - Text is UTF-8 JSON, so Korean text survives unchanged.
 
@@ -55,7 +55,7 @@ An optional top-level key `level` carries the 7 Level tables (`goal_settings`, `
 
 ## Import rules
 
-1. The file is parsed and checked with Zod first: format, version, that every table is a list of rows, and that every row is an object. Then each row's keys must be exactly the table's columns (no unknown, none missing).
+1. The file is parsed and checked with Zod first: format, version, that every table is a list of rows, and that every row is an object. Then each row's keys are checked against the table's columns (#419): a key the table does not have is refused; a missing column that is nullable or has a default is allowed (the import leaves it out of the INSERT, so it gets `null` or its default), and a missing column that is `NOT NULL` without a default is refused (`Table skills, row 1: missing column name`). Rows of one table must leave out the same columns.
 2. One transaction empties every table (`TRUNCATE ... RESTART IDENTITY`), inserts the rows (the database's own constraints still apply), and moves each id sequence past the highest imported id. Any error, including a row the database refuses, rolls the whole transaction back.
 3. The request body limit for this one route is 100 MB (other routes: 256 kB).
 
@@ -69,7 +69,7 @@ An optional top-level key `level` carries the 7 Level tables (`goal_settings`, `
 
 ## Adding a table
 
-`dataTables` in `backend/src/routes/data.ts` lists the exported tables in dependency order. A new table must be added there (or to `skippedTables`); the integration test fails until it is. Changing columns of an existing table keeps `version` 1 readable only for files that have the new columns, so bump `version` when old files must still be accepted.
+`dataTables` in `backend/src/routes/data.ts` lists the exported tables in dependency order. A new table must be added there (or to `skippedTables`); the integration test fails until it is. A new column that is nullable or has a default keeps `version` 1 readable for older files (#419). A new `NOT NULL` column without a default, or a changed meaning, makes older files unreadable, so bump `version` (or give the column a default) when old files must still be accepted.
 
 ## Backups
 
