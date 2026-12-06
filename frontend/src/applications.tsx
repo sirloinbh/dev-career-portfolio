@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { FileText } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -7,23 +8,36 @@ import {
   applicationApi,
   applicationFieldOf,
   type ApplicationForm,
+  applicationGroups,
   applicationList,
   type ApplicationPaths,
+  type ApplicationStatus,
   applicationStatuses,
   applicationStatusLabels,
   applicationStatusVariant,
   deadlineText,
+  dropStatus,
   emptyApplicationForm,
+  groupOfStatus,
+  statusHistoryPath,
   toApplicationForm,
   toApplicationInput,
 } from './application-data';
 import { ExternalLink } from './components/external-link/external-link';
 import { safeWebUrl } from './components/external-link/web-link';
+import { ToggleChips } from './components/toggle-chips/toggle-chips';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './components/ui/dropdown-menu';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { toast } from './components/ui/sonner';
 import { coverLetterApi } from './cover-letter-data';
 import { controlClass } from './form-fields';
 import { typedDate, useServerForm } from './form-state';
@@ -31,32 +45,49 @@ import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { serviceToday } from './lib/format';
 import { DeleteIcon, EditIcon, SortIcon } from './lib/icons';
+import { apiKey } from './lib/query';
+import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
-import { useKnownValues } from './list-query';
+import { useKnownValues, useRefreshList } from './list-query';
 import { applicationTools } from './list-tools';
 import { TextBlocks } from './text-blocks';
 import { TextControl } from './text-control';
+import { GroupedList } from './ui-local/grouped-list';
+import { KanbanBoard, type KanbanDragProps } from './ui-local/kanban-board';
+import { useMediaQuery } from './ui-local/use-media-query';
 
 function ApplicationItem({
   application,
   today,
   paths,
   onDelete,
+  onMove,
+  dragProps,
 }: {
   application: Application;
   today: string;
   paths: ApplicationPaths;
   onDelete: (application: Application) => Promise<void>;
+  onMove: (application: Application, status: ApplicationStatus) => void;
+  /** Set on the board, where the card can be dragged to another column. */
+  dragProps?: KanbanDragProps;
 }) {
   const titleId = `application-${application.id}`;
   const posting = application.postingUrl ? safeWebUrl(application.postingUrl) : null;
   return (
-    <li aria-labelledby={titleId} className="flex flex-col gap-2 p-4">
+    <li
+      aria-labelledby={titleId}
+      {...dragProps}
+      className={cn(
+        'flex flex-col gap-2 p-4',
+        dragProps && 'cursor-grab rounded-lg border bg-card text-card-foreground shadow-xs',
+      )}
+    >
       <div className="flex flex-wrap items-center gap-2">
         {/* break-keep keeps Korean words whole; wrap-anywhere still breaks a long unspaced name at 390px. */}
-        <h2 id={titleId} className="text-body font-semibold wrap-anywhere break-keep">
+        <h3 id={titleId} className="text-body font-semibold wrap-anywhere break-keep">
           {application.companyName}
-        </h2>
+        </h3>
         <Badge variant={applicationStatusVariant[application.status]}>
           {applicationStatusLabels[application.status]}
         </Badge>
@@ -89,10 +120,109 @@ function ApplicationItem({
             Edit
           </Link>
         </Button>
+        <MoveTo application={application} onMove={onMove} />
         <DeleteApplication application={application} onDelete={onDelete} />
       </div>
     </li>
   );
+}
+
+/** The keyboard and touch way to change the stage: a menu of every status (#364). Dragging is the pointer way. */
+function MoveTo({
+  application,
+  onMove,
+}: {
+  application: Application;
+  onMove: (application: Application, status: ApplicationStatus) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={`Move ${application.companyName} to another status`}
+        >
+          Move to
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {applicationStatuses.map((status) => (
+          <DropdownMenuItem
+            key={status}
+            disabled={status === application.status}
+            onSelect={() => onMove(application, status)}
+          >
+            {applicationStatusLabels[status]}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The phone view (#364): the applications grouped by the board's five columns under sticky headings with the same
+ * counts, and chips to show one group. No chip chosen shows every group that has applications.
+ */
+function PhoneGroups({
+  rows,
+  renderRow,
+}: {
+  rows: Application[];
+  renderRow: (row: Application) => ReactNode;
+}) {
+  const [chosen, setChosen] = useState('');
+  const groups = applicationGroups.map((group) => ({
+    ...group,
+    rows: rows.filter((row) => groupOfStatus(row.status).id === group.id),
+  }));
+  const shown = groups.filter(
+    (group) => group.rows.length > 0 && (chosen === '' || chosen === group.id),
+  );
+  return (
+    <div role="group" aria-label="Application list" className="flex flex-col gap-4">
+      <ToggleChips
+        aria-label="Show one stage group"
+        value={chosen}
+        onValueChange={setChosen}
+        options={groups.map((group) => ({
+          value: group.id,
+          label: `${group.label} ${String(group.rows.length)}`,
+        }))}
+      />
+      <GroupedList
+        groups={shown.map((group) => ({
+          key: group.id,
+          heading: `${group.label} · ${String(group.rows.length)}`,
+          children: (
+            <ItemUl label={`${group.label} applications`}>{group.rows.map(renderRow)}</ItemUl>
+          ),
+        }))}
+      />
+    </div>
+  );
+}
+
+/** Changes the stage, then refreshes the list and that application's history; a failure is a toast. */
+function useMoveApplication() {
+  const refresh = useRefreshList(applicationList.path);
+  const client = useQueryClient();
+  return async (application: Application, status: ApplicationStatus) => {
+    if (application.status === status) return;
+    try {
+      await applicationApi.move(application, status);
+      toast.success(`${application.companyName} moved to ${applicationStatusLabels[status]}`);
+    } catch (error) {
+      toast.error(errorText(error, 'Could not change the status'));
+      return;
+    }
+    await Promise.all([
+      refresh(),
+      client.invalidateQueries({ queryKey: apiKey(statusHistoryPath(String(application.id))) }),
+    ]);
+  };
 }
 
 /** What the delete dialog says about the questions, once it knows how many there are. */
@@ -151,6 +281,9 @@ function DeleteApplication({
 export function ApplicationList({ paths }: { paths: ApplicationPaths }) {
   // Read once per render: the countdown follows the service date, not the device's time zone.
   const today = serviceToday();
+  const move = useMoveApplication();
+  // A board on a wide screen; the list on a phone.
+  const wide = useMediaQuery('(min-width: 1024px)');
   return (
     <ItemListPage<Application>
       list={applicationList}
@@ -167,19 +300,50 @@ export function ApplicationList({ paths }: { paths: ApplicationPaths }) {
       deleteNoun="application"
       deleteName={(row) => row.companyName}
       removeRow={(row) => applicationApi.remove(row.id)}
-      renderRows={(rows, onDelete) => (
-        <ItemUl label="Application list">
-          {rows.map((row) => (
-            <ApplicationItem
-              key={row.id}
-              application={row}
-              today={today}
-              paths={paths}
-              onDelete={onDelete}
-            />
-          ))}
-        </ItemUl>
-      )}
+      renderRows={(rows, onDelete) =>
+        wide ? (
+          <KanbanBoard
+            label="Application pipeline"
+            columns={applicationGroups.map((group) => ({
+              id: group.id,
+              label: group.label,
+              items: rows.filter((row) => groupOfStatus(row.status).id === group.id),
+            }))}
+            itemKey={(row) => row.id}
+            onMove={(key, columnId) => {
+              const status = dropStatus(columnId);
+              const row = rows.find((item) => String(item.id) === key);
+              if (row && status && groupOfStatus(row.status).id !== columnId)
+                void move(row, status);
+            }}
+            renderCard={(row, dragProps) => (
+              <ApplicationItem
+                key={row.id}
+                application={row}
+                today={today}
+                paths={paths}
+                onDelete={onDelete}
+                onMove={(application, status) => void move(application, status)}
+                dragProps={dragProps}
+              />
+            )}
+          />
+        ) : (
+          <PhoneGroups
+            rows={rows}
+            renderRow={(row) => (
+              <ApplicationItem
+                key={row.id}
+                application={row}
+                today={today}
+                paths={paths}
+                onDelete={onDelete}
+                onMove={(application, status) => void move(application, status)}
+              />
+            )}
+          />
+        )
+      }
     />
   );
 }

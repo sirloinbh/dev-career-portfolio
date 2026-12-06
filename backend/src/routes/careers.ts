@@ -2,7 +2,8 @@ import type { Express } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { HttpError, parseId, serviceDate } from '../standard/http.js';
+import { defineEntity, registerEntityRoutes } from '../entity.js';
+import { serviceDate } from '../standard/http.js';
 import { experienceOf } from '../usage-period.js';
 import { calendarDate, objectBodyError, oneOfError, optionalText, requiredText } from './shared.js';
 
@@ -35,99 +36,40 @@ export const careerInput = z
     }
   });
 
-type CareerRow = {
-  id: number;
-  startDate: string;
-  endDate: string | null;
-  employmentType: string;
-} & Record<string, unknown>;
+const career = defineEntity<z.output<typeof careerInput>>({
+  table: 'careers',
+  label: 'Career',
+  fields: {
+    company: 'company',
+    department: 'department',
+    position: 'position',
+    employmentType: 'employment_type',
+    startDate: 'start_date',
+    endDate: 'end_date',
+    duties: 'duties',
+    achievements: 'achievements',
+  },
+});
 
-const columns = `id, company, department, position, employment_type AS "employmentType",
-  start_date AS "startDate", end_date AS "endDate", duties, achievements`;
-
-const notFoundError = () => new HttpError(404, 'Career not found');
+const listOrder = 'start_date DESC, careers.id DESC';
 
 /** The careers in the order the list shows them. `limit` bounds the result for callers that need it (the AI tool). */
-export async function listCareers(db: Pick<Pool, 'query'>, limit?: number) {
-  const { rows } = await db.query<CareerRow>(
-    `SELECT ${columns} FROM careers
-     ORDER BY start_date DESC, careers.id DESC${limit === undefined ? '' : ' LIMIT $1'}`,
-    limit === undefined ? [] : [limit],
-  );
-  return rows;
+export function listCareers(db: Pick<Pool, 'query'>, limit?: number) {
+  return career.list(db, listOrder, limit);
 }
 
 export function registerCareerRoutes(app: Express, pool: Pool) {
-  app.get('/api/careers', async (_req, res) => {
+  registerEntityRoutes(app, pool, {
+    entity: career,
+    input: careerInput,
+    singular: 'career',
+    plural: 'careers',
+    order: listOrder,
     // The totals come with the list (#355), so the screen never works them out with the device date.
-    const careers = await listCareers(pool);
-    const today = serviceDate();
-    res.json({
-      careers,
-      today,
-      experience: experienceOf(careers, today),
-    });
-  });
-
-  app.get('/api/careers/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'career');
-    const { rows } = await pool.query<CareerRow>(`SELECT ${columns} FROM careers WHERE id = $1`, [
-      id,
-    ]);
-    if (rows.length === 0) throw notFoundError();
-    res.json({ career: rows[0] });
-  });
-
-  app.post('/api/careers', async (req, res) => {
-    const input = careerInput.parse(req.body);
-    const { rows } = await pool.query<CareerRow>(
-      `INSERT INTO careers (company, department, position, employment_type, start_date, end_date,
-         duties, achievements)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING ${columns}`,
-      [
-        input.company,
-        input.department,
-        input.position,
-        input.employmentType,
-        input.startDate,
-        input.endDate,
-        input.duties,
-        input.achievements,
-      ],
-    );
-    res.status(201).json({ career: rows[0] });
-  });
-
-  app.put('/api/careers/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'career');
-    const input = careerInput.parse(req.body);
-    const { rows } = await pool.query<CareerRow>(
-      `UPDATE careers
-       SET company = $2, department = $3, position = $4, employment_type = $5, start_date = $6,
-           end_date = $7, duties = $8, achievements = $9, updated_at = now()
-       WHERE id = $1
-       RETURNING ${columns}`,
-      [
-        id,
-        input.company,
-        input.department,
-        input.position,
-        input.employmentType,
-        input.startDate,
-        input.endDate,
-        input.duties,
-        input.achievements,
-      ],
-    );
-    if (rows.length === 0) throw notFoundError();
-    res.json({ career: rows[0] });
-  });
-
-  app.delete('/api/careers/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'career');
-    const { rowCount } = await pool.query('DELETE FROM careers WHERE id = $1', [id]);
-    if (rowCount === 0) throw notFoundError();
-    res.status(204).end();
+    list: async (db) => {
+      const careers = await listCareers(db);
+      const today = serviceDate();
+      return { careers, today, experience: experienceOf(careers, today) };
+    },
   });
 }

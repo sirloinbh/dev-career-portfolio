@@ -57,6 +57,29 @@ export const applicationStatusVariant = {
 } as const satisfies Record<ApplicationStatus, string>;
 
 /**
+ * The pipeline columns (#364): five groups of the eight statuses. Dropping a card on a group sets the group's first
+ * status (`dropStatus`); the Move to menu offers every status for the exact one.
+ */
+export const applicationGroups = [
+  { id: 'drafting', label: 'Drafting', statuses: ['drafting'] },
+  { id: 'submitted', label: 'Submitted', statuses: ['submitted', 'document_passed'] },
+  { id: 'interviewing', label: 'Interviewing', statuses: ['first_interview', 'second_interview'] },
+  { id: 'offer', label: 'Offer', statuses: ['offer'] },
+  { id: 'closed', label: 'Closed', statuses: ['rejected', 'withdrawn'] },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  statuses: readonly ApplicationStatus[];
+}[];
+
+export const groupOfStatus = (status: ApplicationStatus) =>
+  applicationGroups.find((group) => (group.statuses as readonly string[]).includes(status))!;
+
+/** The status a card gets when it is dropped on a group: the group's first. */
+export const dropStatus = (groupId: string) =>
+  applicationGroups.find((group) => group.id === groupId)?.statuses[0];
+
+/**
  * "Due November 20, 2026 · D-15", or "No deadline". The countdown ("D-15", "Due today", "Overdue") only
  * matters while the cover letter is still being written; an application past that stage shows
  * the date alone.
@@ -160,6 +183,12 @@ export const applicationApi = {
   update: (id: number, input: ApplicationInput) =>
     requestJson<{ application: Application }>(`${base}/${id}`, { method: 'PUT', body: input }),
   remove: (id: number) => requestJson<undefined>(`${base}/${id}`, { method: 'DELETE' }),
+  /** A status change is the update with the other fields as they are; the server writes the history row (#229). */
+  move: (application: Application, status: ApplicationStatus) =>
+    requestJson<{ application: Application }>(`${base}/${application.id}`, {
+      method: 'PUT',
+      body: toApplicationInput({ ...toApplicationForm(application), status }),
+    }),
 };
 
 /** One change of stage (#229); `fromStatus` is null for the first row. `date` is YYYY-MM-DD in the service time zone. */
@@ -170,7 +199,7 @@ export type StatusChange = {
   date: string;
 };
 
-const statusHistoryPath = (applicationId: string) =>
+export const statusHistoryPath = (applicationId: string) =>
   `/api/applications/${encodeURIComponent(applicationId)}/status-history`;
 
 /** The stage changes of one application, oldest first, through the shared query layer. */
