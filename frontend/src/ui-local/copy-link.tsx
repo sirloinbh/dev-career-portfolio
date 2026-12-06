@@ -1,9 +1,10 @@
 // Local fallback for the copy-link pattern. Replace with the design-system version when sirloinbh/design-system#119 ships.
-import { Check, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { toast } from '../components/ui/sonner';
+import { ConfirmIcon } from '../lib/icons';
 
 const COPIED_MS = 2000;
 
@@ -35,7 +36,7 @@ export function CopyLinkButton({
 
   return (
     <Button type="button" variant="outline" onClick={() => void copy()}>
-      {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+      {copied ? <ConfirmIcon aria-hidden /> : <Copy aria-hidden />}
       <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
     </Button>
   );

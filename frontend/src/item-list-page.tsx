@@ -1,4 +1,3 @@
-import { SearchX } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -9,6 +8,7 @@ import { SkeletonList } from './components/ui/skeleton';
 import { deleteItem } from './delete-item';
 import { entryCount } from './entry-count';
 import { LoadErrorNotice } from './item-list-page-notice';
+import { NotFoundIcon } from './lib/icons';
 import { AddIcon } from './lib/icons';
 import { type ListQuery, useListQuery, useRefreshList } from './list-query';
 import { ListToolbar } from './list-toolbar';
@@ -125,7 +125,7 @@ export function ItemListPage<Row extends { id: number | string }>({
       {hasRows && allRows.length > 0 && rows.length === 0 ? (
         <EmptyState
           className="break-keep"
-          icon={<SearchX />}
+          icon={<NotFoundIcon />}
           title="No entries match"
           description="Change the search or the filter to see more."
           action={

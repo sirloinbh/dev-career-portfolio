@@ -1,14 +1,15 @@
 import { render, screen } from '@testing-library/react';
-import { Home, User } from 'lucide-react';
+import { User } from 'lucide-react';
 import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 
+import { HomeIcon } from '../lib/icons';
 import { must } from '../test/must';
 import { BottomTabBar } from './bottom-tab-bar';
 import { isTabActive } from './tab-state';
 
 const items = [
-  { to: '/', label: 'Today', icon: Home },
+  { to: '/', label: 'Today', icon: HomeIcon },
   { to: '/educations', label: 'Profile', icon: User, activePaths: ['/careers', '/skills'] },
 ];
 
