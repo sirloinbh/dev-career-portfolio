@@ -1,7 +1,7 @@
-import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { MoreIcon } from './lib/icons';
 import { ICON_SIZE } from './lib/icons';
 import { BottomSheet } from './ui-local/bottom-sheet';
 import { BottomTabBar } from './ui-local/bottom-tab-bar';
@@ -28,7 +28,7 @@ export function BottomNav({ tabs, more }: { tabs: TabItem[]; more: TabItem[] }) 
           onClick={() => setOpen(true)}
           className={`${tabClass(moreActive)} w-full cursor-pointer`}
         >
-          <Ellipsis className={ICON_SIZE.menu} aria-hidden />
+          <MoreIcon className={ICON_SIZE.menu} aria-hidden />
           More
         </button>
       </BottomTabBar>
