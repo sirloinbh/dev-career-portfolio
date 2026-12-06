@@ -6,6 +6,7 @@ import { toast } from './components/ui/sonner';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { listQuery } from './list-query';
 import { findLive } from './test/live';
+import { must } from './test/must';
 import { TestQueryProvider } from './test/query';
 import { serveList } from './test/serve-list';
 
@@ -85,7 +86,7 @@ test('deleting removes the row at once and moves focus to the title; a failed re
     .fn<() => Promise<Row[]>>()
     .mockResolvedValueOnce(rows)
     .mockRejectedValueOnce(new Error('down'))
-    .mockResolvedValueOnce([rows[1]]);
+    .mockResolvedValueOnce([must(rows[1])]);
   const removeRow = setup(load);
   fireEvent.click(await screen.findByRole('button', { name: 'Delete First' }));
   expect(await findLive('alert')).toHaveTextContent(

@@ -51,7 +51,7 @@ test('an upload is stored with the sniffed type and a Korean name intact', async
   assert.equal(status, 201);
   assert.equal(inserts.length, 1);
   assert.deepEqual(inserts[0]?.slice(0, 4), [3, '정보처리기사.pdf', 'application/pdf', pdf.length]);
-  assert.equal((data.attachment as { contentType: string }).contentType, 'application/pdf');
+  assert.equal((data['attachment'] as { contentType: string }).contentType, 'application/pdf');
 });
 
 test('a WebP upload is stored as image/webp', async () => {
@@ -62,7 +62,7 @@ test('a WebP upload is stored as image/webp', async () => {
   });
   assert.equal(status, 201);
   assert.deepEqual(inserts[0]?.slice(0, 4), [3, 'phone.webp', 'image/webp', webp.length]);
-  assert.equal((data.attachment as { contentType: string }).contentType, 'image/webp');
+  assert.equal((data['attachment'] as { contentType: string }).contentType, 'image/webp');
 });
 
 test('a wrong type is refused even when the name says PDF', async () => {
@@ -72,7 +72,7 @@ test('a wrong type is refused even when the name says PDF', async () => {
     bytes: Buffer.from('MZ not a pdf'),
   });
   assert.equal(status, 400);
-  assert.equal(data.error, 'File must be a PDF, PNG, JPEG or WebP');
+  assert.equal(data['error'], 'File must be a PDF, PNG, JPEG or WebP');
   assert.equal(inserts.length, 0);
 });
 
@@ -84,7 +84,7 @@ test('a file over 5 MB is refused and nothing is stored', async () => {
     bytes: big,
   });
   assert.equal(status, 400);
-  assert.equal(data.error, 'File must be at most 5 MB');
+  assert.equal(data['error'], 'File must be at most 5 MB');
   assert.equal(inserts.length, 0);
 });
 
@@ -139,7 +139,7 @@ test('an education file needs a known kind and replaces the file of that kind in
 
   const missing = await upload(pool, path, { name: 'a.pdf', bytes: pdf });
   assert.equal(missing.status, 400);
-  assert.equal(missing.data.error, 'Kind must be graduation_certificate or transcript');
+  assert.equal(missing.data['error'], 'Kind must be graduation_certificate or transcript');
   const unknown = await upload(pool, `${path}?kind=diploma`, { name: 'a.pdf', bytes: pdf });
   assert.equal(unknown.status, 400);
   assert.equal(inserts.length, 0);
@@ -149,7 +149,7 @@ test('an education file needs a known kind and replaces the file of that kind in
     bytes: pdf,
   });
   assert.equal(status, 201);
-  assert.equal((data.attachment as { kind: string }).kind, 'transcript');
+  assert.equal((data['attachment'] as { kind: string }).kind, 'transcript');
   assert.deepEqual(inserts[0]?.slice(0, 4), [4, '성적증명서.pdf', 'application/pdf', pdf.length]);
   assert.equal(inserts[0]?.[5], 'transcript');
   assert.deepEqual(statements.slice(-4), ['BEGIN', 'DELETE', 'INSERT', 'COMMIT']);

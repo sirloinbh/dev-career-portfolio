@@ -5,6 +5,7 @@ import { App } from './app';
 import { preloadPages } from './pages';
 import { type Project, projectPeriodText, projectRoleText } from './project-data';
 import { findLive, getLive } from './test/live';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -138,9 +139,9 @@ test('a running project shows "Ongoing" and every block that was filled in', asy
   const [summary, contributions, technologies] = within(item).getAllByRole('definition');
   expect(summary).toHaveTextContent('월말 정산을 배치로 옮긴 프로젝트');
   // Line breaks are kept as typed.
-  expect(contributions.textContent).toBe('정산 시간 6시간 → 40분\n대사 오류 0건');
+  expect(must(contributions).textContent).toBe('정산 시간 6시간 → 40분\n대사 오류 0건');
   expect(
-    within(technologies)
+    within(must(technologies))
       .getAllByRole('listitem')
       .map((tag) => tag.textContent),
   ).toEqual(['TypeScript', 'PostgreSQL', 'AWS Lambda']);
@@ -169,7 +170,7 @@ test('the search finds a project by the name of a skill it used', async () => {
   fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'postgresql' } });
   const found = await screen.findByRole('list', { name: 'Project list' });
   await vi.waitFor(() => expect(rowsOf(found)).toHaveLength(1));
-  expect(within(rowsOf(found)[0]).getByRole('heading', { level: 2 })).toHaveTextContent(
+  expect(within(must(rowsOf(found)[0])).getByRole('heading', { level: 2 })).toHaveTextContent(
     '주문 정산 자동화',
   );
 });

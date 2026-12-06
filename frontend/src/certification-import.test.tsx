@@ -51,7 +51,7 @@ function serve(
   afterImport: Certification[] = [typed, imported],
 ) {
   let rows = [typed];
-  const calls: { method: string; url: string; body?: string }[] = [];
+  const calls: { method: string; url: string; body?: string | undefined }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {

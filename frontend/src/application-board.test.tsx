@@ -5,6 +5,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { App } from './app';
 import type { Application } from './application-data';
 import { preloadPages } from './pages';
+import { must } from './test/must';
 import { parseRequest, unexpectedRequest } from './test/route';
 
 beforeAll(async () => {
@@ -45,7 +46,7 @@ function serve(rows: Application[]) {
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
         puts.push({ url: request.path, body });
         const target = rows.find((item) => item.id === Number(match[1]));
-        if (target) target.status = body.status as Application['status'];
+        if (target) target.status = body['status'] as Application['status'];
         return Promise.resolve(new Response(JSON.stringify({ application: target })));
       }
       return unexpectedRequest(request);
@@ -74,7 +75,7 @@ test('a wide screen shows one column per status group, each with its count', asy
   const counts = Object.fromEntries(
     ['Drafting', 'Submitted', 'Interviewing', 'Offer', 'Closed'].map((name) => [
       name,
-      /Count: (\d+)/.exec(within(column(name)).getAllByRole('heading')[0].textContent)?.[1],
+      /Count: (\d+)/.exec(must(within(column(name)).getAllByRole('heading')[0]).textContent)?.[1],
     ]),
   );
   expect(counts).toEqual({
@@ -98,8 +99,8 @@ test('Move to changes the status with the other fields kept, and the card change
   await user.click(within(cardOf('구름데이터')).getByRole('button', { name: /Move 구름데이터/ }));
   await user.click(await screen.findByRole('menuitem', { name: 'Second interview' }));
   await waitFor(() => expect(puts).toHaveLength(1));
-  expect(puts[0].url).toBe('/api/applications/1');
-  expect(puts[0].body).toEqual({
+  expect(must(puts[0]).url).toBe('/api/applications/1');
+  expect(must(puts[0]).body).toEqual({
     companyName: '구름데이터',
     position: '백엔드',
     postingUrl: '',
@@ -129,5 +130,5 @@ test("dropping a card on another column sets that group's first status; the same
   fireEvent.dragOver(column('Closed'), { dataTransfer });
   fireEvent.drop(column('Closed'), { dataTransfer });
   await waitFor(() => expect(puts).toHaveLength(1));
-  expect(puts[0].body).toMatchObject({ status: 'rejected' });
+  expect(must(puts[0]).body).toMatchObject({ status: 'rejected' });
 });

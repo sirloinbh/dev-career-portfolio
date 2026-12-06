@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import type { Career } from './career-data';
 import type { Education } from './education-data';
 import type { Project } from './project-data';
+import { must } from './test/must';
 import { buildTimeline, clusterOverlaps } from './timeline-data';
 
 // All names here are made up for the test.
@@ -85,11 +86,11 @@ test('entries of every kind are ordered newest start first', () => {
 });
 
 test('a running item ends today in the service time zone and is marked ongoing', () => {
-  const [[current]] = buildTimeline(
+  const [firstCluster] = buildTimeline(
     { careers: [career(1, 'Now Co', '2024-01-02', null)], educations: [], projects: [] },
     today,
   );
-  expect(current).toMatchObject({
+  expect(must(firstCluster?.[0])).toMatchObject({
     end: today,
     ongoing: true,
     periodText: 'Jan 2, 2024 – Present',
@@ -97,12 +98,12 @@ test('a running item ends today in the service time zone and is marked ongoing',
 });
 
 test('a graduated record without an end date is a point in time, not a running period', () => {
-  const [[done]] = buildTimeline(
+  const [doneCluster] = buildTimeline(
     { careers: [], educations: [education(1, 'Test U', '2015-03-02', null)], projects: [] },
     today,
   );
-  expect(done).toMatchObject({ end: '2015-03-02', ongoing: false });
-  const [[enrolled]] = buildTimeline(
+  expect(must(doneCluster?.[0])).toMatchObject({ end: '2015-03-02', ongoing: false });
+  const [enrolledCluster] = buildTimeline(
     {
       careers: [],
       educations: [education(2, 'Grad U', '2024-03-04', null, 'enrolled')],
@@ -110,7 +111,7 @@ test('a graduated record without an end date is a point in time, not a running p
     },
     today,
   );
-  expect(enrolled).toMatchObject({ end: today, ongoing: true });
+  expect(must(enrolledCluster?.[0])).toMatchObject({ end: today, ongoing: true });
 });
 
 test('overlapping periods share a cluster; a gap starts a new one', () => {

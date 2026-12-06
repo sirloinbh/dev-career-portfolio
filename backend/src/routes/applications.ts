@@ -59,13 +59,15 @@ export async function insertApplication(
      RETURNING ${columns}`,
     [input.companyName, input.position, input.postingUrl, input.deadline, input.status, input.memo],
   );
+  const row = rows[0];
+  if (!row) throw new Error('INSERT INTO applications returned no row');
   // The first row of the history: the stage the application started in.
   await client.query(
     `INSERT INTO application_status_history (application_id, from_status, status)
      VALUES ($1, NULL, $2)`,
-    [rows[0].id, input.status],
+    [row.id, input.status],
   );
-  return rows[0];
+  return row;
 }
 
 /** The application saved for this posting link, if any: saving the same posting twice adds nothing. */
@@ -120,7 +122,8 @@ export function registerApplicationRoutes(app: Express, pool: Pool, today: () =>
         'SELECT status FROM applications WHERE id = $1 FOR UPDATE',
         [id],
       );
-      if (current.rows.length === 0) throw notFoundError();
+      const before = current.rows[0];
+      if (!before) throw notFoundError();
       const { rows } = await client.query<ApplicationRow>(
         `UPDATE applications
          SET company_name = $2, position = $3, posting_url = $4, deadline = $5, status = $6,
@@ -138,14 +141,16 @@ export function registerApplicationRoutes(app: Express, pool: Pool, today: () =>
         ],
       );
       // One history row for a real change of stage; saving other fields writes none.
-      if (current.rows[0].status !== input.status) {
+      const row = rows[0];
+      if (!row) throw notFoundError();
+      if (before.status !== input.status) {
         await client.query(
           `INSERT INTO application_status_history (application_id, from_status, status)
            VALUES ($1, $2, $3)`,
-          [id, current.rows[0].status, input.status],
+          [id, before.status, input.status],
         );
       }
-      return rows[0];
+      return row;
     });
     res.json({ application: updated });
   });

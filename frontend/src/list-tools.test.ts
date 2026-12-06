@@ -22,6 +22,7 @@ import {
 } from './list-view';
 import type { Project } from './project-data';
 import type { Skill } from './skill-data';
+import { must } from './test/must';
 
 // All names here are made up for the test.
 
@@ -51,7 +52,7 @@ test('search ignores case, extra spaces and composed versus decomposed Korean', 
   expect(search('')).toEqual([1, 2]);
   expect(search('nothing like this')).toEqual([]);
   expect(normalizeSearch('  A  b ')).toBe('a b');
-  expect(matchesSearch(rows[0], careerTools, '소프트 backend')).toBe(true);
+  expect(matchesSearch(must(rows[0]), careerTools, '소프트 backend')).toBe(true);
 });
 
 test('careers filter by employment type and sort by start or company', () => {

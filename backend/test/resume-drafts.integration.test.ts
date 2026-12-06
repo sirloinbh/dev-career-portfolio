@@ -27,13 +27,13 @@ test(
       bytes: makePdf(['Why us?']),
     });
     assert.equal(sent.status, 201);
-    const formId = (sent.data.applicationForm as { id: number }).id;
+    const formId = (sent.data['applicationForm'] as { id: number }).id;
     const path = `/api/application-forms/${String(formId)}/draft`;
 
     await withApi(pool, async (call) => {
       const empty = await call(path);
       assert.equal(empty.status, 200);
-      assert.deepEqual(empty.data.blocks, []);
+      assert.deepEqual(empty.data['blocks'], []);
       assert.equal((await call('/api/application-forms/999999/draft')).status, 404);
 
       const saved = await call(path, {
@@ -46,7 +46,7 @@ test(
         },
       });
       assert.equal(saved.status, 200, JSON.stringify(saved.data));
-      const blocks = saved.data.blocks as (Block & { updatedAt: string })[];
+      const blocks = saved.data['blocks'] as (Block & { updatedAt: string })[];
       assert.deepEqual(
         blocks.map(({ question, answer, aiWritten }) => ({ question, answer, aiWritten })),
         [
@@ -75,7 +75,7 @@ test(
       assert.equal(rated.status, 200, JSON.stringify(rated.data));
       const reread = await call(path);
       assert.deepEqual(
-        (reread.data.blocks as { feedback: string | null }[]).map((b) => b.feedback),
+        (reread.data['blocks'] as { feedback: string | null }[]).map((b) => b.feedback),
         ['useful', 'not_useful', null],
       );
 
@@ -84,8 +84,8 @@ test(
         method: 'PUT',
         body: { blocks: [{ question: 'Only one', answer: 'Edited', aiWritten: false }] },
       });
-      assert.equal((replaced.data.blocks as Block[]).length, 1);
-      assert.equal(((await call(path)).data.blocks as Block[])[0]?.answer, 'Edited');
+      assert.equal((replaced.data['blocks'] as Block[]).length, 1);
+      assert.equal(((await call(path)).data['blocks'] as Block[])[0]?.answer, 'Edited');
       assert.equal(
         (
           await call('/api/application-forms/999999/draft', {
@@ -97,7 +97,7 @@ test(
       );
 
       assert.equal((await call(path, { method: 'DELETE' })).status, 204);
-      assert.deepEqual((await call(path)).data.blocks, []);
+      assert.deepEqual((await call(path)).data['blocks'], []);
 
       // Deleting the form deletes its draft.
       await call(path, {

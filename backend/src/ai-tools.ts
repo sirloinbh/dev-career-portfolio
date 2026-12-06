@@ -38,7 +38,7 @@ export const tools = [
       return {
         result: { application, duplicate: false },
         entityId: application.id,
-        after: { companyName: application.companyName, postingUrl: application.postingUrl },
+        after: { companyName: application['companyName'], postingUrl: application['postingUrl'] },
       };
     },
   }),

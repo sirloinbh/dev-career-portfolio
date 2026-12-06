@@ -12,6 +12,7 @@ import {
 } from './application-data';
 import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
+import { must } from './test/must';
 import { parseRequest, unexpectedRequest } from './test/route';
 import { type ErrorBody, validation } from './test/server-errors';
 
@@ -412,7 +413,7 @@ test('the form can be filled and saved with the keyboard alone', async () => {
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Cover letters' }),
   ).toBeInTheDocument();
-  expect(posts()[0].body).toEqual({
+  expect(must(posts()[0]).body).toEqual({
     companyName: '숲게임즈',
     position: '게임 서버',
     postingUrl: '',

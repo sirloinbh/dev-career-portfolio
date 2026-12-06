@@ -21,9 +21,9 @@ test('the dashboard reads with the service date and the windows, and writes noth
     async (call) => {
       const { status, data } = await call('/api/dashboard');
       assert.equal(status, 200);
-      assert.equal(data.today, '2026-11-16');
-      assert.deepEqual(data.counts, { educations: 2 });
-      assert.deepEqual(data.windows, { deadlineDays: 14, interviewDays: 14, expiryDays: 90 });
+      assert.equal(data['today'], '2026-11-16');
+      assert.deepEqual(data['counts'], { educations: 2 });
+      assert.deepEqual(data['windows'], { deadlineDays: 14, interviewDays: 14, expiryDays: 90 });
     },
     { today: () => '2026-11-16' },
   );

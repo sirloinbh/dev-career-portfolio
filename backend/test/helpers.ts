@@ -45,7 +45,7 @@ export async function lockPortfolio(t: TestContext) {
 // TEST_DATABASE_URL is often a machine-wide variable set for another project. These tests delete
 // rows, so they only ever run against this app's dedicated test database and skip anywhere else.
 export function testDatabaseUrl() {
-  const url = process.env.TEST_DATABASE_URL;
+  const url = process.env['TEST_DATABASE_URL'];
   if (!url) return undefined;
   return new URL(url).pathname === '/career_test' ? url : undefined;
 }

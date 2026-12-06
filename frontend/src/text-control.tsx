@@ -8,7 +8,7 @@ import { Input } from './components/ui/input';
 type Props = Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & {
   value: string;
   onValueChange: (value: string) => void;
-  known?: readonly string[];
+  known?: readonly string[] | undefined;
 };
 
 export function TextControl({ known, onValueChange, ...props }: Props) {

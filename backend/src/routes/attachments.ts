@@ -124,7 +124,7 @@ export function registerAttachmentRoutes(app: Express, pool: Pool) {
     };
 
     app.get(owner.path, async (req, res) => {
-      const id = parseId(req.params.id, owner.label.toLowerCase());
+      const id = parseId(req.params['id'], owner.label.toLowerCase());
       await ownerExists(id);
       const { rows } = await pool.query(
         `SELECT ${columns} FROM attachments WHERE ${owner.column} = $1 ORDER BY id`,
@@ -134,8 +134,8 @@ export function registerAttachmentRoutes(app: Express, pool: Pool) {
     });
 
     app.post(owner.path, receiveFile, async (req, res) => {
-      const id = parseId(req.params.id, owner.label.toLowerCase());
-      const kind = owner.kinds ? parseKind(req.query.kind) : null;
+      const id = parseId(req.params['id'], owner.label.toLowerCase());
+      const kind = owner.kinds ? parseKind(req.query['kind']) : null;
       const file = req.file;
       if (!file || file.size === 0) throw new HttpError(400, 'Choose a file to upload');
       const type = sniffType(file.buffer);

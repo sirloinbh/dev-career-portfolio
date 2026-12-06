@@ -24,7 +24,7 @@ const scan: Attachment = {
 /** A fake API holding the files of certification 1; an upload answers with `uploadStatus`. */
 function serve(initial: Attachment[], uploadStatus = 201, uploadError = '') {
   let files = [...initial];
-  const calls: { method: string; url: string; body?: BodyInit | null }[] = [];
+  const calls: { method: string; url: string; body?: BodyInit | null | undefined }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {

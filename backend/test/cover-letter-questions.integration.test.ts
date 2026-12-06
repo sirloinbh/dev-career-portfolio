@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { lockApplications, testDatabaseUrl, withApi } from './helpers.js';
+import { must } from './must.js';
 
 const url = testDatabaseUrl();
 
@@ -26,7 +27,7 @@ test(
           body: { companyName, status: 'drafting' },
         });
         assert.equal(response.status, 201);
-        return (response.data.application as { id: number }).id;
+        return (response.data['application'] as { id: number }).id;
       };
       const first = await addApplication('한국소프트');
       const second = await addApplication('카카오');
@@ -34,7 +35,7 @@ test(
       const list = async (id: number) => {
         const response = await call(path(id));
         assert.equal(response.status, 200);
-        return response.data.questions as Question[];
+        return response.data['questions'] as Question[];
       };
       const save = (id: number, questions: unknown[]) =>
         call(path(id), { method: 'PUT', body: { questions } });
@@ -48,8 +49,11 @@ test(
         { question: '성장 과정' },
       ]);
       assert.equal(created.status, 200);
-      const [motive, plan, growth] = created.data.questions as Question[];
-      assert.deepEqual(created.data.questions, [
+      const createdQuestions = created.data['questions'] as Question[];
+      const motive = must(createdQuestions[0]);
+      const plan = must(createdQuestions[1]);
+      const growth = must(createdQuestions[2]);
+      assert.deepEqual(created.data['questions'], [
         { id: motive.id, question: '지원 동기', answer: null, charLimit: 500 },
         {
           id: plan.id,
@@ -63,7 +67,7 @@ test(
       // Another application's questions never show up in this one's list.
       const other = await save(second, [{ question: '협업 경험', answer: '스터디 운영' }]);
       assert.equal(other.status, 200);
-      const [teamwork] = other.data.questions as Question[];
+      const teamwork = must((other.data['questions'] as Question[])[0]);
       assert.deepEqual(
         (await list(first)).map((row) => row.id),
         [motive.id, plan.id, growth.id],
@@ -78,10 +82,10 @@ test(
         { question: '마지막 한마디', charLimit: 300 },
       ]);
       assert.equal(reordered.status, 200);
-      const current = reordered.data.questions as Question[];
+      const current = reordered.data['questions'] as Question[];
       assert.deepEqual(current.slice(0, 2), [{ ...growth, answer: '시골에서 자랐습니다' }, motive]);
       assert.equal(current.length, 3);
-      assert.ok(![motive.id, plan.id, growth.id].includes(current[2].id));
+      assert.ok(![motive.id, plan.id, growth.id].includes(must(current[2]).id));
       assert.deepEqual(await list(first), current);
 
       // Saving the same list again touches no row, NULL answers included.
@@ -104,14 +108,14 @@ test(
         { question: '새 문항', answer: '바뀌면\u0000안 됨' },
       ]);
       assert.equal(nul.status, 400);
-      assert.equal(nul.data.error, 'Input contains a character that is not allowed (NUL)');
+      assert.equal(nul.data['error'], 'Input contains a character that is not allowed (NUL)');
       assert.deepEqual(await list(first), current);
 
       // Another application's question cannot be pulled into this list.
       const foreign = await save(first, [...current, teamwork]);
       assert.equal(foreign.status, 409);
       assert.equal(
-        foreign.data.error,
+        foreign.data['error'],
         'Some questions do not belong to this application. Please reload the list',
       );
       assert.deepEqual(await list(first), current);
@@ -120,7 +124,7 @@ test(
       // One question can be deleted on its own, but only through its own application.
       const wrongOwner = await call(`${path(first)}/${String(teamwork.id)}`, { method: 'DELETE' });
       assert.equal(wrongOwner.status, 404);
-      assert.equal(wrongOwner.data.error, 'Cover letter question not found');
+      assert.equal(wrongOwner.data['error'], 'Cover letter question not found');
       const removed = await call(`${path(first)}/${String(motive.id)}`, { method: 'DELETE' });
       assert.equal(removed.status, 204);
       assert.deepEqual(await list(first), [current[0], current[2]]);
@@ -143,10 +147,10 @@ test(
       for (const response of [
         await call(path(first)),
         await save(first, []),
-        await call(`${path(first)}/${String(current[0].id)}`, { method: 'DELETE' }),
+        await call(`${path(first)}/${String(must(current[0]).id)}`, { method: 'DELETE' }),
       ]) {
         assert.equal(response.status, 404);
-        assert.equal(response.data.error, 'Application not found');
+        assert.equal(response.data['error'], 'Application not found');
       }
     });
   },
@@ -169,19 +173,19 @@ test(
         method: 'POST',
         body: { companyName: '한국소프트', status: 'drafting' },
       });
-      const path = `/api/applications/${String((created.data.application as { id: number }).id)}`;
+      const path = `/api/applications/${String((created.data['application'] as { id: number }).id)}`;
       const saved = await call(`${path}/questions`, {
         method: 'PUT',
         body: { questions: [{ question: '지원 동기' }, { question: '입사 후 포부' }] },
       });
-      const [, plan] = saved.data.questions as Question[];
+      const plan = must((saved.data['questions'] as Question[])[1]);
 
       // Stands in for a list save that is still running: the same lock, not yet committed.
       const holder = await pool.connect();
       try {
         await holder.query('BEGIN');
         await holder.query('SELECT 1 FROM applications WHERE id = $1 FOR UPDATE', [
-          (created.data.application as { id: number }).id,
+          (created.data['application'] as { id: number }).id,
         ]);
         let settled = false;
         const deleting = call(`${path}/questions/${String(plan.id)}`, { method: 'DELETE' }).then(
@@ -212,7 +216,7 @@ test('the database itself refuses rows the API would refuse', { skip: !url }, as
     `INSERT INTO applications (company_name, status) VALUES ('한국소프트', 'drafting')
      RETURNING id::text AS id`,
   );
-  const applicationId = rows[0].id;
+  const applicationId = must(rows[0]).id;
   const insert = (question: string, charLimit: number | null, order: number) =>
     pool.query(
       `INSERT INTO cover_letter_questions (application_id, question, char_limit, display_order)
@@ -242,7 +246,7 @@ test(
           method: 'POST',
           body: { companyName, position, status: 'submitted' },
         });
-        const id = (created.data.application as { id: number }).id;
+        const id = (created.data['application'] as { id: number }).id;
         const saved = await call(`/api/applications/${String(id)}/questions`, {
           method: 'PUT',
           body: { questions },
@@ -263,7 +267,7 @@ test(
       const search = async (query: string) => {
         const response = await call(`/api/cover-letter-answers?${query}`);
         assert.equal(response.status, 200);
-        return response.data.matches as (Match & Record<string, unknown>)[];
+        return response.data['matches'] as (Match & Record<string, unknown>)[];
       };
 
       // Korean text matches the question or the answer; the newest application comes first.
@@ -271,13 +275,15 @@ test(
         (await search(`q=${encodeURIComponent('플랫폼')}`)).map((m) => m.companyName),
         ['카카오', '한국소프트'],
       );
-      const [only] = await search(`q=${encodeURIComponent('플랫폼')}&exclude=${String(current)}`);
+      const only = must(
+        (await search(`q=${encodeURIComponent('플랫폼')}&exclude=${String(current)}`))[0],
+      );
       assert.equal(only.companyName, '한국소프트');
       assert.equal(only.applicationId, older);
       assert.equal(only.question, '지원 동기');
       assert.equal(only.answer, '데이터 플랫폼을 만들고 싶습니다.');
-      assert.equal(only.position, '백엔드');
-      assert.match(String(only.date), /^\d{4}-\d{2}-\d{2}$/);
+      assert.equal(only['position'], '백엔드');
+      assert.match(String(only['date']), /^\d{4}-\d{2}-\d{2}$/);
 
       // No match, and a question without an answer is never offered.
       assert.deepEqual(await search(`q=${encodeURIComponent('존재하지 않는 문장')}`), []);

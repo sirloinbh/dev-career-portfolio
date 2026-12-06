@@ -33,7 +33,7 @@ test('a malformed token is a 404 and never reaches the database', async () => {
     for (const token of ['abc', 'A'.repeat(42), 'A'.repeat(44), `${'A'.repeat(42)}!`]) {
       const { status, data } = await call(`/api/share/${token}`);
       assert.equal(status, 404, token);
-      assert.equal(data.error, 'Share link not found');
+      assert.equal(data['error'], 'Share link not found');
     }
   });
   assert.equal(calls.length, 0);
@@ -102,7 +102,7 @@ test('a shared link carries branding links only when they were chosen, and only 
     async (call) => {
       const shared = await call(`/api/share/${validToken}`);
       assert.equal(shared.status, 200);
-      assert.deepEqual(shared.data.brandingLinks, [
+      assert.deepEqual(shared.data['brandingLinks'], [
         { id: 4, platform: 'github', label: 'GitHub', url: 'https://github.com/example' },
       ]);
       const query = calls.find((c) => c.sql.includes('FROM branding_links'));
@@ -124,7 +124,7 @@ test('a link made before branding links existed shows an empty list and runs no 
     pool,
     async (call) => {
       const shared = await call(`/api/share/${validToken}`);
-      assert.deepEqual(shared.data.brandingLinks, []);
+      assert.deepEqual(shared.data['brandingLinks'], []);
       assert.equal(calls.filter((c) => c.sql.includes('FROM branding_links')).length, 0);
     },
     { auth: refuseAll },
@@ -160,9 +160,9 @@ test('a share link needs a label and at least one valid item', async () => {
   const { pool, calls } = scriptedPool(() => []);
   await withApi(pool, async (call) => {
     const post = (body: unknown) => call('/api/share-links', { method: 'POST', body });
-    assert.equal((await post([])).data.error, 'Request body must be a JSON object');
-    assert.equal((await post({ projects: [1] })).data.error, 'Label is required');
-    assert.equal((await post({ label: 'x' })).data.error, 'Choose at least one item to share');
+    assert.equal((await post([])).data['error'], 'Request body must be a JSON object');
+    assert.equal((await post({ projects: [1] })).data['error'], 'Label is required');
+    assert.equal((await post({ label: 'x' })).data['error'], 'Choose at least one item to share');
     assert.equal((await post({ label: 'x', projects: ['1'] })).status, 400);
     assert.equal((await post({ label: 'x', projects: [0] })).status, 400);
     assert.equal(
@@ -190,9 +190,9 @@ test('creating a link returns the token once and stores only its hash', async ()
       body: { label: ' Resume ', projects: [2, 2, 5] },
     });
     assert.equal(status, 201);
-    const token = data.token as string;
+    const token = data['token'] as string;
     assert.match(token, /^[A-Za-z0-9_-]{43}$/);
-    assert.deepEqual(data.shareLink, {
+    assert.deepEqual(data['shareLink'], {
       id: 3,
       label: 'Resume',
       counts: { careers: 0, projects: 2, educations: 0, certifications: 0, brandingLinks: 0 },

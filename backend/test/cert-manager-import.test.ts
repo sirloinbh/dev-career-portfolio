@@ -210,7 +210,7 @@ test('the real client posts to the hub tool with the bearer token and reads the 
     'http://shared-ai-api:3111/api/service/tools/cert_manager__list_earned_certifications',
   );
   assert.equal(
-    (calls[0]?.init.headers as Record<string, string>).authorization,
+    (calls[0]?.init.headers as Record<string, string>)['authorization'],
     'Bearer secret-token',
   );
 });

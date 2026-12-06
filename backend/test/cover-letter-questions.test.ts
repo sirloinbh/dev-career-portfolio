@@ -17,7 +17,7 @@ async function expectRefused(body: unknown, message: string) {
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/applications/1/questions', { method: 'PUT', body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 
@@ -88,7 +88,7 @@ test('malformed ids in the path are refused before any query', async () => {
     ] as const) {
       const { status, data } = await call(path, request);
       assert.equal(status, 400);
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     }
   });
 });
@@ -107,7 +107,7 @@ test('searching earlier answers needs text and a valid application to leave out'
     ] as const) {
       const { status, data } = await call(path);
       assert.equal(status, 400);
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     }
   });
 });

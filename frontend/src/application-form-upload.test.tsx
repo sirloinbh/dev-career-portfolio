@@ -31,7 +31,7 @@ function serve(
   uploadText = '',
 ) {
   let forms = [...initial];
-  const calls: { method: string; url: string; body?: BodyInit | null }[] = [];
+  const calls: { method: string; url: string; body?: BodyInit | null | undefined }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {

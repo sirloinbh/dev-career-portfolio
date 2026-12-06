@@ -55,12 +55,22 @@ test(
       async (call) => {
         const first = await call('/api/certifications/import-cert-manager', { method: 'POST' });
         assert.equal(first.status, 200, JSON.stringify(first.data));
-        assert.deepEqual(first.data.import, { created: 2, updated: 0, unchanged: 0, skipped: 1 });
+        assert.deepEqual(first.data['import'], {
+          created: 2,
+          updated: 0,
+          unchanged: 0,
+          skipped: 1,
+        });
 
         // Same answer again: nothing changes and nothing is added.
         const second = await call('/api/certifications/import-cert-manager', { method: 'POST' });
-        assert.deepEqual(second.data.import, { created: 0, updated: 0, unchanged: 2, skipped: 1 });
-        const list = (await call('/api/certifications')).data.certifications as Cert[];
+        assert.deepEqual(second.data['import'], {
+          created: 0,
+          updated: 0,
+          unchanged: 2,
+          skipped: 1,
+        });
+        const list = (await call('/api/certifications')).data['certifications'] as Cert[];
         assert.equal(list.length, 3);
         // The hand-typed row with the same name stays separate and untouched.
         const manual = list.find((c) => c.certManagerId === null);
@@ -97,8 +107,13 @@ test(
 
         answer = earned('85');
         const third = await call('/api/certifications/import-cert-manager', { method: 'POST' });
-        assert.deepEqual(third.data.import, { created: 0, updated: 1, unchanged: 1, skipped: 1 });
-        const after = (await call('/api/certifications')).data.certifications as Cert[];
+        assert.deepEqual(third.data['import'], {
+          created: 0,
+          updated: 1,
+          unchanged: 1,
+          skipped: 1,
+        });
+        const after = (await call('/api/certifications')).data['certifications'] as Cert[];
         const updated = after.find((c) => c.id === imported.id);
         assert.equal(updated?.score, '85');
         assert.equal(updated?.memo, 'my note');
@@ -117,8 +132,13 @@ test(
           ],
         };
         const fourth = await call('/api/certifications/import-cert-manager', { method: 'POST' });
-        assert.deepEqual(fourth.data.import, { created: 0, updated: 1, unchanged: 0, skipped: 0 });
-        const last = (await call('/api/certifications')).data.certifications as Cert[];
+        assert.deepEqual(fourth.data['import'], {
+          created: 0,
+          updated: 1,
+          unchanged: 0,
+          skipped: 0,
+        });
+        const last = (await call('/api/certifications')).data['certifications'] as Cert[];
         assert.equal(last.length, 3);
         assert.equal(last.find((c) => c.id === imported.id)?.name, '정보처리기사 (개정)');
       },

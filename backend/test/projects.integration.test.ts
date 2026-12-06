@@ -43,7 +43,7 @@ test('projects are stored, listed newest first, updated and deleted', { skip: !u
       body: { name: '포트폴리오 사이트', startDate: '2025-03-03' },
     });
     assert.equal(running.status, 201);
-    assert.deepEqual(running.data.project, {
+    assert.deepEqual(running.data['project'], {
       id: 9,
       name: '포트폴리오 사이트',
       organization: null,
@@ -64,7 +64,7 @@ test('projects are stored, listed newest first, updated and deleted', { skip: !u
       body: { ...shop, skillIds: [beta, alpha] },
     });
     assert.equal(created.status, 201);
-    const project = created.data.project as Record<string, unknown>;
+    const project = created.data['project'] as Record<string, unknown>;
     assert.deepEqual(project, {
       id: 10,
       name: '주문 관리 서비스',
@@ -89,7 +89,7 @@ test('projects are stored, listed newest first, updated and deleted', { skip: !u
 
     const list = await call('/api/projects');
     assert.equal(list.status, 200);
-    const names = (list.data.projects as { name: string }[]).map((row) => row.name);
+    const names = (list.data['projects'] as { name: string }[]).map((row) => row.name);
     assert.deepEqual(names, ['사내 도구', '포트폴리오 사이트', '주문 관리 서비스']);
 
     const updated = await call(`/api/projects/${String(project.id)}`, {
@@ -109,7 +109,7 @@ test('projects are stored, listed newest first, updated and deleted', { skip: !u
     });
     assert.equal(updated.status, 200);
     // Every column changes, so a column left out of SET or two swapped parameters would show here.
-    assert.deepEqual(updated.data.project, {
+    assert.deepEqual(updated.data['project'], {
       id: project.id,
       name: '주문 관리 서비스 2',
       organization: '다온테크',
@@ -127,12 +127,12 @@ test('projects are stored, listed newest first, updated and deleted', { skip: !u
     const removed = await call(`/api/projects/${String(project.id)}`, { method: 'DELETE' });
     assert.equal(removed.status, 204);
     const after = await call('/api/projects');
-    assert.equal((after.data.projects as unknown[]).length, 2);
+    assert.equal((after.data['projects'] as unknown[]).length, 2);
 
     for (const request of [{ method: 'PUT', body: shop }, { method: 'DELETE' }]) {
       const missing = await call(`/api/projects/${String(project.id)}`, request);
       assert.equal(missing.status, 404);
-      assert.equal(missing.data.error, 'Project not found');
+      assert.equal(missing.data['error'], 'Project not found');
     }
   });
   await pool.query("DELETE FROM skills WHERE name LIKE 'Zz %'");
@@ -166,14 +166,14 @@ test(
         body: { company: 'Link Test Co', employmentType: 'full_time', startDate: '2022-01-03' },
       });
       assert.equal(career.status, 201);
-      const careerId = (career.data.career as { id: number }).id;
+      const careerId = (career.data['career'] as { id: number }).id;
 
       const linked = await call('/api/projects', {
         method: 'POST',
         body: { name: 'Linked project', startDate: '2022-02-01', careerId },
       });
       assert.equal(linked.status, 201);
-      const project = linked.data.project as { id: number; careerId: number | null };
+      const project = linked.data['project'] as { id: number; careerId: number | null };
       assert.equal(project.careerId, careerId);
 
       // A career id that does not exist is refused, on create and on update.
@@ -184,31 +184,31 @@ test(
       };
       const refusedCreate = await call('/api/projects', { method: 'POST', body: missing });
       assert.equal(refusedCreate.status, 400);
-      assert.equal(refusedCreate.data.error, 'Career not found');
+      assert.equal(refusedCreate.data['error'], 'Career not found');
       const refusedUpdate = await call(`/api/projects/${String(project.id)}`, {
         method: 'PUT',
         body: missing,
       });
       assert.equal(refusedUpdate.status, 400);
-      assert.equal(refusedUpdate.data.error, 'Career not found');
+      assert.equal(refusedUpdate.data['error'], 'Career not found');
 
       // Unlinking and linking again through PUT.
       const unlinked = await call(`/api/projects/${String(project.id)}`, {
         method: 'PUT',
         body: { name: 'Linked project', startDate: '2022-02-01', careerId: null },
       });
-      assert.equal((unlinked.data.project as { careerId: unknown }).careerId, null);
+      assert.equal((unlinked.data['project'] as { careerId: unknown }).careerId, null);
       const relinked = await call(`/api/projects/${String(project.id)}`, {
         method: 'PUT',
         body: { name: 'Linked project', startDate: '2022-02-01', careerId },
       });
-      assert.equal((relinked.data.project as { careerId: unknown }).careerId, careerId);
+      assert.equal((relinked.data['project'] as { careerId: unknown }).careerId, careerId);
 
       // Deleting the career keeps the project and clears its link.
       const removed = await call(`/api/careers/${String(careerId)}`, { method: 'DELETE' });
       assert.equal(removed.status, 204);
       const list = await call('/api/projects');
-      const kept = (list.data.projects as { id: number; careerId: unknown }[]).find(
+      const kept = (list.data['projects'] as { id: number; careerId: unknown }[]).find(
         (row) => row.id === project.id,
       );
       assert.equal(kept?.careerId, null);
@@ -240,22 +240,22 @@ test(
         body: { ...base, skillIds: [two, one] },
       });
       assert.equal(created.status, 201);
-      const project = created.data.project as { id: number; skillIds: number[] };
+      const project = created.data['project'] as { id: number; skillIds: number[] };
       assert.deepEqual(project.skillIds, [one, two]);
 
       // An unknown skill is refused and the project keeps its links (the whole write rolls back).
       const unknown = { ...base, skillIds: [one, two + 100000] };
       const refusedCreate = await call('/api/projects', { method: 'POST', body: unknown });
       assert.equal(refusedCreate.status, 400);
-      assert.equal(refusedCreate.data.error, 'Skill not found');
+      assert.equal(refusedCreate.data['error'], 'Skill not found');
       const refusedUpdate = await call(`/api/projects/${String(project.id)}`, {
         method: 'PUT',
         body: unknown,
       });
       assert.equal(refusedUpdate.status, 400);
-      assert.equal(refusedUpdate.data.error, 'Skill not found');
+      assert.equal(refusedUpdate.data['error'], 'Skill not found');
       const list = await call('/api/projects');
-      const same = (list.data.projects as { id: number; skillIds: number[] }[]).find(
+      const same = (list.data['projects'] as { id: number; skillIds: number[] }[]).find(
         (row) => row.id === project.id,
       );
       assert.deepEqual(same?.skillIds, [one, two]);
@@ -265,12 +265,12 @@ test(
         method: 'PUT',
         body: { ...base, skillIds: [two] },
       });
-      assert.deepEqual((narrowed.data.project as { skillIds: number[] }).skillIds, [two]);
+      assert.deepEqual((narrowed.data['project'] as { skillIds: number[] }).skillIds, [two]);
 
       // Deleting a skill removes its link and keeps the project.
       await pool.query('DELETE FROM skills WHERE id = $1', [two]);
       const after = await call('/api/projects');
-      const kept = (after.data.projects as { id: number; skillIds: number[] }[]).find(
+      const kept = (after.data['projects'] as { id: number; skillIds: number[] }[]).find(
         (row) => row.id === project.id,
       );
       assert.deepEqual(kept?.skillIds, []);

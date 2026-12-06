@@ -143,6 +143,7 @@ export function registerShareLinkRoutes(app: Express, pool: Pool) {
       [input.label, hashToken(token), JSON.stringify(items)],
     );
     const [row] = rows;
+    if (!row) throw new Error('INSERT INTO share_links returned no row');
     // The token is in this answer only; it cannot be read again.
     res.status(201).json({ shareLink: present(row), token });
   });

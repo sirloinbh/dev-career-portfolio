@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { lockApplications, testDatabaseUrl, withApi } from './helpers.js';
+import { must } from './must.js';
 
 const url = testDatabaseUrl();
 
@@ -36,7 +37,7 @@ test(
         const add = async (body: Record<string, unknown>) => {
           const response = await call('/api/applications', { method: 'POST', body });
           assert.equal(response.status, 201);
-          return response.data.application as Application;
+          return response.data['application'] as Application;
         };
 
         // Spaces go, blank optional text and a missing deadline are NULL, not a placeholder.
@@ -60,7 +61,7 @@ test(
           'SELECT deadline FROM applications WHERE id = $1',
           [open.id],
         );
-        assert.equal(stored.rows[0].deadline, null);
+        assert.equal(must(stored.rows[0]).deadline, null);
 
         // Added out of order on purpose: neither id order nor insert order matches the list.
         // A deadline already past is still stored.
@@ -125,7 +126,7 @@ test(
         // included), and due today is not past. Nearest deadline first, none last; same deadline
         // newest first. Submitted and rejected keep that order though their deadlines are past too.
         assert.deepEqual(
-          (list.data.applications as Application[]).map((row) => row.id),
+          (list.data['applications'] as Application[]).map((row) => row.id),
           [
             dueToday.id,
             secondTwin.id,
@@ -147,7 +148,7 @@ test(
           async (callDayBefore) => {
             const dayBefore = await callDayBefore('/api/applications');
             assert.deepEqual(
-              (dayBefore.data.applications as Application[])
+              (dayBefore.data['applications'] as Application[])
                 .filter((row) => row.status === 'drafting')
                 .map((row) => row.id),
               [
@@ -178,7 +179,7 @@ test(
           },
         });
         assert.equal(updated.status, 200);
-        assert.deepEqual(updated.data.application, {
+        assert.deepEqual(updated.data['application'], {
           id: lateSubmitted.id,
           companyName: '제출회사 본사',
           position: '플랫폼',
@@ -194,7 +195,7 @@ test(
           body: { companyName: '제출회사', status: 'submitted', deadline: '2026-04-15' },
         });
         assert.equal(moved.status, 200);
-        assert.equal((moved.data.application as Application).deadline, '2026-04-15');
+        assert.equal((moved.data['application'] as Application).deadline, '2026-04-15');
 
         // An update the database itself refuses (NUL is valid JSON but not PostgreSQL text) is a
         // 400 and leaves the row as it was.
@@ -203,10 +204,10 @@ test(
           body: { companyName: '먼회사', status: 'submitted', memo: '바뀌면\u0000안 됨' },
         });
         assert.equal(nul.status, 400);
-        assert.equal(nul.data.error, 'Input contains a character that is not allowed (NUL)');
+        assert.equal(nul.data['error'], 'Input contains a character that is not allowed (NUL)');
         const kept = await call('/api/applications');
         assert.deepEqual(
-          (kept.data.applications as Application[]).find((row) => row.id === farDraft.id),
+          (kept.data['applications'] as Application[]).find((row) => row.id === farDraft.id),
           farDraft,
         );
 
@@ -215,7 +216,7 @@ test(
         });
         assert.equal(removed.status, 204);
         const after = await call('/api/applications');
-        const ids = (after.data.applications as Application[]).map((row) => row.id);
+        const ids = (after.data['applications'] as Application[]).map((row) => row.id);
         assert.equal(ids.length, 10);
         assert.ok(!ids.includes(firstTwin.id));
         assert.ok(ids.includes(secondTwin.id));
@@ -226,7 +227,7 @@ test(
         ]) {
           const missing = await call(`/api/applications/${String(firstTwin.id)}`, request);
           assert.equal(missing.status, 404);
-          assert.equal(missing.data.error, 'Application not found');
+          assert.equal(missing.data['error'], 'Application not found');
         }
       },
       { today: () => today },
@@ -269,13 +270,13 @@ test(
       const history = async (id: number) => {
         const response = await call(`/api/applications/${String(id)}/status-history`);
         assert.equal(response.status, 200);
-        return response.data.history as HistoryRow[];
+        return response.data['history'] as HistoryRow[];
       };
       const created = await call('/api/applications', {
         method: 'POST',
         body: { companyName: '한국소프트', status: 'drafting' },
       });
-      const id = (created.data.application as Application).id;
+      const id = (created.data['application'] as Application).id;
       const put = (body: Record<string, unknown>) =>
         call(`/api/applications/${String(id)}`, {
           method: 'PUT',
@@ -288,7 +289,7 @@ test(
         rows.map((row) => [row.fromStatus, row.status]),
         [[null, 'drafting']],
       );
-      assert.match(rows[0].date, /^\d{4}-\d{2}-\d{2}$/);
+      assert.match(must(rows[0]).date, /^\d{4}-\d{2}-\d{2}$/);
 
       // Saving other fields writes none; each stage change writes exactly one, oldest first.
       assert.equal((await put({ memo: '메모만 바꿈' })).status, 200);
@@ -312,7 +313,7 @@ test(
       assert.equal(refused.status, 400);
       assert.equal((await history(id)).length, 4);
       const list = await call('/api/applications');
-      assert.equal((list.data.applications as Application[])[0].status, 'offer');
+      assert.equal(must((list.data['applications'] as Application[])[0]).status, 'offer');
 
       // A missing application has no history; deleting one deletes its history.
       const missing = await call('/api/applications/999999999/status-history');

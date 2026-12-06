@@ -153,9 +153,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
          RETURNING id`,
         values(input),
       );
-      const id = rows[0].id;
-      await saveSkills(client, id, input.skillIds);
-      return readProject(client, id);
+      const row = rows[0];
+      if (!row) throw new Error('INSERT INTO projects returned no row');
+      await saveSkills(client, row.id, input.skillIds);
+      return readProject(client, row.id);
     });
     res.status(201).json({ project });
   });

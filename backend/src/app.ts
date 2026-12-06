@@ -38,12 +38,12 @@ export function createApp(
   pool: Pool,
   options: {
     today?: () => string;
-    requestsPerMinute?: number;
-    auth?: express.RequestHandler;
-    toolsPublicKey?: string;
+    requestsPerMinute?: number | undefined;
+    auth?: express.RequestHandler | undefined;
+    toolsPublicKey?: string | undefined;
     /** Where the Cert Manager import reads from (#297); tests pass a stub. */
-    certManager?: CertManagerClient;
-    aiService?: AiService;
+    certManager?: CertManagerClient | undefined;
+    aiService?: AiService | undefined;
   } = {},
 ) {
   const today = options.today ?? (() => serviceDate());
@@ -52,7 +52,10 @@ export function createApp(
   // project-standards#552: a request ID and one JSON log line for every request, a refused one included.
   app.use(requestLog);
   // Before the body parser and every route, so a refused request costs neither parsing nor a query.
-  apiRateLimit(app, { limitPerMinute: options.requestsPerMinute });
+  apiRateLimit(
+    app,
+    options.requestsPerMinute === undefined ? {} : { limitPerMinute: options.requestsPerMinute },
+  );
   const smallJson = express.json({ limit: '256kb' });
   // The data import accepts a whole export, so it has its own larger limit (#222).
   app.use((req, res, next) => (req.path === importPath ? next() : smallJson(req, res, next)));

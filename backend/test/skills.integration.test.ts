@@ -20,7 +20,7 @@ test('skills are stored, listed by category, updated and deleted', { skip: !url 
     const add = async (body: Record<string, unknown>) => {
       const response = await call('/api/skills', { method: 'POST', body });
       assert.equal(response.status, 201);
-      return response.data.skill as Skill;
+      return response.data['skill'] as Skill;
     };
 
     // Spaces around the name go, a blank memo is stored as NULL.
@@ -49,7 +49,7 @@ test('skills are stored, listed by category, updated and deleted', { skip: !url 
 
     const list = await call('/api/skills');
     assert.equal(list.status, 200);
-    const order = (list.data.skills as Skill[]).map((skill) => skill.name);
+    const order = (list.data['skills'] as Skill[]).map((skill) => skill.name);
     // Category order, then the strongest first, then the name with letter case ignored.
     assert.deepEqual(order, [
       'Python',
@@ -70,21 +70,21 @@ test('skills are stored, listed by category, updated and deleted', { skip: !url 
     ]) {
       const duplicate = await call('/api/skills', { method: 'POST', body });
       assert.equal(duplicate.status, 409);
-      assert.equal(duplicate.data.error, 'This skill is already registered');
+      assert.equal(duplicate.data['error'], 'This skill is already registered');
     }
 
     // Renaming another skill to a taken name is refused too, and that row stays as it was.
-    const docker = (list.data.skills as Skill[]).find((skill) => skill.name === 'Docker');
+    const docker = (list.data['skills'] as Skill[]).find((skill) => skill.name === 'Docker');
     assert.ok(docker);
     const taken = await call(`/api/skills/${String(docker.id)}`, {
       method: 'PUT',
       body: { name: 'react', category: 'framework', proficiency: 1, memo: '바뀌면 안 됨' },
     });
     assert.equal(taken.status, 409);
-    assert.equal(taken.data.error, 'This skill is already registered');
+    assert.equal(taken.data['error'], 'This skill is already registered');
     const kept = await call('/api/skills');
     assert.deepEqual(
-      (kept.data.skills as Skill[]).find((skill) => skill.id === docker.id),
+      (kept.data['skills'] as Skill[]).find((skill) => skill.id === docker.id),
       docker,
     );
 
@@ -94,7 +94,7 @@ test('skills are stored, listed by category, updated and deleted', { skip: !url 
       body: { name: 'typescript', category: 'framework', proficiency: 2, memo: '타입 설계' },
     });
     assert.equal(updated.status, 200);
-    assert.deepEqual(updated.data.skill, {
+    assert.deepEqual(updated.data['skill'], {
       id: typescript.id,
       name: 'typescript',
       category: 'framework',
@@ -105,7 +105,7 @@ test('skills are stored, listed by category, updated and deleted', { skip: !url 
     const removed = await call(`/api/skills/${String(typescript.id)}`, { method: 'DELETE' });
     assert.equal(removed.status, 204);
     const after = await call('/api/skills');
-    const names = (after.data.skills as Skill[]).map((skill) => skill.name);
+    const names = (after.data['skills'] as Skill[]).map((skill) => skill.name);
     assert.equal(names.length, 8);
     assert.ok(!names.includes('typescript'));
     // The name is free again once the skill is gone.
@@ -117,7 +117,7 @@ test('skills are stored, listed by category, updated and deleted', { skip: !url 
     ]) {
       const missing = await call(`/api/skills/${String(typescript.id)}`, request);
       assert.equal(missing.status, 404);
-      assert.equal(missing.data.error, 'Skill not found');
+      assert.equal(missing.data['error'], 'Skill not found');
     }
   });
 });
@@ -160,7 +160,7 @@ test(
         method: 'POST',
         body: { name: 'Zz Usage Unused', category: 'tool', proficiency: 3 },
       });
-      const skillId = (skill.data.skill as Skill).id;
+      const skillId = (skill.data['skill'] as Skill).id;
       const add = (name: string, startDate: string, endDate: string | null) =>
         call('/api/projects', {
           method: 'POST',
@@ -177,7 +177,7 @@ test(
         usedMonths: number;
         projects: { name: string; startDate: string; endDate: string | null }[];
       };
-      const skills = list.data.skills as Used[];
+      const skills = list.data['skills'] as Used[];
       const found = skills.find((row) => row.id === skillId);
       assert.deepEqual(
         found?.projects.map((project) => project.name),
@@ -185,7 +185,7 @@ test(
       );
       // 18 months in 2020-2021, plus January of the current year up to today: at least one more month.
       assert.ok((found?.usedMonths ?? 0) >= 19, `usedMonths was ${String(found?.usedMonths)}`);
-      const none = skills.find((row) => row.id === (unused.data.skill as Skill).id);
+      const none = skills.find((row) => row.id === (unused.data['skill'] as Skill).id);
       assert.deepEqual(none?.projects, []);
       assert.equal(none?.usedMonths, 0);
     });

@@ -52,17 +52,17 @@ test(
         },
       });
       assert.equal(enrolled.status, 201);
-      const graduate = enrolled.data.education as Record<string, unknown>;
-      assert.equal(graduate.endDate, null);
-      assert.equal(graduate.major, null);
-      assert.equal(graduate.gpa, null);
+      const graduate = enrolled.data['education'] as Record<string, unknown>;
+      assert.equal(graduate['endDate'], null);
+      assert.equal(graduate['major'], null);
+      assert.equal(graduate['gpa'], null);
 
       const created = await call('/api/educations', { method: 'POST', body: university });
       assert.equal(created.status, 201);
-      const education = created.data.education as Record<string, unknown>;
-      assert.equal(typeof education.id, 'number');
+      const education = created.data['education'] as Record<string, unknown>;
+      assert.equal(typeof education['id'], 'number');
       assert.deepEqual(education, {
-        id: education.id,
+        id: education['id'],
         school: '한국대학교',
         major: '컴퓨터공학',
         degree: 'bachelor',
@@ -76,7 +76,7 @@ test(
 
       const list = await call('/api/educations');
       assert.equal(list.status, 200);
-      const schools = (list.data.educations as { school: string }[]).map((row) => row.school);
+      const schools = (list.data['educations'] as { school: string }[]).map((row) => row.school);
       assert.deepEqual(schools, ['대학원', '한국고등학교', '한국대학교']);
 
       const updated = await call(`/api/educations/${String(education.id)}`, {
@@ -84,19 +84,19 @@ test(
         body: { ...university, status: 'dropped_out', gpa: null, gpaScale: null },
       });
       assert.equal(updated.status, 200);
-      const changed = updated.data.education as Record<string, unknown>;
-      assert.equal(changed.status, 'dropped_out');
-      assert.equal(changed.gpa, null);
+      const changed = updated.data['education'] as Record<string, unknown>;
+      assert.equal(changed['status'], 'dropped_out');
+      assert.equal(changed['gpa'], null);
 
       const removed = await call(`/api/educations/${String(education.id)}`, { method: 'DELETE' });
       assert.equal(removed.status, 204);
       const after = await call('/api/educations');
-      assert.equal((after.data.educations as unknown[]).length, 2);
+      assert.equal((after.data['educations'] as unknown[]).length, 2);
 
       for (const request of [{ method: 'PUT', body: university }, { method: 'DELETE' }]) {
         const missing = await call(`/api/educations/${String(education.id)}`, request);
         assert.equal(missing.status, 404);
-        assert.equal(missing.data.error, 'Education not found');
+        assert.equal(missing.data['error'], 'Education not found');
       }
     });
   },
@@ -120,7 +120,7 @@ test(
         assert.equal(status, 201, school);
       }
       const list = await call('/api/educations');
-      const listed = (list.data.educations as { school: string }[]).map((row) => row.school);
+      const listed = (list.data['educations'] as { school: string }[]).map((row) => row.school);
       assert.deepEqual(listed, ['다', '나', '가']);
     });
   },
@@ -156,6 +156,6 @@ test('a NUL character in text is a 400, not a server error', { skip: !url }, asy
       },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'Input contains a character that is not allowed (NUL)');
+    assert.equal(data['error'], 'Input contains a character that is not allowed (NUL)');
   });
 });

@@ -143,14 +143,14 @@ test(
       const before = await exportAll(call);
       assert.equal(before.format, 'dev-career-portfolio-export');
       assert.equal(before.version, 1);
-      assert.equal(before.tables.educations?.[0]?.school, '한국대학교');
-      assert.equal(before.tables.cover_letter_questions?.length, 2);
-      assert.equal(before.tables.attachments?.[0]?.data, 'JVBERi0A//6A');
+      assert.equal(before.tables['educations']?.[0]?.['school'], '한국대학교');
+      assert.equal(before.tables['cover_letter_questions']?.length, 2);
+      assert.equal(before.tables['attachments']?.[0]?.['data'], 'JVBERi0A//6A');
       assert.deepEqual(
-        before.tables.attachments?.map((a) => a.kind),
+        before.tables['attachments']?.map((a) => a['kind']),
         [null, 'transcript'],
       );
-      assert.equal(before.tables.application_forms?.[0]?.data, 'JVBERi0A//6A');
+      assert.equal(before.tables['application_forms']?.[0]?.['data'], 'JVBERi0A//6A');
       for (const table of dataTables) {
         assert.ok((before.tables[table.name]?.length ?? 0) > 0, `${table.name} has a seeded row`);
       }
@@ -165,7 +165,7 @@ test(
       const imported = await call('/api/data/import', { method: 'POST', body: before });
       assert.equal(imported.status, 200);
       assert.deepEqual(
-        (imported.data.imported as Record<string, number>).cover_letter_questions,
+        (imported.data['imported'] as Record<string, number>)['cover_letter_questions'],
         2,
       );
 
@@ -173,14 +173,14 @@ test(
       assert.deepEqual(after.tables, before.tables);
 
       // Replace, not merge: the stray row is gone. New rows continue after the highest imported id.
-      const ids = after.tables.skills?.map((row) => row.name);
+      const ids = after.tables['skills']?.map((row) => row['name']);
       assert.deepEqual(ids, ['TypeScript']);
       const added = await call('/api/skills', {
         method: 'POST',
         body: { name: 'Go', category: 'language', proficiency: 3 },
       });
       assert.equal(added.status, 201);
-      assert.equal((added.data.skill as { id: number }).id, 2);
+      assert.equal((added.data['skill'] as { id: number }).id, 2);
     });
   },
 );
@@ -202,12 +202,12 @@ test(
     await seed(pool);
     await withApi(pool, async (call) => {
       const before = await exportAll(call);
-      assert.ok(!('technologies' in (before.tables.projects?.[0] ?? {})));
+      assert.ok(!('technologies' in (before.tables['projects']?.[0] ?? {})));
       const old = {
         ...before,
         tables: {
           ...before.tables,
-          projects: (before.tables.projects ?? []).map((row) => ({
+          projects: (before.tables['projects'] ?? []).map((row) => ({
             ...row,
             technologies: ['TypeScript', '한글 도구'],
           })),
@@ -232,7 +232,7 @@ test('a broken or wrong file changes nothing (#222)', { skip: !url }, async (t) 
     const refuse = async (body: unknown, message: RegExp) => {
       const { status, data } = await call('/api/data/import', { method: 'POST', body });
       assert.equal(status, 400);
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
       assert.deepEqual((await exportAll(call)).tables, before.tables);
     };
 
@@ -264,7 +264,7 @@ test('a broken or wrong file changes nothing (#222)', { skip: !url }, async (t) 
       /Table skills has a row the database refuses/,
     );
     // A pointer to a row the file does not contain is refused too.
-    const orphan = { ...before.tables.cover_letter_questions?.[0], application_id: 999 };
+    const orphan = { ...before.tables['cover_letter_questions']?.[0], application_id: 999 };
     await refuse(
       { ...good, tables: { ...good.tables, applications: [], cover_letter_questions: [orphan] } },
       /refuses/,
@@ -330,9 +330,9 @@ test(
         tables: Tables;
         level: { version: number; tables: Tables };
       };
-      assert.equal(file.version, 1, 'the section is optional, so the version stays');
+      assert.equal(file['version'], 1, 'the section is optional, so the version stays');
       assert.equal(file.level.version, 1);
-      assert.equal(file.level.tables.level_results?.length, 1);
+      assert.equal(file.level.tables['level_results']?.length, 1);
       assert.ok(!('level_results' in file.tables), 'the Level tables are not in tables');
       const view = await levelView(call);
 
@@ -389,7 +389,7 @@ test(
     }
     await withApi(pool, async (call) => {
       const before = await exportAll(call);
-      assert.equal(before.tables.attachments?.length, 102);
+      assert.equal(before.tables['attachments']?.length, 102);
       await pool.query(
         `TRUNCATE ${dataTables.map((table) => table.name).join(', ')} RESTART IDENTITY`,
       );
@@ -415,13 +415,13 @@ test(
       // An old backup: certifications without cert_manager_id (024), resume_drafts without feedback (028).
       const strip = (rows: Record<string, unknown>[] | undefined, column: string) =>
         (rows ?? []).map(({ [column]: _dropped, ...rest }) => rest);
-      assert.ok((before.tables.resume_drafts ?? []).length > 0);
+      assert.ok((before.tables['resume_drafts'] ?? []).length > 0);
       const old = {
         ...before,
         tables: {
           ...before.tables,
-          certifications: strip(before.tables.certifications, 'cert_manager_id'),
-          resume_drafts: strip(before.tables.resume_drafts, 'feedback'),
+          certifications: strip(before.tables['certifications'], 'cert_manager_id'),
+          resume_drafts: strip(before.tables['resume_drafts'], 'feedback'),
         },
       };
       const imported = await call('/api/data/import', { method: 'POST', body: old });
@@ -436,15 +436,15 @@ test(
           body: { ...before, tables },
         });
         assert.equal(status, 400);
-        assert.match(String(data.error), message);
+        assert.match(String(data['error']), message);
         assert.deepEqual((await exportAll(call)).tables, before.tables);
       };
       await refuse(
-        { ...before.tables, skills: strip(before.tables.skills, 'name') },
+        { ...before.tables, skills: strip(before.tables['skills'], 'name') },
         /Table skills, row 1: missing column name/,
       );
       // Rows of one table must leave out the same columns.
-      const [first, second] = before.tables.attachments ?? [];
+      const [first, second] = before.tables['attachments'] ?? [];
       assert.ok(first && second);
       await refuse(
         {

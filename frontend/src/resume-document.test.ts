@@ -14,6 +14,7 @@ import {
   type ResumeSelection,
 } from './resume-document';
 import type { Skill } from './skill-data';
+import { must } from './test/must';
 
 // All data here is made up for the test.
 
@@ -100,7 +101,7 @@ const pick = (ids: Partial<Record<ResumeSectionKey, number[]>>): ResumeSelection
 test('only the chosen items are built, and sections with nothing chosen are left out', () => {
   const sections = buildResume(data, pick({ projects: [2], skills: [3] }));
   expect(sections.map((s) => s.key)).toEqual(['projects', 'skills']);
-  const [entry] = sections[0].entries;
+  const entry = must(must(sections[0]).entries[0]);
   expect(entry.heading).toBe('Settlement <v2> & more');
   // The linked career gives the company; an unknown skill id is ignored.
   expect(entry.meta).toEqual(['May 1, 2024 – Dec 31, 2024', 'Hanbit Soft · Lead']);
@@ -115,7 +116,7 @@ test('skills are listed by level, Expert first, each with its category and level
   const go: Skill = { id: 5, name: 'Go', category: 'language', proficiency: 5, memo: null };
   const pg: Skill = { id: 6, name: 'PostgreSQL', category: 'database', proficiency: 2, memo: null };
   const sections = buildResume({ ...data, skills: [pg, skill, go] }, pick({ skills: [3, 5, 6] }));
-  expect(sections[0].entries.map((e) => [e.heading, e.meta])).toEqual([
+  expect(must(sections[0]).entries.map((e) => [e.heading, e.meta])).toEqual([
     ['Go', ['Language', 'Expert']],
     ['TypeScript', ['Language', 'Advanced']],
     ['PostgreSQL', ['Database', 'Basic']],
@@ -155,7 +156,7 @@ test('project links reach the preview data, Markdown and print page, only the on
     serviceUrl: null,
   };
   const sections = buildResume({ ...data, projects: [linked] }, pick({ projects: [2] }));
-  expect(sections[0].entries[0].links).toEqual([
+  expect(must(must(sections[0]).entries[0]).links).toEqual([
     { label: 'Repository', url: 'https://github.com/acme/pay?a=1&b=2' },
   ]);
   const markdown = resumeMarkdown(sections);
@@ -193,7 +194,7 @@ test('branding links form a Links section in the data, Markdown and print page, 
   expect(buildResume(data, pick({ careers: [1] })).map((s) => s.key)).toEqual(['careers']);
   const sections = buildResume(data, pick({ brandingLinks: [8] }));
   expect(sections.map((s) => [s.key, s.title])).toEqual([['brandingLinks', 'Links']]);
-  expect(sections[0].entries[0]).toMatchObject({
+  expect(must(must(sections[0]).entries[0])).toMatchObject({
     heading: 'My <GitHub>',
     links: [{ label: 'GitHub', url: 'https://github.com/example' }],
   });

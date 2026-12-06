@@ -19,7 +19,7 @@ async function expectRefused(path: string, method: string, body: unknown, messag
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call(path, { method, body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 
@@ -61,6 +61,6 @@ test('an update is validated like an add, and the ids must be valid', async () =
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/applications/1/interviews/0', { method: 'DELETE' });
     assert.equal(status, 400);
-    assert.equal(data.error, 'Invalid interview ID');
+    assert.equal(data['error'], 'Invalid interview ID');
   });
 });

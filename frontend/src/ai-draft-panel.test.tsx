@@ -32,7 +32,7 @@ const saved = (question: string, answer: string, aiWritten = true): SavedResumeD
 /** A fake API holding the saved draft of form 4. */
 function serve(initial: SavedResumeDraftBlock[] = []) {
   let blocks = [...initial];
-  const calls: { method: string; body?: string }[] = [];
+  const calls: { method: string; body?: string | undefined }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {

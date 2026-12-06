@@ -47,8 +47,8 @@ test(
       bytes: webp,
     });
     assert.equal(webpUpload.status, 201);
-    const webpId = (webpUpload.data.attachment as { id: number }).id;
-    const firstId = (first.data.attachment as { id: number }).id;
+    const webpId = (webpUpload.data['attachment'] as { id: number }).id;
+    const firstId = (first.data['attachment'] as { id: number }).id;
 
     // A missing owner is a 404 and stores nothing.
     const missing = await upload(pool, '/api/certifications/999999/attachments', {
@@ -61,7 +61,7 @@ test(
       const list = await call(`/api/projects/${String(projId)}/attachments`);
       assert.equal(list.status, 200);
       assert.deepEqual(
-        (list.data.attachments as { filename: string; sizeBytes: number }[]).map((a) => [
+        (list.data['attachments'] as { filename: string; sizeBytes: number }[]).map((a) => [
           a.filename,
           a.sizeBytes,
         ]),
@@ -173,7 +173,7 @@ test(
     await withApi(pool, async (call) => {
       const list = await call(path);
       assert.deepEqual(
-        (list.data.attachments as { filename: string; kind: string }[]).map((a) => [
+        (list.data['attachments'] as { filename: string; kind: string }[]).map((a) => [
           a.kind,
           a.filename,
         ]),

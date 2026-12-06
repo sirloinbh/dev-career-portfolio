@@ -31,8 +31,10 @@ export function DateRangePicker({
 }: {
   start: Side;
   end: Side;
-  ongoing?: { label: string; id: string; checked: boolean; onChange: (checked: boolean) => void };
-  endDisabled?: boolean;
+  ongoing?:
+    | { label: string; id: string; checked: boolean; onChange: (checked: boolean) => void }
+    | undefined;
+  endDisabled?: boolean | undefined;
 }) {
   const locked = endDisabled || ongoing?.checked === true;
   return (
@@ -57,7 +59,7 @@ export function DateRangePicker({
             label={end.label}
             value={locked ? '' : end.value}
             onValueChange={end.onChange}
-            min={isDate(start.value) ? start.value : undefined}
+            {...(isDate(start.value) ? { min: start.value } : {})}
             disabled={locked}
             {...end.describe}
           />

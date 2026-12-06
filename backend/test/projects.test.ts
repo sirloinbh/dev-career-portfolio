@@ -24,7 +24,7 @@ async function expectRefused(body: unknown, message: string) {
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/projects', { method: 'POST', body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 
@@ -101,7 +101,7 @@ test('an update is validated the same way as a create', async () => {
       body: { ...valid, repositoryUrl: 'not-a-link' },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'Repository link must start with http:// or https://');
+    assert.equal(data['error'], 'Repository link must start with http:// or https://');
   });
 });
 
@@ -114,7 +114,7 @@ test('a malformed id is refused before any query', async () => {
     for (const request of [{ method: 'PUT', body: valid }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/projects/abc', request);
       assert.equal(status, 400);
-      assert.equal(data.error, 'Invalid project ID');
+      assert.equal(data['error'], 'Invalid project ID');
     }
   });
 });
@@ -160,7 +160,7 @@ test('a career id or skill id with no match is answered as a bad input, not a se
     await withApi(brokenLinkPool(constraint), async (call) => {
       const { status, data } = await call('/api/projects', { method: 'POST', body });
       assert.equal(status, 400);
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     });
   }
 });

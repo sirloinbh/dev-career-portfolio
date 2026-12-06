@@ -25,8 +25,8 @@ export type AiService = { baseUrl: string; token: string; fetch?: Fetch };
 
 /** The service from the environment, or undefined (the route then says the AI is not connected). */
 export function aiServiceFromEnv(env: NodeJS.ProcessEnv): AiService | undefined {
-  const baseUrl = env.AI_SERVICE_URL?.trim();
-  const token = env.AI_SERVICE_TOKEN?.trim();
+  const baseUrl = env['AI_SERVICE_URL']?.trim();
+  const token = env['AI_SERVICE_TOKEN']?.trim();
   return baseUrl && token ? { baseUrl, token } : undefined;
 }
 

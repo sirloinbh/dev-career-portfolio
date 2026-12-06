@@ -31,7 +31,7 @@ export const flatFieldOf =
   <F extends string>(form: Record<F, unknown>) =>
   (path: string): F | undefined => {
     const key = path.split('.')[0];
-    return Object.hasOwn(form, key) ? (key as F) : undefined;
+    return key !== undefined && Object.hasOwn(form, key) ? (key as F) : undefined;
   };
 
 /**
@@ -42,7 +42,7 @@ export const flatFieldOf =
  */
 export function useServerForm<F extends string>(
   fieldOf: (path: string) => F | undefined,
-  options: { conflictField?: F } = {},
+  options: { conflictField?: F | undefined } = {},
 ) {
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);

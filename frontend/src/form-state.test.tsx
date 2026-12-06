@@ -16,7 +16,13 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function Stand({ save, conflictField }: { save: () => Promise<unknown>; conflictField?: 'name' }) {
+function Stand({
+  save,
+  conflictField,
+}: {
+  save: () => Promise<unknown>;
+  conflictField?: 'name' | undefined;
+}) {
   const form = useServerForm(fieldOf, { conflictField });
   return (
     <form onSubmit={form.submit(save)} onChange={form.clearOnEdit}>

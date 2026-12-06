@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { lockPortfolio, testDatabaseUrl, withApi } from './helpers.js';
+import { must } from './must.js';
 
 const url = testDatabaseUrl();
 
@@ -33,7 +34,7 @@ test(
       const add = async (body: Record<string, unknown>) => {
         const response = await call('/api/certifications', { method: 'POST', body });
         assert.equal(response.status, 201);
-        return response.data.certification as Certification;
+        return response.data['certification'] as Certification;
       };
 
       // No expiry: stored as NULL, not as a placeholder date. Spaces go, blank text is NULL.
@@ -58,7 +59,7 @@ test(
         'SELECT expiry_date FROM certifications WHERE id = $1',
         [engineer.id],
       );
-      assert.equal(stored.rows[0].expiry_date, null);
+      assert.equal(must(stored.rows[0]).expiry_date, null);
 
       // Acquired 2024, 2019, then 2024 again, so neither id order matches the expected list.
       // The same exam twice is allowed: each sitting is its own row, even an identical one.
@@ -85,7 +86,7 @@ test(
 
       const list = await call('/api/certifications');
       assert.equal(list.status, 200);
-      const rows = list.data.certifications as Certification[];
+      const rows = list.data['certifications'] as Certification[];
       // Newest acquisition first; on the same day the one added last comes first.
       assert.deepEqual(
         rows.map((row) => [row.name, row.acquiredDate, row.score]),
@@ -111,7 +112,7 @@ test(
         },
       });
       assert.equal(updated.status, 200);
-      assert.deepEqual(updated.data.certification, {
+      assert.deepEqual(updated.data['certification'], {
         id: toeic.id,
         name: 'TOEIC Speaking',
         issuer: 'ETS',
@@ -132,7 +133,7 @@ test(
         },
       });
       assert.equal(refused.status, 400);
-      assert.equal(refused.data.error, 'Expiry date cannot be earlier than the date earned');
+      assert.equal(refused.data['error'], 'Expiry date cannot be earlier than the date earned');
 
       // An update the database itself refuses (NUL is valid JSON but not PostgreSQL text) is a
       // 400 and leaves the row as it was.
@@ -146,17 +147,17 @@ test(
         },
       });
       assert.equal(nul.status, 400);
-      assert.equal(nul.data.error, 'Input contains a character that is not allowed (NUL)');
+      assert.equal(nul.data['error'], 'Input contains a character that is not allowed (NUL)');
       const kept = await call('/api/certifications');
       assert.deepEqual(
-        (kept.data.certifications as Certification[]).find((row) => row.id === sameDay.id),
+        (kept.data['certifications'] as Certification[]).find((row) => row.id === sameDay.id),
         sameDay,
       );
 
       const removed = await call(`/api/certifications/${String(toeic.id)}`, { method: 'DELETE' });
       assert.equal(removed.status, 204);
       const after = await call('/api/certifications');
-      const ids = (after.data.certifications as Certification[]).map((row) => row.id);
+      const ids = (after.data['certifications'] as Certification[]).map((row) => row.id);
       assert.equal(ids.length, 4);
       assert.ok(!ids.includes(toeic.id));
 
@@ -169,7 +170,7 @@ test(
       ]) {
         const missing = await call(`/api/certifications/${String(toeic.id)}`, request);
         assert.equal(missing.status, 404);
-        assert.equal(missing.data.error, 'Certification not found');
+        assert.equal(missing.data['error'], 'Certification not found');
       }
     });
   },

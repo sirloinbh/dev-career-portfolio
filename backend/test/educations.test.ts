@@ -26,7 +26,7 @@ async function expectRefused(body: unknown, message: string) {
   await withApi(refusingPool(), async (call) => {
     const { status, data } = await call('/api/educations', { method: 'POST', body });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 }
 
@@ -76,7 +76,7 @@ test('an update is validated the same way as a create', async () => {
       body: { ...valid, endDate: '2015-03-01' },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'Graduation date cannot be earlier than the enrollment date');
+    assert.equal(data['error'], 'Graduation date cannot be earlier than the enrollment date');
   });
 });
 
@@ -118,20 +118,20 @@ test('a malformed id is refused before any query', async () => {
     for (const request of [{ method: 'PUT', body: valid }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/educations/abc', request);
       assert.equal(status, 400);
-      assert.equal(data.error, 'Invalid education ID');
+      assert.equal(data['error'], 'Invalid education ID');
     }
   });
 });
 
 test('the guard ignores a test database that belongs to another project', () => {
-  const original = process.env.TEST_DATABASE_URL;
+  const original = process.env['TEST_DATABASE_URL'];
   try {
-    process.env.TEST_DATABASE_URL = 'postgres://study_test@localhost:5432/study_test';
+    process.env['TEST_DATABASE_URL'] = 'postgres://study_test@localhost:5432/study_test';
     assert.equal(testDatabaseUrl(), undefined);
-    process.env.TEST_DATABASE_URL = 'postgres://career:test@localhost:5432/career_test';
+    process.env['TEST_DATABASE_URL'] = 'postgres://career:test@localhost:5432/career_test';
     assert.equal(testDatabaseUrl(), 'postgres://career:test@localhost:5432/career_test');
   } finally {
-    if (original === undefined) delete process.env.TEST_DATABASE_URL;
-    else process.env.TEST_DATABASE_URL = original;
+    if (original === undefined) delete process.env['TEST_DATABASE_URL'];
+    else process.env['TEST_DATABASE_URL'] = original;
   }
 });
