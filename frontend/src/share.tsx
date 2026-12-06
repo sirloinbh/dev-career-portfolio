@@ -24,6 +24,7 @@ import {
   useShareLinks,
 } from './share-data';
 import { CopyLinkButton } from './ui-local/copy-link';
+import { QrSharingButton } from './ui-local/qr-sharing';
 import { ShareSheetButton } from './ui-local/share-sheet';
 import { SplitView } from './ui-local/split-view';
 import { useUndoable } from './ui-local/undo-toast';
@@ -128,6 +129,7 @@ export function ShareScreen() {
               }
             />
             <ShareSheetButton url={created} title="My portfolio" />
+            <QrSharingButton url={created} title="Share link" />
           </div>
         </div>
       ) : null}

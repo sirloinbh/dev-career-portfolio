@@ -179,6 +179,8 @@ test('the preview lists the picked items, and a created link can be copied or sh
   expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Share' }));
   expect(share).toHaveBeenCalledWith({ title: 'My portfolio', url });
+  await user.click(screen.getByRole('button', { name: 'QR code' }));
+  expect(await screen.findByRole('img', { name: 'QR code of the share link' })).toBeTruthy();
 });
 
 test('the public page shows the shared items without the sign-in or the app menu', async () => {
