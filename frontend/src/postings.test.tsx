@@ -1,0 +1,276 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+
+import { App } from './app';
+import type { Application } from './application-data';
+import { preloadPages } from './pages';
+import { byDeadline, inTab, postingDeadlineText, salaryText, tabOf } from './posting-data';
+import { must } from './test/must';
+import { parseRequest, unexpectedRequest } from './test/route';
+
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
+
+afterEach(() => vi.unstubAllGlobals());
+
+// All companies here are made up for the test.
+const posting = (
+  id: number,
+  companyName: string,
+  extra: Partial<Application> = {},
+): Application => ({
+  id,
+  companyName,
+  position: '프론트엔드',
+  postingUrl: null,
+  deadline: null,
+  status: 'considering',
+  memo: null,
+  ...extra,
+});
+
+const rows: Application[] = [
+  posting(1, '큰회사', { companySize: 'large', deadlineKind: 'rolling', fit: 'medium' }),
+  posting(2, '가운데회사', {
+    companySize: 'mid_sized',
+    deadline: '2026-12-20',
+    deadlineTime: '18:30',
+    fit: 'high',
+    experience: '3-7 years',
+    technologies: ['React', 'TypeScript'],
+    location: 'Seoul',
+    salaryMin: 5000,
+    salaryMax: 7000,
+    postingUrl: 'https://jobs.example.com/2',
+  }),
+  posting(3, '작은회사', {
+    companySize: 'small',
+    deadline: '2026-12-18',
+    fit: 'unverified',
+  }),
+  posting(4, '관심회사', {
+    companySize: 'large',
+    watch: 'interest',
+    deadlineKind: 'check_posting',
+  }),
+  posting(5, '지원회사', { status: 'drafting', deadline: '2026-12-19' }),
+];
+
+function serve(initial: Application[], wide: boolean) {
+  const store = [...initial];
+  const calls: { method: string; path: string; body: Record<string, unknown> | undefined }[] = [];
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: wide && query.includes('min-width'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const request = parseRequest(input, init);
+      const body = init?.body
+        ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+        : undefined;
+      const json = (data: unknown, status = 200) =>
+        Promise.resolve(new Response(JSON.stringify(data), { status }));
+      if (request.method === 'GET' && request.path === '/api/health') {
+        return json({ today: '2026-12-16' });
+      }
+      if (request.method === 'GET' && request.path === '/api/applications') {
+        return json({ applications: store });
+      }
+      calls.push({ method: request.method, path: request.path, body });
+      if (request.method === 'POST' && request.path === '/api/applications') {
+        const created = { ...(body as unknown as Application), id: 99 };
+        store.push(created);
+        return json({ application: created }, 201);
+      }
+      if (request.method === 'PUT' && request.id !== null) {
+        const at = store.findIndex((item) => item.id === request.id);
+        store[at] = { ...must(store[at]), ...(body as unknown as Application) };
+        return json({ application: store[at] });
+      }
+      if (request.method === 'DELETE' && request.id !== null) {
+        store.splice(
+          store.findIndex((item) => item.id === request.id),
+          1,
+        );
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (request.method === 'GET' && /\/cover-letter-questions|\/questions/.test(request.path)) {
+        return json({ questions: [] });
+      }
+      return unexpectedRequest(request);
+    }),
+  );
+  return calls;
+}
+
+const open = (path = '/postings') => {
+  window.history.replaceState(null, '', path);
+  render(<App />);
+};
+
+test('only Considering applications are listed, soonest dated deadline first, then rolling, then check posting', async () => {
+  serve(rows, false);
+  open();
+  const list = await screen.findByRole('list', { name: 'Job postings' });
+  expect(
+    within(list)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual(['작은회사', '가운데회사', '큰회사', '관심회사']);
+});
+
+test('a phone card shows fit, deadline with time, experience, technologies, location, salary and the link', async () => {
+  serve(rows, false);
+  open();
+  const card = await screen.findByRole('listitem', { name: '가운데회사' });
+  expect(card).toHaveTextContent('High');
+  expect(card).toHaveTextContent('Dec 20, 2026 · 18:30');
+  expect(card).toHaveTextContent('3-7 years');
+  expect(within(card).getByRole('list', { name: 'Technologies' })).toHaveTextContent('React');
+  expect(card).toHaveTextContent('Seoul');
+  expect(card).toHaveTextContent('5,000-7,000');
+  expect(within(card).getByRole('link', { name: /Job posting/ })).toHaveAttribute(
+    'href',
+    'https://jobs.example.com/2',
+  );
+  expect(
+    within(screen.getByRole('listitem', { name: '큰회사' })).getByText('Rolling'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Check posting')).toBeInTheDocument();
+});
+
+test('the sheet tabs count and filter: a watched company is only on the watch tab', async () => {
+  serve(rows, false);
+  open();
+  await screen.findByRole('list', { name: 'Job postings' });
+  const tabs = screen.getByRole('radiogroup', { name: 'Show one sheet' });
+  const labels = within(tabs)
+    .getAllByRole('radio')
+    .map((radio) => radio.textContent);
+  expect(labels).toEqual(['All 4', 'Watch 1', 'Large 1', 'Mid-sized 1', 'Small and startup 1']);
+  await userEvent.click(within(tabs).getByRole('radio', { name: 'Watch 1' }));
+  const list = await screen.findByRole('list', { name: 'Job postings' });
+  expect(
+    within(list)
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent),
+  ).toEqual(['관심회사']);
+  expect(window.location.search).toBe('?tab=watch');
+  await userEvent.click(within(tabs).getByRole('radio', { name: 'Large 1' }));
+  expect(
+    within(await screen.findByRole('list', { name: 'Job postings' }))
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent),
+  ).toEqual(['큰회사']);
+});
+
+test('a wide screen shows a table with the company and position columns and the same facts', async () => {
+  serve(rows, true);
+  open();
+  const table = await screen.findByRole('table');
+  const headers = within(table)
+    .getAllByRole('columnheader')
+    .map((header) => header.textContent);
+  expect(headers.slice(0, 4)).toEqual(['Company', 'Position', 'Fit', 'Deadline']);
+  const row = within(table).getByRole('cell', { name: '가운데회사' }).closest('tr');
+  expect(row).not.toBeNull();
+  expect(must(row)).toHaveTextContent('Dec 20, 2026 · 18:30');
+  expect(must(row)).toHaveTextContent('5,000-7,000');
+});
+
+test('the postings screen links to the spreadsheet import and the search notes', async () => {
+  serve(rows, false);
+  open();
+  await screen.findByRole('heading', { level: 1, name: 'Postings' });
+  expect(screen.getByRole('link', { name: 'Import spreadsheet' })).toHaveAttribute(
+    'href',
+    '/job-posting-import',
+  );
+  expect(screen.getByRole('link', { name: 'Search notes' })).toHaveAttribute(
+    'href',
+    '/search-notes',
+  );
+});
+
+test('Add posting saves a Considering application and returns to the postings', async () => {
+  const calls = serve([], false);
+  open();
+  await screen.findByRole('heading', { level: 1, name: 'Postings' });
+  fireEvent.click(screen.getByRole('link', { name: 'Add posting' }));
+  expect(window.location.pathname).toBe('/postings/new');
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Company name'), '새회사');
+  await user.type(screen.getByLabelText('Position'), '풀스택');
+  await user.selectOptions(screen.getByLabelText('Fit'), 'High');
+  await user.selectOptions(screen.getByLabelText('Deadline kind'), 'Rolling');
+  expect(screen.queryByLabelText('Deadline')).not.toBeInTheDocument();
+  await user.type(screen.getByLabelText('Minimum years'), '3');
+  await user.type(screen.getByLabelText('Technologies'), 'React,Go,');
+  await user.click(screen.getByRole('button', { name: 'Add' }));
+  await screen.findByRole('heading', { level: 1, name: 'Postings' });
+  expect(window.location.pathname).toBe('/postings');
+  const post = must(calls.find((call) => call.method === 'POST'));
+  expect(post.body).toMatchObject({
+    companyName: '새회사',
+    status: 'considering',
+    fit: 'high',
+    deadlineKind: 'rolling',
+    deadline: null,
+    deadlineTime: null,
+    minYears: 3,
+    technologies: ['React', 'Go'],
+  });
+});
+
+test('Edit keeps the posting fields and Delete removes the posting after a confirmation', async () => {
+  const calls = serve(rows.slice(0, 2), false);
+  open();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('link', { name: 'Edit 가운데회사' }));
+  expect(window.location.pathname).toBe('/postings/2/edit');
+  const company = await screen.findByLabelText('Company name');
+  expect(company).toHaveValue('가운데회사');
+  expect(screen.getByLabelText('Fit')).toHaveValue('high');
+  expect(screen.getByLabelText('Deadline time')).toHaveValue('18:30');
+  await user.selectOptions(screen.getByLabelText('Fit'), 'Medium');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('heading', { level: 1, name: 'Postings' });
+  expect(must(calls.find((call) => call.method === 'PUT')).body).toMatchObject({
+    fit: 'medium',
+    deadline: '2026-12-20',
+    deadlineTime: '18:30',
+    technologies: ['React', 'TypeScript'],
+    status: 'considering',
+  });
+
+  await user.click(await screen.findByRole('button', { name: 'Delete 큰회사' }));
+  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(calls.some((call) => call.method === 'DELETE')).toBe(true));
+  await waitFor(() =>
+    expect(screen.queryByRole('listitem', { name: '큰회사' })).not.toBeInTheDocument(),
+  );
+});
+
+test('deadline text, order, salary text and tabs follow the posting fields', () => {
+  expect(postingDeadlineText(posting(1, 'a', { deadline: '2026-12-20' }))).toBe('Dec 20, 2026');
+  expect(postingDeadlineText(posting(1, 'a'))).toBe('No deadline');
+  expect(postingDeadlineText(posting(1, 'a', { deadlineKind: 'rolling' }))).toBe('Rolling');
+  const sorted = [
+    posting(1, 'check', { deadlineKind: 'check_posting' }),
+    posting(2, 'later', { deadline: '2026-12-20', deadlineTime: '09:00' }),
+    posting(3, 'rolling', { deadlineKind: 'rolling' }),
+    posting(4, 'sooner', { deadline: '2026-12-20', deadlineTime: '08:00' }),
+  ].sort(byDeadline);
+  expect(sorted.map((row) => row.companyName)).toEqual(['sooner', 'later', 'rolling', 'check']);
+  expect(salaryText(posting(1, 'a', { salary: 'Negotiable', salaryMin: 1 }))).toBe('Negotiable');
+  expect(salaryText(posting(1, 'a', { salaryMin: 5000 }))).toBe('5,000+');
+  expect(salaryText(posting(1, 'a'))).toBeNull();
+  expect(tabOf(posting(1, 'a'))).toBe('small');
+  expect(inTab(posting(1, 'a', { watch: 'similar', companySize: 'large' }), 'large')).toBe(false);
+});

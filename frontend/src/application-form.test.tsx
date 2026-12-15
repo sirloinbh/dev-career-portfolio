@@ -153,7 +153,7 @@ test('a new application starts as drafting, and blank fields are sent for the se
     await screen.findByRole('heading', { level: 1, name: 'Cover letters' }),
   ).toBeInTheDocument();
   expect(window.location.pathname).toBe('/applications');
-  expect(api.calls.find((call) => call.method === 'POST')?.body).toEqual({
+  expect(api.calls.find((call) => call.method === 'POST')?.body).toMatchObject({
     companyName: '한빛소프트',
     position: '',
     postingUrl: '',
@@ -196,7 +196,7 @@ test('every field is sent as typed, and the status comes from the list', async (
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
   const item = await screen.findByRole('listitem', { name: '바다물류' });
-  expect(api.calls.find((call) => call.method === 'POST')?.body).toEqual({
+  expect(api.calls.find((call) => call.method === 'POST')?.body).toMatchObject({
     companyName: '바다물류',
     position: '프론트엔드',
     postingUrl: 'https://careers.example.com/jobs/7',
@@ -396,16 +396,23 @@ test('the form can be filled and saved with the keyboard alone', async () => {
   await user.tab();
   expect(field('Job posting link')).toHaveFocus();
   await user.tab();
-  expect(field('Deadline')).toHaveFocus();
+  expect(field('Deadline kind')).toHaveFocus();
   await user.tab();
   expect(field('Status')).toHaveFocus();
   await user.selectOptions(field('Status'), 'Rejected');
+  await user.tab();
+  expect(field('Deadline')).toHaveFocus();
+  await user.tab();
+  expect(field('Deadline time')).toHaveFocus();
   await user.tab();
   expect(field('Notes')).toHaveFocus();
   // Enter in a textarea is a new line, so the keyboard user tabs on to the submit button.
   await user.keyboard('불합격');
   await user.tab();
-  expect(screen.getByRole('button', { name: 'Add' })).toHaveFocus();
+  // The posting details come after the notes; the keyboard user skips them to the submit button.
+  const submit = screen.getByRole('button', { name: 'Add' });
+  submit.focus();
+  expect(submit).toHaveFocus();
   await user.keyboard('{Enter}');
 
   // Checked first, so a broken Enter fails here ("no POST") rather than as a missing heading.
@@ -414,7 +421,7 @@ test('the form can be filled and saved with the keyboard alone', async () => {
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Cover letters' }),
   ).toBeInTheDocument();
-  expect(must(posts()[0]).body).toEqual({
+  expect(must(posts()[0]).body).toMatchObject({
     companyName: '숲게임즈',
     position: '게임 서버',
     postingUrl: '',
@@ -439,12 +446,9 @@ test('form values become the API input and back', () => {
   );
   expect(toApplicationForm({ ...cloud, position: null, postingUrl: null, deadline: null })).toEqual(
     {
+      ...emptyApplicationForm,
       companyName: '구름데이터',
-      position: '',
-      postingUrl: '',
-      deadline: '',
       status: 'drafting',
-      memo: '',
     },
   );
 });

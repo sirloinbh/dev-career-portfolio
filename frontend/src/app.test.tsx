@@ -307,7 +307,16 @@ test('the phone bottom bar has four tabs and a More sheet with the other pages (
     within(more)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Timeline', 'Resume', 'Share', 'Branding', 'Dashboard', 'Level', 'Settings']);
+  ).toEqual([
+    'Timeline',
+    'Postings',
+    'Resume',
+    'Share',
+    'Branding',
+    'Dashboard',
+    'Level',
+    'Settings',
+  ]);
   fireEvent.click(within(more).getByRole('link', { name: 'Settings' }));
   expect(window.location.pathname).toBe('/settings');
 });
