@@ -23,6 +23,7 @@ import { ItemListPage, ItemUl } from './item-list-page';
 import { EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import {
+  closingState,
   inTab,
   postingDeadlineText,
   postingList,
@@ -49,6 +50,22 @@ const postingLink = (row: Application) => (row.postingUrl ? safeWebUrl(row.posti
 function FitBadge({ row }: { row: Application }) {
   return row.fit ? <Badge variant={fitVariant[row.fit]}>{fitLabels[row.fit]}</Badge> : null;
 }
+
+/** "Closing soon" / "Closed" next to the deadline: words as well as colour, so the mark is not colour alone (#443). */
+function ClosingBadge({ row }: { row: Application }) {
+  const state = closingState(row);
+  if (state === 'soon') return <Badge variant="default">Closing soon</Badge>;
+  if (state === 'closed') return <Badge variant="outline">Closed</Badge>;
+  return null;
+}
+
+/** The row's look: a closing-soon row is tinted (the spreadsheet's red row); a closed one is dimmed. */
+const closingClass = (row: Application) => {
+  const state = closingState(row);
+  if (state === 'soon') return 'bg-destructive/10';
+  if (state === 'closed') return 'text-muted-foreground';
+  return undefined;
+};
 
 function Technologies({ row }: { row: Application }) {
   const names = row.technologies ?? [];
@@ -100,7 +117,7 @@ function PostingCard({
   const titleId = `posting-${row.id}`;
   const salary = salaryText(row);
   return (
-    <li aria-labelledby={titleId} className="flex flex-col gap-2 p-4">
+    <li aria-labelledby={titleId} className={cn('flex flex-col gap-2 p-4', closingClass(row))}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 id={titleId} className="text-body font-semibold wrap-anywhere break-keep">
           {row.companyName}
@@ -110,7 +127,10 @@ function PostingCard({
       {row.position ? (
         <p className="text-body-sm wrap-anywhere break-keep">{row.position}</p>
       ) : null}
-      <p className="text-body-sm text-muted-foreground">{postingDeadlineText(row)}</p>
+      <p className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
+        {postingDeadlineText(row)}
+        <ClosingBadge row={row} />
+      </p>
       {row.experience ? <p className="text-body-sm">{row.experience}</p> : null}
       <Technologies row={row} />
       {row.location ? <p className="text-body-sm text-muted-foreground">{row.location}</p> : null}
@@ -131,9 +151,14 @@ function PostingCard({
 
 // The company and position columns stay in view while the table scrolls sideways (the spreadsheet's frozen columns).
 const companyWidth = 'w-36 min-w-36 max-w-36';
-const stickyCompany = cn('sticky left-0 z-10 bg-card', companyWidth);
-const stickyPosition =
-  'sticky left-36 z-10 w-44 min-w-44 max-w-44 bg-card shadow-[1px_0_0_var(--border)]';
+const stickyCompany = cn('sticky left-0 z-10', companyWidth);
+const stickyPosition = 'sticky left-36 z-10 w-44 min-w-44 max-w-44 shadow-[1px_0_0_var(--border)]';
+
+// A sticky cell needs a solid background so scrolled cells do not show through; a closing-soon row keeps its tint.
+const stickyBackground = (row: Application) =>
+  closingState(row) === 'soon'
+    ? 'bg-[color-mix(in_oklab,var(--destructive)_10%,var(--card))]'
+    : 'bg-card';
 
 function PostingTable({
   rows,
@@ -165,17 +190,27 @@ function PostingTable({
         {rows.map((row) => {
           const link = postingLink(row);
           return (
-            <TableRow key={row.id}>
-              <TableCell className={cn(stickyCompany, 'font-medium wrap-anywhere break-keep')}>
+            <TableRow key={row.id} className={closingClass(row)}>
+              <TableCell
+                className={cn(
+                  stickyCompany,
+                  stickyBackground(row),
+                  'font-medium wrap-anywhere break-keep',
+                )}
+              >
                 {row.companyName}
               </TableCell>
-              <TableCell className={cn(stickyPosition, 'wrap-anywhere break-keep')}>
+              <TableCell
+                className={cn(stickyPosition, stickyBackground(row), 'wrap-anywhere break-keep')}
+              >
                 {row.position}
               </TableCell>
               <TableCell>
                 <FitBadge row={row} />
               </TableCell>
-              <TableCell className="whitespace-nowrap">{postingDeadlineText(row)}</TableCell>
+              <TableCell className="whitespace-nowrap">
+                {postingDeadlineText(row)} <ClosingBadge row={row} />
+              </TableCell>
               <TableCell>{row.experience}</TableCell>
               <TableCell>
                 <Technologies row={row} />

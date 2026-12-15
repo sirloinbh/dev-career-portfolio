@@ -162,6 +162,7 @@ const dashboardPaths: DashboardPaths = {
   skills: pages.skills,
   certifications: pages.certifications,
   applications: pages.applications,
+  postings: pages.postings,
 };
 
 const careerPaths: CareerPaths = {

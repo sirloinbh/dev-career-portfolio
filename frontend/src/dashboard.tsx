@@ -29,6 +29,7 @@ import { formatDate, serviceToday } from './lib/format';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiQuery } from './lib/query';
 import { useListQuery } from './list-query';
+import { closingDays } from './posting-data';
 import { daysUntil } from './service-date';
 import { maxProficiency, skillList } from './skill-data';
 import { DashboardGrid } from './ui-local/dashboard-layout';
@@ -36,7 +37,7 @@ import { DonutChart } from './ui-local/donut-chart';
 import { KpiCard } from './ui-local/kpi-card';
 import { RadarChart } from './ui-local/radar-chart';
 
-export type DashboardPaths = Record<DashboardSection, string>;
+export type DashboardPaths = Record<DashboardSection, string> & { postings: string };
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   const id = `dashboard-${title.toLowerCase().replace(/\W+/g, '-')}`;
@@ -219,6 +220,30 @@ export function DashboardScreen({ paths, health }: { paths: DashboardPaths; heal
                         </span>
                         <span className="text-body-sm text-muted-foreground">
                           {dateWithCountdown(row.deadline, daysUntil(row.deadline, data.today))}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Block>
+            <Block title="Postings closing soon">
+              {data.closingPostings.length === 0 ? (
+                emptyText(`No postings close in the next ${String(data.windows.postingDays)} days`)
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {data.closingPostings.map((row) => (
+                    <li key={row.id}>
+                      <Link
+                        to={paths.postings}
+                        className="flex flex-col underline-offset-4 hover:underline"
+                      >
+                        <span className="text-body wrap-anywhere break-keep">
+                          {row.companyName}
+                          {row.position ? ` · ${row.position}` : ''}
+                        </span>
+                        <span className="text-body-sm text-muted-foreground">
+                          {`${dateWithCountdown(row.deadline, closingDays(row, data.today) ?? 0)}${row.deadlineTime ? ` · ${row.deadlineTime}` : ''}`}
                         </span>
                       </Link>
                     </li>

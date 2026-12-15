@@ -1,11 +1,19 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import type { Application } from './application-data';
 import { preloadPages } from './pages';
-import { byDeadline, inTab, postingDeadlineText, salaryText, tabOf } from './posting-data';
+import {
+  byDeadline,
+  closingDays,
+  closingState,
+  inTab,
+  postingDeadlineText,
+  salaryText,
+  tabOf,
+} from './posting-data';
 import { must } from './test/must';
 import { parseRequest, unexpectedRequest } from './test/route';
 
@@ -13,7 +21,15 @@ beforeAll(async () => {
   await preloadPages();
 }, 60_000);
 
-afterEach(() => vi.unstubAllGlobals());
+// Today is 2026-12-16, 10:00 in Seoul, whatever the real date is. Only Date is faked so promises and timers still run.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-16T01:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 // All companies here are made up for the test.
 const posting = (
@@ -273,4 +289,62 @@ test('deadline text, order, salary text and tabs follow the posting fields', () 
   expect(salaryText(posting(1, 'a'))).toBeNull();
   expect(tabOf(posting(1, 'a'))).toBe('small');
   expect(inTab(posting(1, 'a', { watch: 'similar', companySize: 'large' }), 'large')).toBe(false);
+});
+
+test('closing state: the exact time decides, a 00:00 deadline closes the day before, rolling never closes (#443)', () => {
+  const today = '2026-12-16';
+  const state = (extra: Partial<Application>) =>
+    closingState(posting(1, 'a', extra), today, '10:00');
+  // The boundaries of the window: today, the day after tomorrow, three days out, yesterday.
+  expect(state({ deadline: '2026-12-16' })).toBe('soon');
+  expect(state({ deadline: '2026-12-18' })).toBe('soon');
+  expect(state({ deadline: '2026-12-19' })).toBe('open');
+  expect(state({ deadline: '2026-12-15' })).toBe('closed');
+  // Today: a time already reached is closed, a later one is open, no time is open all day.
+  expect(state({ deadline: '2026-12-16', deadlineTime: '09:59' })).toBe('closed');
+  expect(state({ deadline: '2026-12-16', deadlineTime: '10:00' })).toBe('closed');
+  expect(state({ deadline: '2026-12-16', deadlineTime: '10:01' })).toBe('soon');
+  // 00:00 closes at the end of the day before: tomorrow 00:00 is closing today, today 00:00 is closed.
+  expect(state({ deadline: '2026-12-17', deadlineTime: '00:00' })).toBe('soon');
+  expect(state({ deadline: '2026-12-16', deadlineTime: '00:00' })).toBe('closed');
+  expect(state({ deadline: '2026-12-19', deadlineTime: '00:00' })).toBe('soon');
+  expect(state({ deadline: '2026-12-20', deadlineTime: '00:00' })).toBe('open');
+  expect(
+    closingDays(posting(1, 'a', { deadline: '2026-12-31', deadlineTime: '00:00' }), '2026-12-30'),
+  ).toBe(0);
+  // Rolling, check posting and no deadline are never marked.
+  expect(state({ deadlineKind: 'rolling' })).toBe('none');
+  expect(state({ deadlineKind: 'check_posting' })).toBe('none');
+  expect(state({})).toBe('none');
+});
+
+test('closing soon rows are marked, closed ones are marked and go last (#443)', async () => {
+  serve(
+    [
+      posting(1, '지난회사', { deadline: '2026-12-15' }),
+      posting(2, '곧회사', { deadline: '2026-12-17' }),
+      posting(3, '먼회사', { deadline: '2026-12-30' }),
+      posting(4, '상시회사', { deadlineKind: 'rolling' }),
+    ],
+    false,
+  );
+  open();
+  const list = await screen.findByRole('list', { name: 'Job postings' });
+  expect(
+    within(list)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual(['곧회사', '먼회사', '상시회사', '지난회사']);
+  expect(
+    within(screen.getByRole('listitem', { name: '곧회사' })).getByText('Closing soon'),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('listitem', { name: '지난회사' })).getByText('Closed'),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('listitem', { name: '먼회사' })).queryByText('Closing soon'),
+  ).toBeNull();
+  expect(
+    within(screen.getByRole('listitem', { name: '상시회사' })).queryByText('Closing soon'),
+  ).toBeNull();
 });
