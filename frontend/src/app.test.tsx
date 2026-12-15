@@ -314,6 +314,7 @@ test('the phone bottom bar has four tabs and a More sheet with the other pages (
     'Resume',
     'Share',
     'Branding',
+    'Themes',
     'Dashboard',
     'Level',
     'Settings',

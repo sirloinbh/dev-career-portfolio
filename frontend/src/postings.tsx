@@ -35,6 +35,8 @@ import {
   postingTools,
   salaryText,
 } from './posting-data';
+import { PostingFilterBar } from './posting-filter-bar';
+import { applyFilters, filtersFromParams, filtersToParams } from './posting-filters';
 import { useMediaQuery } from './ui-local/use-media-query';
 
 type Remove = (row: Application) => Promise<void>;
@@ -279,9 +281,19 @@ function Postings({
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
   const tab: PostingTabId = postingTabs.find((item) => item.id === asked)?.id ?? 'all';
-  const shown = rows.filter((row) => inTab(row, tab));
+  const filters = filtersFromParams(params);
+  // The tab counts follow the filters, so a count is what the tab will show.
+  const filtered = applyFilters(rows, filters);
+  const shown = filtered.filter((row) => inTab(row, tab));
   return (
     <div className="flex flex-col gap-4">
+      <PostingFilterBar
+        rows={rows}
+        filters={filters}
+        onChange={(next) =>
+          setParams((current) => filtersToParams(next, current), { replace: true })
+        }
+      />
       <ToggleChips
         aria-label="Show one sheet"
         value={tab}
@@ -299,7 +311,7 @@ function Postings({
         }}
         options={postingTabs.map((item) => ({
           value: item.id,
-          label: `${item.label} ${String(rows.filter((row) => inTab(row, item.id)).length)}`,
+          label: `${item.label} ${String(filtered.filter((row) => inTab(row, item.id)).length)}`,
         }))}
       />
       {shown.length === 0 ? (

@@ -8,6 +8,7 @@ import {
   History,
   Link2,
   Milestone,
+  Palette,
   Share2,
   UserRound,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ import {
   BrandingScreen,
   CareerList,
   CertificationList,
+  CompanyThemesScreen,
   DashboardScreen,
   EditApplication,
   EditCareer,
@@ -62,6 +64,8 @@ import {
   SharedPortfolioPage,
   ShareScreen,
   SkillList,
+  TailorResumeScreen,
+  TailorScreen,
   TimelinePage,
 } from './pages';
 import { profileAreas } from './profile-areas';
@@ -100,6 +104,8 @@ const pages = {
   applicationQuestions: '/applications/:id',
   editQuestions: '/applications/:id/questions/edit',
   editApplication: '/applications/:id/edit',
+  tailor: '/applications/:id/tailor',
+  tailorResume: '/applications/:id/tailor/resume',
   postings: '/postings',
   newPosting: '/postings/new',
   editPosting: '/postings/:id/edit',
@@ -108,6 +114,7 @@ const pages = {
   share: '/share',
   branding: '/branding',
   searchNotes: '/search-notes',
+  companyThemes: '/company-themes',
   jobPostingImport: '/job-posting-import',
   sharedPage: '/share/:token',
   level: '/level',
@@ -196,6 +203,7 @@ const nav: NavItem[] = [
   { to: pages.resume, label: 'Resume', icon: FileUser },
   { to: pages.share, label: 'Share', icon: Share2 },
   { to: pages.branding, label: 'Branding', icon: Link2 },
+  { to: pages.companyThemes, label: 'Themes', icon: Palette },
   { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
   { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
@@ -380,10 +388,13 @@ function PrivateApp() {
                 path={pages.editQuestions}
                 element={<EditQuestions paths={applicationPaths} />}
               />
+              <Route path={pages.tailor} element={<TailorScreen />} />
+              <Route path={pages.tailorResume} element={<TailorResumeScreen />} />
               <Route path={pages.resume} element={<ResumeScreen />} />
               <Route path={pages.share} element={<ShareScreen />} />
               <Route path={pages.branding} element={<BrandingScreen />} />
               <Route path={pages.searchNotes} element={<SearchNotesScreen />} />
+              <Route path={pages.companyThemes} element={<CompanyThemesScreen />} />
               <Route path={pages.jobPostingImport} element={<JobPostingImportScreen />} />
               <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
               <Route path={pages.settings} element={<SettingsScreen health={health} />} />

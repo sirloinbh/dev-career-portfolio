@@ -4,7 +4,7 @@ import { z } from 'zod/v4';
 
 // #311: the top bar search over this app's records (project-standards docs/directory-rules.md, "Content search").
 // `GET /api/search?q=` answers { results } with at most 20 records, newest first: education, careers, projects,
-// skills, certifications and job applications. A record matches when every word of the query appears, ignoring
+// skills, certifications and job applications (a posting being considered opens on the Postings screen, #444). A record matches when every word of the query appears, ignoring
 // case, in its text.
 
 const MAX_RESULTS = 20;
@@ -65,9 +65,12 @@ const BRANCHES = `
          concat_ws(' ', name, issuer, memo)
     FROM certifications
   UNION ALL
-  SELECT updated_at, 'a' || id, company_name, '/applications/' || id,
-         concat_ws(' · ', 'Application', nullif(position, ''), status),
-         concat_ws(' ', company_name, position, memo)
+  SELECT updated_at, 'a' || id, company_name,
+         CASE WHEN status = 'considering' THEN '/postings/' || id || '/edit' ELSE '/applications/' || id END,
+         concat_ws(' · ', CASE WHEN status = 'considering' THEN 'Posting' ELSE 'Application' END,
+                   nullif(position, ''), status),
+         concat_ws(' ', company_name, company_group, position, duties, location, memo,
+                   array_to_string(technologies, ' '))
     FROM applications`;
 
 type Row = { title: string; path: string; snippet: string | null };

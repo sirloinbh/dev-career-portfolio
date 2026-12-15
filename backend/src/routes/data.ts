@@ -40,6 +40,12 @@ export const dataTables = [
   // Search notes (#442); the follow-ups come after the notes they belong to.
   { name: 'search_notes', order: 'id', identity: true },
   { name: 'search_note_follow_ups', order: 'id', identity: true },
+  // Company themes (#464); after applications, which a theme may point at.
+  { name: 'company_themes', order: 'id', identity: true },
+  // Posting requirements per application (#459), after applications.
+  { name: 'application_tailoring', order: 'id', identity: true },
+  // Tailored resume variants per application (#460), after applications.
+  { name: 'application_resume_variants', order: 'id', identity: true },
 ] as const;
 
 // bytea columns. to_jsonb would write them as "\\x..." hex; the file carries base64 instead, which is the common
@@ -72,7 +78,13 @@ const rows = z.array(row, { error: 'Every table must be a list of rows' });
 
 // Tables added after the first export format. A file made before them has no key for them, so the key may be missing:
 // the import then leaves the table empty, which is what that backup held (#448). Add a new table here in the PR that adds it.
-const tablesAddedLater: readonly string[] = ['search_notes', 'search_note_follow_ups'];
+const tablesAddedLater: readonly string[] = [
+  'search_notes',
+  'search_note_follow_ups',
+  'company_themes',
+  'application_tailoring',
+  'application_resume_variants',
+];
 
 const tableShape = Object.fromEntries(
   dataTables.map((table) => [
