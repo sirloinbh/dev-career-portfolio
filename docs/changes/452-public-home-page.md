@@ -76,3 +76,7 @@ Review round 2 (separate reviewer, whole diff and round 1 fixes) found no blocki
 | nitpick (non-blocking): the counter counts the raw text, before the server trims                                                                 | Kept: it can only warn early, never let too much through                                                                                                                                         |
 
 Verification: `eslint` and Prettier on the changed files, `npm run typecheck`, frontend `home.test.tsx` and `app.test.tsx` (22 pass). The review loop stops here: two rounds and no blocking findings.
+
+### Commit "test: clean up before closing the pool in the Home integration test (#452)"
+
+CI (Linux, with `career_test`) failed the new `home.integration.test.ts` with "Cannot use a pool after calling end on the pool": the test registered `pool.end()` as an after hook before the hook that deleted its rows, and after hooks run in the order they are added. Now one hook deletes the rows and then closes the pool. The test itself had passed its checks; only the clean-up failed. Locally: `eslint`, Prettier, `npm run typecheck` pass; the test is skipped without a test database, so CI is the check.

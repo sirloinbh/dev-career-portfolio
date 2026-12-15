@@ -13,14 +13,16 @@ test(
   { skip: !url },
   async (t) => {
     const pool = new Pool({ connectionString: url });
-    t.after(() => pool.end());
-    await pool.query(
-      `DELETE FROM app_settings WHERE key LIKE 'home.%' OR key = 'home-test.secret'`,
-    );
+    const cleanUp = `DELETE FROM app_settings WHERE key LIKE 'home.%' OR key = 'home-test.secret'`;
+    // One hook, so the rows are removed before the pool closes (after hooks run in the order they were added).
+    t.after(async () => {
+      await pool.query(cleanUp);
+      await pool.end();
+    });
+    await pool.query(cleanUp);
     await pool.query(
       `INSERT INTO app_settings (key, value) VALUES ('home-test.secret', 'private')`,
     );
-    t.after(() => pool.query(`DELETE FROM app_settings WHERE key = 'home-test.secret'`));
 
     await withApi(pool, async (call) => {
       const empty = await call('/api/home');
@@ -66,6 +68,5 @@ test(
                   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`),
       /app_settings_home_text/,
     );
-    await pool.query(`DELETE FROM app_settings WHERE key LIKE 'home.%'`);
   },
 );
