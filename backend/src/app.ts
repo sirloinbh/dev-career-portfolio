@@ -19,6 +19,7 @@ import { importPath, registerDataTransferRoutes } from './routes/data.js';
 import { registerEducationRoutes } from './routes/educations.js';
 import { registerHomeRoutes, registerPublicHomeRoutes } from './routes/home.js';
 import { registerInterviewRoutes } from './routes/interviews.js';
+import { registerJobPostingImportRoutes } from './routes/job-posting-import.js';
 import { registerProjectRoutes } from './routes/projects.js';
 import { registerResumeDraftRoutes } from './routes/resume-drafts.js';
 import { registerSearchRoutes } from './routes/search.js';
@@ -85,6 +86,7 @@ export function createApp(
   registerSearchRoutes(app, pool);
   registerCertificationRoutes(app, pool, options.certManager);
   registerApplicationRoutes(app, pool, today);
+  registerJobPostingImportRoutes(app, pool);
   registerCoverLetterQuestionRoutes(app, pool);
   registerInterviewRoutes(app, pool);
   registerApplicationProjectRoutes(app, pool);

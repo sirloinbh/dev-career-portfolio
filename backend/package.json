@@ -14,13 +14,14 @@
   },
   "dependencies": {
     "@sirloinbh/auth-client": "1.1.1",
+    "@sirloinbh/goal-levels": "1.0.0",
     "express": "5.3.0",
     "express-rate-limit": "8.7.2",
     "multer": "2.5.0",
     "pdfjs-dist": "6.5.438",
     "pg": "8.23.1",
-    "zod": "4.6.7",
-    "@sirloinbh/goal-levels": "1.0.0"
+    "read-excel-file": "9.3.28",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@sirloinbh/tsconfig": "1.1.0",
