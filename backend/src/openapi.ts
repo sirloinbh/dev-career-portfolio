@@ -8,6 +8,14 @@ import { applicationInput } from './routes/applications.js';
 import { brandingLinkInput } from './routes/branding-links.js';
 import { careerInput } from './routes/careers.js';
 import { certificationInput } from './routes/certifications.js';
+import {
+  companyThemeExtractInput,
+  companyThemeExtractResponse,
+  companyThemeInput,
+  companyThemeListResponse,
+  companyThemeReadResponse,
+  companyThemeResponse,
+} from './routes/company-themes.js';
 import { questionsInput } from './routes/cover-letter-questions.js';
 import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
@@ -414,6 +422,41 @@ export const operations: Record<string, Operation> = {
   },
   'DELETE /api/search-notes/:id': {
     summary: 'Delete a search note and its follow-ups',
+    status: [204, 400, 404],
+  },
+  'GET /api/company-themes': {
+    summary:
+      "List the company themes, newest first; ?applicationId= keeps one application's themes",
+    response: ['CompanyThemeList', companyThemeListResponse],
+    status: [200, 400],
+  },
+  'POST /api/company-themes/extract': {
+    summary:
+      'Read a company homepage, take its colours, font, radius and density, and save them as a theme; a page with no usable colour saves nothing',
+    body: ['CompanyThemeExtract', companyThemeExtractInput],
+    response: ['CompanyThemeExtractResult', companyThemeExtractResponse],
+    status: [200, 400, 404, 422, 429, 502, 504],
+  },
+  'GET /api/company-themes/:id': {
+    summary: 'Read one company theme',
+    response: ['CompanyThemeRead', companyThemeReadResponse],
+    status: [200, 400, 404],
+  },
+  'POST /api/company-themes': {
+    summary: 'Save a company theme; its colours are repaired to WCAG AA and the changes are listed',
+    body: ['CompanyTheme', companyThemeInput],
+    response: ['CompanyThemeResult', companyThemeResponse],
+    status: [201, 400, 404],
+  },
+  'PUT /api/company-themes/:id': {
+    summary:
+      'Replace a company theme; its colours are repaired to WCAG AA and the changes are listed',
+    body: ['CompanyTheme', companyThemeInput],
+    response: ['CompanyThemeResult', companyThemeResponse],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/company-themes/:id': {
+    summary: 'Delete a company theme',
     status: [204, 400, 404],
   },
   'GET /api/share-links': { summary: 'List the share links (never the tokens)', status: [200] },

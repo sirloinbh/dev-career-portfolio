@@ -128,6 +128,10 @@ async function seed(pool: Pool) {
     `INSERT INTO application_resume_variants (application_id, body, coverage)
      VALUES ((SELECT id FROM applications LIMIT 1), '# 이력서', '[{"item":"Node.js 3년","list":"requirements","status":"not","evidence":null,"projectId":null}]')`,
   );
+  await pool.query(
+    `INSERT INTO company_themes (application_id, homepage_url, tokens, source_notes)
+     VALUES ((SELECT id FROM applications LIMIT 1), 'https://example.com', '{"version":1,"radius":8}', ARRAY['Brand colour from the theme-color meta tag'])`,
+  );
   // The posting requirements of an application (#459): lists travel as JSON.
   await pool.query(
     `INSERT INTO application_tailoring (application_id, source, posting_text, requirements, preferred, duties)
@@ -527,6 +531,7 @@ test(
       const {
         search_notes: _notes,
         search_note_follow_ups: _followUps,
+        company_themes: _themes,
         application_tailoring: _tailoring,
         application_resume_variants: _variants,
         ...oldTables
@@ -543,6 +548,7 @@ test(
       assert.deepEqual(row?.['technologies'], []);
       assert.deepEqual(after.tables['search_notes'], []);
       assert.deepEqual(after.tables['search_note_follow_ups'], []);
+      assert.deepEqual(after.tables['company_themes'], []);
       assert.deepEqual(after.tables['application_tailoring'], []);
       assert.deepEqual(after.tables['application_resume_variants'], []);
     });
