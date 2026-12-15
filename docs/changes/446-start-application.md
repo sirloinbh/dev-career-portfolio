@@ -1,0 +1,10 @@
+# Move a considering posting to drafting to start an application (#446)
+
+After the #439 decisions a posting is an `applications` row in the stage `considering`, so there is no link column and no new table. Starting an application means moving the row to `drafting`.
+
+| File                                  | Change                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/src/postings.tsx`           | A "Start application" button in each posting's actions (table and phone card). It sends the existing status move (`applicationApi.move`: base fields only, so the posting columns are kept), refreshes the list, and opens the application's cover letter screen. A failed move shows a toast and leaves the posting where it is |
+| `frontend/src/posting-start.test.tsx` | Tests: the move sends the new status and no posting fields, then opens `/applications/:id`; a failure keeps the posting and shows the reason                                                                                                                                                                                     |
+
+The server already writes the status-history row on a real change of stage (#229), so the history shows `considering` to `drafting`. The first-stage badge, the "Applied" badge and a link back to the posting from the issue's old text are dropped: a started posting leaves the Postings list and is the application itself.
