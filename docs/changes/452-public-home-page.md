@@ -16,7 +16,7 @@ The first menu was Today, and every address sent a visitor without a session to 
 
 | Area     | Files                                                                                                   | Change                                                                                                                                                                                            |
 | -------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database | `database/migrations/029_home_settings.sql`                                                             | Length limits for the `app_settings` rows `home.headline` (1–200), `home.introduction` (1–5000), `home.resume` (1–50000). No new table: `app_settings` is already in the data export.             |
+| Database | `database/migrations/032_home_settings.sql`                                                             | Length limits for the `app_settings` rows `home.headline` (1–200), `home.introduction` (1–5000), `home.resume` (1–50000). No new table: `app_settings` is already in the data export.             |
 | API      | `backend/src/routes/home.ts`, `backend/src/app.ts`, `backend/src/openapi.ts`, `docs/openapi.json`       | Public `GET /api/home` (before the sign-in guard, reads only the three keys); `PUT /api/home` behind the guard, trims each text, deletes the row of a blank text, one transaction                 |
 | Screens  | `frontend/src/home.tsx`, `frontend/src/home-data.ts`, `frontend/src/visitor.ts`, `frontend/src/app.tsx` | Home is the first menu (`/`) with an Edit button; `/home/edit` edits the three Markdown texts; Today moves to `/today`; a signed-out visitor at `/` sees the public Home page with a Sign in link |
 | Menu     | `frontend/src/app.tsx`                                                                                  | Phone tabs: Home, Today, Profile, Letters (Resume moves to More); an unknown address falls back to Home                                                                                           |
@@ -29,7 +29,7 @@ The first menu was Today, and every address sent a visitor without a session to 
 Tests added or changed:
 
 - `backend/test/home.test.ts`: the public read works without a session, asks only for the three home keys, and is not `noindex`; PUT, POST, DELETE and PATCH without a session are 401 and reach no query; saving is one transaction (blank text deletes its row); too long or non-text values are 400 with field messages; answers match the OpenAPI response schema.
-- `backend/test/home.integration.test.ts`: save, read back, clear, other `app_settings` rows never reach the page, and the migration 029 limit refuses an empty home text. Needs `career_test`.
+- `backend/test/home.integration.test.ts`: save, read back, clear, other `app_settings` rows never reach the page, and the migration 032 limit refuses an empty home text. Needs `career_test`.
 - `frontend/src/home.test.tsx`: Markdown rendering and heading levels, the empty state, a failed load, editing with PUT and returning to Home, a field error under its field.
 - `frontend/src/app.test.tsx`: Home is the first menu and Today is at `/today`; an unknown address falls back to Home; the phone tabs and More list; a signed-out visitor at `/` gets the public page with a Sign in link and no redirect; at `/careers` the visitor is still sent to sign-in; a failed session check at `/` still shows the public page; the signed-in owner gets Home with Edit.
 - `e2e/menu-pages.spec.ts`: `/today` and `/home/edit` join the width check.
@@ -68,7 +68,7 @@ Verification: `eslint` on the changed files, `npm run typecheck`, `npm run forma
 
 ### Commit "fix: review round 2 for the Home page (#452)"
 
-Review round 2 (separate reviewer, whole diff and round 1 fixes) found no blocking issues. It confirmed that the headline length check runs before the line-break fold, so the API is never looser than the migration 029 check, that no fixture breaks the new constraint, and that the e2e smoke test still finds an `h1` at `/` on localhost.
+Review round 2 (separate reviewer, whole diff and round 1 fixes) found no blocking issues. It confirmed that the headline length check runs before the line-break fold, so the API is never looser than the migration 032 check, that no fixture breaks the new constraint, and that the e2e smoke test still finds an `h1` at `/` on localhost.
 
 | Finding                                                                                                                                          | Action                                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -88,3 +88,7 @@ CI `verify` failed only at `npm run knip`: `homeKeys` and `homeLimits` in `backe
 ### Merge commit "Merge origin/main into feat/452-public-home-page"
 
 `main` gained the search notes (#442, PR #454) while this PR was open, and GitHub stopped running CI on the conflicting PR. Conflicts were only in append-only lists: route registration in `backend/src/app.ts` and the operation table in `backend/src/openapi.ts` (both sides kept). `docs/openapi.json` took main's version and was regenerated (55 paths). Locally: Prettier check, `npm run typecheck`, `npm run lint`, `npm run knip` (no unused exports), backend `home`, `openapi`, `search-notes`, `sign-in` tests (20 pass), frontend `app`, `home`, `search-note` tests (27 pass).
+
+### Commit "chore: renumber the home settings migration to 032 (#452)"
+
+CI `verify` refused `029_home_settings.sql` at `.standards/migration-order.mjs`: a new migration must sort after the newest one on main, which is now `031_search_notes.sql` (#442). Renamed to `032_home_settings.sql` (the file content is unchanged and it was never applied anywhere), and the references in this record, decision 0002 and `docs/data-format.md` were updated. Locally `node .standards/migration-order.mjs` reports 0 errors.
