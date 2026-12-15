@@ -56,13 +56,7 @@ const watchKinds = ['interest', 'similar'] as const;
 const fitLevels = ['high', 'medium', 'low_to_medium', 'entry_level', 'unverified'] as const;
 const deadlineKinds = ['date', 'rolling', 'check_posting'] as const;
 const testStatuses = ['none', 'has_test', 'unknown'] as const;
-const postingSources = [
-  'wanted',
-  'jobkorea',
-  'company_site',
-  'headhunter',
-  'other',
-] as const;
+const postingSources = ['wanted', 'jobkorea', 'company_site', 'headhunter', 'other'] as const;
 
 // Trimmed, blank entries dropped, a repeated name (any case) kept once in its first spelling.
 const technologyList = z
