@@ -91,6 +91,28 @@ test('deadlines: date and time, rolling, check the posting, and text that is not
   assert.match(unclear.warning ?? '', /not understood/);
 });
 
+test('a text deadline keeps its time, midnight included (#477)', () => {
+  const midnight = { deadlineKind: 'date', deadline: '2026-12-31', deadlineTime: '00:00' };
+  assert.deepEqual(parseDeadline('2026-12-31 00:00'), midnight);
+  assert.deepEqual(parseDeadline('2026-12-31 0:00'), midnight);
+  assert.deepEqual(parseDeadline('2026.12.31 (목) 00:00'), midnight);
+  assert.equal(parseDeadline('2026-12-31 23:59').deadlineTime, '23:59');
+  // Not a clock time: the day stays and the time is left out.
+  assert.equal(parseDeadline('2026-12-31 24:00').deadlineTime, null);
+  assert.equal(parseDeadline('2026-12-31').deadlineTime, null);
+});
+
+test('a date cell keeps a time of day; one at exactly midnight cannot be told from a date-only cell (#477)', () => {
+  assert.equal(parseDeadline(new Date(Date.UTC(2026, 11, 31, 18, 0))).deadlineTime, '18:00');
+  assert.equal(parseDeadline(new Date(Date.UTC(2026, 11, 31, 0, 1))).deadlineTime, '00:01');
+  // The workbook stores both as the same number, so a whole-day cell means "open all day".
+  assert.deepEqual(parseDeadline(new Date(Date.UTC(2026, 11, 31))), {
+    deadlineKind: 'date',
+    deadline: '2026-12-31',
+    deadlineTime: null,
+  });
+});
+
 test('required experience becomes a range', () => {
   assert.deepEqual(parseYears('경력 3~10년'), { minYears: 3, maxYears: 10 });
   assert.deepEqual(parseYears('3년 이상'), { minYears: 3, maxYears: null });
