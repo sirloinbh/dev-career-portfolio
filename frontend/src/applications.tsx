@@ -58,7 +58,7 @@ import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { serviceToday } from './lib/format';
-import { DeleteIcon, EditIcon, SortIcon } from './lib/icons';
+import { DayLogIcon, DeleteIcon, EditIcon, SortIcon } from './lib/icons';
 import { apiKey } from './lib/query';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
@@ -126,6 +126,15 @@ function ApplicationItem({
           >
             <SortIcon aria-hidden />
             Questions
+          </Link>
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link
+            to={paths.tailor(application.id)}
+            aria-label={`Tailor resume for ${application.companyName}`}
+          >
+            <DayLogIcon aria-hidden />
+            Tailor
           </Link>
         </Button>
         <Button asChild variant="outline" size="sm">

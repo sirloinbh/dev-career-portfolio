@@ -49,6 +49,7 @@ const paths = {
   edit: (id: number) => `/applications/${String(id)}/edit`,
   questions: (id: number | string) => `/applications/${String(id)}`,
   editQuestions: (id: number | string) => `/applications/${String(id)}/questions/edit`,
+  tailor: (id: number | string) => `/applications/${String(id)}/tailor`,
 };
 
 function renderToday(response: () => Promise<Response>) {
