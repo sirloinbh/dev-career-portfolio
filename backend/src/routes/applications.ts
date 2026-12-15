@@ -51,12 +51,12 @@ const maybeCount = (label: string, max: number) => {
 const pick = <const T extends readonly [string, ...string[]]>(label: string, values: T) =>
   z.enum(values, { error: oneOfError(label, values) });
 
-export const companySizes = ['large', 'mid_sized', 'small', 'unknown'] as const;
-export const watchKinds = ['interest', 'similar'] as const;
-export const fitLevels = ['high', 'medium', 'low_to_medium', 'entry_level', 'unverified'] as const;
-export const deadlineKinds = ['date', 'rolling', 'check_posting'] as const;
-export const testStatuses = ['none', 'has_test', 'unknown'] as const;
-export const postingSources = [
+const companySizes = ['large', 'mid_sized', 'small', 'unknown'] as const;
+const watchKinds = ['interest', 'similar'] as const;
+const fitLevels = ['high', 'medium', 'low_to_medium', 'entry_level', 'unverified'] as const;
+const deadlineKinds = ['date', 'rolling', 'check_posting'] as const;
+const testStatuses = ['none', 'has_test', 'unknown'] as const;
+const postingSources = [
   'wanted',
   'jobkorea',
   'company_site',
