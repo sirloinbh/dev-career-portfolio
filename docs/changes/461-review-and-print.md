@@ -1,0 +1,11 @@
+# Review a tailored resume against the base resume and print it (#461)
+
+| File                                                     | Change                                                                                                                                                                                                                                 |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/src/tailor-diff.ts`                            | Line diff (longest common subsequence, blank lines ignored, paired change rows, a size cap)                                                                                                                                            |
+| `frontend/src/tailor-print.ts`                           | Markdown to a complete A4 print page: escaped text, safe links, headings kept with their content, list items kept whole                                                                                                                |
+| `frontend/src/tailor-review.tsx`                         | Screen `/applications/:id/tailor/review/:variantId`: changes beside the Home resume on desktop, stacked on a phone; coverage report (not covered first) before the changes on a phone and beside them on desktop; Print or save as PDF |
+| `frontend/src/tailor-resume.tsx`, `app.tsx`, `pages.tsx` | Review button on each saved version, route and lazy page; "Not covered" badge text made readable; version date in the service time zone                                                                                                |
+| Tests                                                    | `tailor-review.test.tsx` (diff, rows, size cap, print page, screen, print window and blocked window)                                                                                                                                   |
+
+Browser check (installed Chrome through Playwright, scratch script outside the repo): `/applications/:id/tailor`, `/tailor/resume` and `/tailor/review/:id` at 390x844 and 1440x900, no horizontal overflow, no page errors.

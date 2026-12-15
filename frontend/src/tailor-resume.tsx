@@ -15,6 +15,7 @@ import { Textarea } from './components/ui/textarea';
 import { invalidAddressText, isValidId } from './entity-id';
 import type { Home } from './home-data';
 import { homePath } from './home-data';
+import { serviceToday } from './lib/format';
 import { AssistantIcon, DeleteIcon, EditIcon, RetryIcon, SaveIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -80,6 +81,8 @@ export function CoverageReport({
                       ? 'secondary'
                       : 'default'
                 }
+                // The destructive badge's own text colour is too faint on its red; white reads in both themes.
+                className={entry.status === 'not' ? 'text-white' : undefined}
               >
                 {coverageStatusLabels[entry.status]}
               </Badge>
@@ -376,11 +379,19 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
                     {index === 0 ? ' (newest)' : ''}
                   </span>
                   <span className="text-caption text-muted-foreground">
-                    {variant.createdAt.slice(0, 10)} · {coverageCounts(variant.coverage).not} not
-                    covered
+                    {serviceToday(new Date(variant.createdAt))} ·{' '}
+                    {coverageCounts(variant.coverage).not} not covered
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      to={`/applications/${id}/tailor/review/${String(variant.id)}`}
+                      aria-label={`Review version ${String(list.length - index)}`}
+                    >
+                      Review
+                    </Link>
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
