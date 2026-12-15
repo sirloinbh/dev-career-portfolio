@@ -30,9 +30,9 @@ export type ColourSet = Record<ColourKey, string>;
 export type Mode = 'light' | 'dark';
 
 export const densities = ['tight', 'normal', 'loose'] as const;
-export type Density = (typeof densities)[number];
+type Density = (typeof densities)[number];
 export const fontGenerics = ['sans', 'serif', 'mono'] as const;
-export type FontGeneric = (typeof fontGenerics)[number];
+type FontGeneric = (typeof fontGenerics)[number];
 
 // The same list as `freeFonts` in backend/src/theme-tokens.ts; the server refuses any other name.
 export const freeFonts = [
