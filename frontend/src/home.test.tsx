@@ -127,3 +127,17 @@ test('a refused field shows its message under the field', async () => {
   ).toBeInTheDocument();
   expect(screen.getByLabelText('One-line introduction')).toHaveAttribute('aria-invalid', 'true');
 });
+
+test('the one-line introduction counter is linked to the field and marks it over the limit', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => json(saved)),
+  );
+  renderAt('/home/edit');
+  const headline = await screen.findByLabelText('One-line introduction');
+  expect(headline).toHaveAccessibleDescription('19/200');
+  expect(headline).not.toHaveAttribute('aria-invalid');
+  fireEvent.change(headline, { target: { value: 'a'.repeat(203) } });
+  expect(headline).toHaveAccessibleDescription('203/200 · 3 over the limit');
+  expect(headline).toHaveAttribute('aria-invalid', 'true');
+});

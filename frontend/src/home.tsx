@@ -145,6 +145,7 @@ function HomeForm({ home, homePath: back }: { home: Home; homePath: string }) {
     (input) => ({ path: homePath, method: 'PUT', body: input }),
     { invalidate: [homeKey], onSuccess: () => void navigate(back) },
   );
+  const headlineOver = form.headline.length > homeLimits.headline;
   const fieldError = (name: keyof Form) =>
     save.error?.fields.find((field) => field.path === name)?.message;
 
@@ -167,10 +168,27 @@ function HomeForm({ home, homePath: back }: { home: Home; homePath: string }) {
                   name={name}
                   value={form.headline}
                   onChange={(event) => setForm({ ...form, headline: event.target.value })}
-                  {...invalidProps(name, message)}
+                  // Like Textarea's counter: linked to the field, and over the limit it says so and marks the field.
+                  aria-invalid={message || headlineOver ? true : undefined}
+                  aria-describedby={[
+                    invalidProps(name, message)['aria-describedby'],
+                    'home-headline-count',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 />
-                <p className="text-caption text-muted-foreground">
+                <p
+                  id="home-headline-count"
+                  className={
+                    headlineOver
+                      ? 'text-caption font-medium text-destructive'
+                      : 'text-caption text-muted-foreground'
+                  }
+                >
                   {form.headline.length}/{homeLimits.headline}
+                  {headlineOver
+                    ? ` · ${String(form.headline.length - homeLimits.headline)} over the limit`
+                    : null}
                 </p>
               </>
             ) : (

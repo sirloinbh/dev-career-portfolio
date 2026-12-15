@@ -65,3 +65,14 @@ Review round 1 (separate reviewer, read-only) found no blocking issues and five 
 | Confirm that indexing and the contact details are intended                                        | Already recorded as user decisions in 0002; no change                                                                                                              |
 
 Verification: `eslint` on the changed files, `npm run typecheck`, `npm run format:check`, backend `home.test.ts` and `openapi.test.ts` (15 pass), frontend `home.test.tsx` and `app.test.tsx` (21 pass), `npm run openapi` (no change to `docs/openapi.json`). Browser check re-run with the rebuilt frontend at 390x844 and 1440x900: no horizontal scroll, no page errors, the single-line field and the marked Home item look right.
+
+### Commit "fix: review round 2 for the Home page (#452)"
+
+Review round 2 (separate reviewer, whole diff and round 1 fixes) found no blocking issues. It confirmed that the headline length check runs before the line-break fold, so the API is never looser than the migration 029 check, that no fixture breaks the new constraint, and that the e2e smoke test still finds an `h1` at `/` on localhost.
+
+| Finding                                                                                                                                          | Action                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| suggestion (non-blocking): the single-line field's counter was not linked to it and did not mark it over the limit, unlike the Textarea counters | The counter is in the field's `aria-describedby`, says "N over the limit", and sets `aria-invalid`. Test: `the one-line introduction counter is linked to the field and marks it over the limit` |
+| nitpick (non-blocking): the counter counts the raw text, before the server trims                                                                 | Kept: it can only warn early, never let too much through                                                                                                                                         |
+
+Verification: `eslint` and Prettier on the changed files, `npm run typecheck`, frontend `home.test.tsx` and `app.test.tsx` (22 pass). The review loop stops here: two rounds and no blocking findings.
