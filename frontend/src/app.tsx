@@ -151,6 +151,7 @@ const applicationPaths: ApplicationPaths = {
   edit: (id) => generatePath(pages.editApplication, { id: String(id) }),
   questions: (id) => generatePath(pages.applicationQuestions, { id: String(id) }),
   editQuestions: (id) => generatePath(pages.editQuestions, { id: String(id) }),
+  tailor: (id) => generatePath(pages.tailor, { id: String(id) }),
 };
 
 // A posting is an application in the Considering stage (#441): its screens are the application ones, with the

@@ -45,6 +45,7 @@ export {
   LogOut as SignOutIcon,
   ArrowUpDown as SortIcon,
   Monitor as SystemModeIcon,
+  FileText as TailorIcon,
   Clock as TimeIcon,
   Upload as UploadIcon,
 } from 'lucide-react';
