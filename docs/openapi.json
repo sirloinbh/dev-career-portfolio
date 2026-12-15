@@ -6923,9 +6923,7 @@
               "attachments",
               "application_forms",
               "resume_drafts",
-              "branding_links",
-              "search_notes",
-              "search_note_follow_ups"
+              "branding_links"
             ],
             "additionalProperties": false
           },

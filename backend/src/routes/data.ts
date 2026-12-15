@@ -70,7 +70,16 @@ const row = z.record(z.string(), z.union([cell, z.array(cell)]), {
 });
 const rows = z.array(row, { error: 'Every table must be a list of rows' });
 
-const tableShape = Object.fromEntries(dataTables.map((table) => [table.name, rows]));
+// Tables added after the first export format. A file made before them has no key for them, so the key may be missing:
+// the import then leaves the table empty, which is what that backup held (#448). Add a new table here in the PR that adds it.
+const tablesAddedLater: readonly string[] = ['search_notes', 'search_note_follow_ups'];
+
+const tableShape = Object.fromEntries(
+  dataTables.map((table) => [
+    table.name,
+    tablesAddedLater.includes(table.name) ? rows.optional() : rows,
+  ]),
+);
 
 export const importFile = z.object(
   {
@@ -95,9 +104,13 @@ type Rows = Record<string, unknown>[];
 const retiredColumns: Record<string, readonly string[]> = { projects: ['technologies'] };
 
 /** The tables without the retired columns, so an older export file imports. The input is not changed. */
-export function withoutRetiredColumns(tables: Record<string, Rows>): Record<string, Rows> {
+export function withoutRetiredColumns(
+  tables: Record<string, Rows | undefined>,
+): Record<string, Rows> {
   return Object.fromEntries(
-    Object.entries(tables).map(([name, records]) => {
+    Object.entries(tables).map(([name, listed]) => {
+      // A table the file does not have (one of tablesAddedLater) is an empty list.
+      const records = listed ?? [];
       const retired = retiredColumns[name];
       if (!retired) return [name, records];
       return [

@@ -59,6 +59,15 @@ async function seed(pool: Pool) {
     `INSERT INTO applications (company_name, position, deadline, status, memo)
      VALUES ('구름데이터', '백엔드 개발', '2026-12-05', 'drafting', '링크 첨부')`,
   );
+  // A posting being considered, with every posting column set (#440): the array, the time and the pick lists round-trip.
+  await pool.query(
+    `INSERT INTO applications (company_name, position, posting_url, status, company_group, company_size, company_kind,
+       watch, fit, deadline, deadline_time, selection_process, test_status, experience, min_years, max_years, duties,
+       technologies, location, salary, salary_min, salary_max, salary_tag, source)
+     VALUES ('예시전자', '서버 개발자', 'https://example.com/jobs/1', 'considering', '예시그룹', 'large', '제조',
+       'interest', 'high', '2026-12-31', '18:00', '서류, 코딩테스트', 'has_test', '경력 3~10년', 3, 10, '결제 서버',
+       ARRAY['Java', 'Spring'], '서울 강남', '4,000~6,000만원', 4000, 6000, '상위 20%', 'wanted')`,
+  );
   await pool.query(
     `INSERT INTO cover_letter_questions (application_id, question, answer, char_limit, display_order)
      VALUES ((SELECT id FROM applications LIMIT 1), '지원 동기는?', '성장하고 싶습니다', 500, 0),
@@ -460,6 +469,68 @@ test(
         },
         /row 2: has different columns from row 1/,
       );
+    });
+  },
+);
+
+test(
+  'a file made before the posting columns and search notes restores with their defaults (#448)',
+  { skip: !url },
+  async (t) => {
+    const pool = await createSchema();
+    t.after(async () => {
+      await pool.query(`DROP SCHEMA ${schema} CASCADE`);
+      await pool.end();
+    });
+    await seed(pool);
+    await withApi(pool, async (call) => {
+      const before = await exportAll(call);
+      const postingColumns = [
+        'company_group',
+        'company_size',
+        'company_kind',
+        'watch',
+        'fit',
+        'deadline_kind',
+        'deadline_time',
+        'selection_process',
+        'test_status',
+        'experience',
+        'min_years',
+        'max_years',
+        'duties',
+        'technologies',
+        'location',
+        'salary',
+        'salary_min',
+        'salary_max',
+        'salary_tag',
+        'source',
+        'posting_url',
+      ];
+      // The considering row is a newer stage; an old file never had it, so it is left out as well.
+      const oldApplications = (before.tables['applications'] ?? [])
+        .filter((row) => row['status'] !== 'considering')
+        .map((row) =>
+          Object.fromEntries(Object.entries(row).filter(([key]) => !postingColumns.includes(key))),
+        );
+      const {
+        search_notes: _notes,
+        search_note_follow_ups: _followUps,
+        ...oldTables
+      } = before.tables;
+      const old = { ...before, tables: { ...oldTables, applications: oldApplications } };
+      const imported = await call('/api/data/import', { method: 'POST', body: old });
+      assert.equal(imported.status, 200, JSON.stringify(imported.data));
+      const after = await exportAll(call);
+      assert.equal(after.tables['applications']?.length, 1);
+      const [row] = after.tables['applications'] ?? [];
+      assert.equal(row?.['company_size'], 'unknown');
+      assert.equal(row?.['deadline_kind'], 'date');
+      assert.equal(row?.['source'], 'other');
+      assert.deepEqual(row?.['technologies'], []);
+      assert.deepEqual(after.tables['search_notes'], []);
+      assert.deepEqual(after.tables['search_note_follow_ups'], []);
     });
   },
 );

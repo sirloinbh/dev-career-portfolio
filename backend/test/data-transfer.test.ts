@@ -56,6 +56,21 @@ test('a table this app does not know, a table that is not a list, or a row that 
   await expectRefused({ ...valid(), tables: { ...emptyTables(), skills: ['x'] } }, /object/);
 });
 
+test('a file with no search note tables, as made before #442, passes validation (#448)', async () => {
+  // Without the optional keys the file gets past the shape check and is only stopped later by the (refusing) pool.
+  const { search_notes: _notes, search_note_follow_ups: _followUps, ...older } = emptyTables();
+  await withApi(refusingPool, async (call) => {
+    const { status, data } = await call('/api/data/import', {
+      method: 'POST',
+      body: { ...valid(), tables: older },
+    });
+    assert.notEqual(status, 400, String(data['error']));
+  });
+  // A required table is still required.
+  const { skills: _skills, ...withoutSkills } = emptyTables();
+  await expectRefused({ ...valid(), tables: withoutSkills }, /table/);
+});
+
 test('export format constants name every record table once', () => {
   const names = dataTables.map((table) => table.name);
   assert.equal(new Set(names).size, names.length);
@@ -68,6 +83,7 @@ test('export format constants name every record table once', () => {
   assert.ok(names.indexOf('skills') < names.indexOf('project_skills'));
   assert.ok(names.indexOf('certifications') < names.indexOf('attachments'));
   assert.ok(names.indexOf('projects') < names.indexOf('attachments'));
+  assert.ok(names.indexOf('search_notes') < names.indexOf('search_note_follow_ups'));
 });
 
 test('an older export that still has projects.technologies is read without that key, other tables untouched (#332)', () => {

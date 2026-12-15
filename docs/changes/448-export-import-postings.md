@@ -1,0 +1,12 @@
+# Include the posting columns and search notes in the data export and import (#448)
+
+After the #439 decisions there is no postings table: a posting is an `applications` row in the stage `considering`. The posting columns and the two search note tables (#442) already travel in the export, because the export copies whole rows. This change proves it with a round trip and makes sure older export files still import. The "Blocked by #446" line of the issue is stale: #446 adds no column after the rewrite.
+
+| File                                             | Change                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/src/routes/data.ts`                     | `search_notes` and `search_note_follow_ups` may be missing from `tables`, so a file made before #442 imports (both tables end up empty). Every other table is still required                                                                                                 |
+| `docs/data-format.md`, `docs/openapi.json`       | Documents the posting columns, the optional keys, and the defaults an old file gets                                                                                                                                                                                          |
+| `backend/test/data-transfer.integration.test.ts` | The seed adds a `considering` application with every posting column set (the text list, the time, the pick lists); the round trip compares everything. New test: a file without the posting columns, the considering row and the search note keys restores with the defaults |
+| `backend/test/data-transfer.test.ts`             | A file without the search note keys passes validation; a missing required table is still refused                                                                                                                                                                             |
+
+DB integration tests skip locally (no PostgreSQL) and run in CI.
