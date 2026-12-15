@@ -39,6 +39,11 @@ import {
   tailoringReadResponse,
   tailoringResponse,
 } from './routes/tailor.js';
+import {
+  resumeVariantInput,
+  resumeVariantListResponse,
+  resumeVariantResponse,
+} from './routes/tailor-variants.js';
 import { webPageReadInput, webPageReadResponse } from './routes/web-page.js';
 import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
@@ -298,6 +303,28 @@ export const operations: Record<string, Operation> = {
     body: ['TailoringSave', tailoringInput],
     response: ['Tailoring', tailoringResponse],
     status: [200, 400, 404],
+  },
+  'GET /api/applications/:id/resume-variants': {
+    summary: 'The tailored resume variants of an application, newest first',
+    response: ['ResumeVariantList', resumeVariantListResponse],
+    status: [200, 400, 404],
+  },
+  'POST /api/applications/:id/resume-variants': {
+    summary:
+      'Save a tailored resume variant (Markdown) with its coverage report as a new version. A coverage item that points at an unknown project, or one marked not covered that has a project or a resume line, is refused',
+    body: ['ResumeVariant', resumeVariantInput],
+    response: ['ResumeVariantOne', resumeVariantResponse],
+    status: [201, 400, 404],
+  },
+  'PUT /api/applications/:id/resume-variants/:variantId': {
+    summary: 'Replace the text and coverage report of a saved variant',
+    body: ['ResumeVariant', resumeVariantInput],
+    response: ['ResumeVariantOne', resumeVariantResponse],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/applications/:id/resume-variants/:variantId': {
+    summary: 'Delete a saved variant',
+    status: [204, 400, 404],
   },
   'GET /api/application-forms': {
     summary: 'List the uploaded application forms with their extracted text (not the file bytes)',

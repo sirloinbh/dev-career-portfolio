@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 
 import { applicationList } from './application-data';
 import { Button } from './components/ui/button';
@@ -267,6 +267,11 @@ export function TailorScreen() {
               <SaveIcon aria-hidden />
               Save
             </Button>
+            {saved.data.tailoring ? (
+              <Button asChild variant="outline" className="ml-2">
+                <Link to={`/applications/${id}/tailor/resume`}>Tailored resume</Link>
+              </Button>
+            ) : null}
           </div>
         </>
       ) : null}
