@@ -22,7 +22,83 @@ export const applicationStatuses = [
 ] as const;
 export type ApplicationStatus = (typeof applicationStatuses)[number];
 
-export type Application = {
+// The pick lists of the posting fields (#440, #441), the same values as backend/src/routes/applications.ts.
+export const companySizes = ['large', 'mid_sized', 'small', 'unknown'] as const;
+export const companySizeLabels: Record<(typeof companySizes)[number], string> = {
+  large: 'Large',
+  mid_sized: 'Mid-sized',
+  small: 'Small and startup',
+  unknown: 'Unknown',
+};
+export const watchKinds = ['interest', 'similar'] as const;
+export const watchLabels: Record<(typeof watchKinds)[number], string> = {
+  interest: 'Interest company',
+  similar: 'Similar company',
+};
+export const fitLevels = ['high', 'medium', 'low_to_medium', 'entry_level', 'unverified'] as const;
+export const fitLabels: Record<(typeof fitLevels)[number], string> = {
+  high: 'High',
+  medium: 'Medium',
+  low_to_medium: 'Low to medium',
+  entry_level: 'Entry level',
+  unverified: 'Unverified',
+};
+export const deadlineKinds = ['date', 'rolling', 'check_posting'] as const;
+export const deadlineKindLabels: Record<(typeof deadlineKinds)[number], string> = {
+  date: 'Date',
+  rolling: 'Rolling',
+  check_posting: 'Check posting',
+};
+export const testStatuses = ['none', 'has_test', 'unknown'] as const;
+export const testStatusLabels: Record<(typeof testStatuses)[number], string> = {
+  none: 'No test',
+  has_test: 'Has a test',
+  unknown: 'Unknown',
+};
+export const postingSources = [
+  'wanted',
+  'jobkorea',
+  'company_site',
+  'headhunter',
+  'other',
+] as const;
+export const postingSourceLabels: Record<(typeof postingSources)[number], string> = {
+  wanted: 'Wanted',
+  jobkorea: 'JobKorea',
+  company_site: 'Company site',
+  headhunter: 'Headhunter',
+  other: 'Other',
+};
+
+/**
+ * The posting fields of an application (#440). The server always sends them; they are optional here so a row built
+ * without them (a test, an older answer) still type-checks, and every reader falls back to the default.
+ */
+type PostingFields = {
+  companyGroup?: string | null;
+  companySize?: (typeof companySizes)[number];
+  companyKind?: string | null;
+  watch?: (typeof watchKinds)[number] | null;
+  fit?: (typeof fitLevels)[number] | null;
+  deadlineKind?: (typeof deadlineKinds)[number];
+  /** HH:MM in Asia/Seoul on the `deadline` day; null means no time. */
+  deadlineTime?: string | null;
+  selectionProcess?: string | null;
+  testStatus?: (typeof testStatuses)[number];
+  experience?: string | null;
+  minYears?: number | null;
+  maxYears?: number | null;
+  duties?: string | null;
+  technologies?: string[];
+  location?: string | null;
+  salary?: string | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  salaryTag?: string | null;
+  source?: (typeof postingSources)[number];
+};
+
+export type Application = PostingFields & {
   id: number;
   companyName: string;
   position: string | null;
@@ -128,7 +204,19 @@ export type ApplicationPaths = {
   editQuestions: (id: number | string) => string;
 };
 
-type ApplicationInput = Omit<Application, 'id'>;
+// A number the person typed goes as the number, or as the text when it is not one, so the server refuses it with a
+// message under the field instead of the browser quietly clearing it.
+type TypedCount = number | string | null;
+
+type ApplicationInput = Omit<
+  Application,
+  'id' | 'minYears' | 'maxYears' | 'salaryMin' | 'salaryMax'
+> & {
+  minYears?: TypedCount;
+  maxYears?: TypedCount;
+  salaryMin?: TypedCount;
+  salaryMax?: TypedCount;
+};
 
 /** The form keeps every field as the text in its input; the status is one of the three values. */
 export type ApplicationForm = {
@@ -138,6 +226,27 @@ export type ApplicationForm = {
   deadline: string;
   status: ApplicationStatus;
   memo: string;
+  // The posting fields (#441). Pick lists hold '' for none; counts are the text in their input.
+  companyGroup: string;
+  companySize: (typeof companySizes)[number];
+  companyKind: string;
+  watch: '' | (typeof watchKinds)[number];
+  fit: '' | (typeof fitLevels)[number];
+  deadlineKind: (typeof deadlineKinds)[number];
+  deadlineTime: string;
+  selectionProcess: string;
+  testStatus: (typeof testStatuses)[number];
+  experience: string;
+  minYears: string;
+  maxYears: string;
+  duties: string;
+  technologies: string[];
+  location: string;
+  salary: string;
+  salaryMin: string;
+  salaryMax: string;
+  salaryTag: string;
+  source: (typeof postingSources)[number];
 };
 
 // A new application starts as drafting: the cover letter is usually written before it is sent.
@@ -148,7 +257,30 @@ export const emptyApplicationForm: ApplicationForm = {
   deadline: '',
   status: 'drafting',
   memo: '',
+  companyGroup: '',
+  companySize: 'unknown',
+  companyKind: '',
+  watch: '',
+  fit: '',
+  deadlineKind: 'date',
+  deadlineTime: '',
+  selectionProcess: '',
+  testStatus: 'unknown',
+  experience: '',
+  minYears: '',
+  maxYears: '',
+  duties: '',
+  technologies: [],
+  location: '',
+  salary: '',
+  salaryMin: '',
+  salaryMax: '',
+  salaryTag: '',
+  source: 'other',
 };
+
+/** A new posting starts as Considering: it is on the shortlist and nothing is being written yet. */
+export const emptyPostingForm: ApplicationForm = { ...emptyApplicationForm, status: 'considering' };
 
 export function toApplicationForm(application: Application): ApplicationForm {
   return {
@@ -158,6 +290,38 @@ export function toApplicationForm(application: Application): ApplicationForm {
     deadline: application.deadline ?? '',
     status: application.status,
     memo: application.memo ?? '',
+    companyGroup: application.companyGroup ?? '',
+    companySize: application.companySize ?? 'unknown',
+    companyKind: application.companyKind ?? '',
+    watch: application.watch ?? '',
+    fit: application.fit ?? '',
+    deadlineKind: application.deadlineKind ?? 'date',
+    deadlineTime: application.deadlineTime ?? '',
+    selectionProcess: application.selectionProcess ?? '',
+    testStatus: application.testStatus ?? 'unknown',
+    experience: application.experience ?? '',
+    minYears:
+      application.minYears === null || application.minYears === undefined
+        ? ''
+        : String(application.minYears),
+    maxYears:
+      application.maxYears === null || application.maxYears === undefined
+        ? ''
+        : String(application.maxYears),
+    duties: application.duties ?? '',
+    technologies: application.technologies ?? [],
+    location: application.location ?? '',
+    salary: application.salary ?? '',
+    salaryMin:
+      application.salaryMin === null || application.salaryMin === undefined
+        ? ''
+        : String(application.salaryMin),
+    salaryMax:
+      application.salaryMax === null || application.salaryMax === undefined
+        ? ''
+        : String(application.salaryMax),
+    salaryTag: application.salaryTag ?? '',
+    source: application.source ?? 'other',
   };
 }
 
@@ -166,7 +330,39 @@ export function toApplicationForm(application: Application): ApplicationForm {
  * server stores it as NULL.
  */
 export function toApplicationInput(form: ApplicationForm): ApplicationInput {
-  return { ...form, deadline: form.deadline === '' ? null : form.deadline };
+  const count = (text: string): TypedCount => {
+    const trimmed = text.trim();
+    if (trimmed === '') return null;
+    return /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
+  };
+  const posting = form.deadlineKind === 'date';
+  return {
+    ...form,
+    // A rolling or check-posting deadline has no day or time; the server refuses one that does.
+    deadline: !posting || form.deadline === '' ? null : form.deadline,
+    deadlineTime: !posting || form.deadlineTime === '' ? null : form.deadlineTime,
+    watch: form.watch === '' ? null : form.watch,
+    fit: form.fit === '' ? null : form.fit,
+    minYears: count(form.minYears),
+    maxYears: count(form.maxYears),
+    salaryMin: count(form.salaryMin),
+    salaryMax: count(form.salaryMax),
+  };
+}
+
+/**
+ * Only the fields every application has. A status move sends these: the server keeps the posting fields a body
+ * leaves out, so a drag on the board can never overwrite them.
+ */
+function toBaseInput(form: ApplicationForm): ApplicationInput {
+  return {
+    companyName: form.companyName,
+    position: form.position,
+    postingUrl: form.postingUrl,
+    deadline: form.deadline === '' ? null : form.deadline,
+    status: form.status,
+    memo: form.memo,
+  };
 }
 
 /** The form field a server validation path names (see form-state.tsx). */
@@ -191,7 +387,7 @@ export const applicationApi = {
   move: (application: Application, status: ApplicationStatus) =>
     requestJson<{ application: Application }>(`${base}/${application.id}`, {
       method: 'PUT',
-      body: toApplicationInput({ ...toApplicationForm(application), status }),
+      body: toBaseInput({ ...toApplicationForm(application), status }),
     }),
 };
 

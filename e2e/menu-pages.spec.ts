@@ -9,6 +9,7 @@ const pages = [
   '/home/edit',
   '/educations',
   '/timeline',
+  '/postings',
   '/applications',
   '/resume',
   '/share',

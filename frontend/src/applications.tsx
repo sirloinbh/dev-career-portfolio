@@ -15,16 +15,30 @@ import {
   applicationStatuses,
   applicationStatusLabels,
   applicationStatusVariant,
+  companySizeLabels,
+  companySizes,
+  deadlineKindLabels,
+  deadlineKinds,
   deadlineText,
   dropStatus,
   emptyApplicationForm,
+  emptyPostingForm,
+  fitLabels,
+  fitLevels,
   groupOfStatus,
+  postingSourceLabels,
+  postingSources,
   statusHistoryPath,
+  testStatuses,
+  testStatusLabels,
   toApplicationForm,
   toApplicationInput,
+  watchKinds,
+  watchLabels,
 } from './application-data';
 import { ExternalLink } from './components/external-link/external-link';
 import { safeWebUrl } from './components/external-link/web-link';
+import { TagInput } from './components/multi-select/tag-input';
 import { ToggleChips } from './components/toggle-chips/toggle-chips';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
@@ -234,7 +248,7 @@ function deleteText(name: string, questions: number | undefined) {
   } will be deleted.`;
 }
 
-function DeleteApplication({
+export function DeleteApplication({
   application,
   onDelete,
 }: {
@@ -369,8 +383,33 @@ function ApplicationFields({
   const known: Partial<Record<string, readonly string[]>> = {
     position: useKnownValues(applicationList, pickPosition),
   };
-  const set = (field: Exclude<keyof ApplicationForm, 'status'>) => (value: string) =>
+  type TextKey =
+    | 'companyName'
+    | 'position'
+    | 'postingUrl'
+    | 'deadline'
+    | 'memo'
+    | 'companyGroup'
+    | 'companyKind'
+    | 'deadlineTime'
+    | 'selectionProcess'
+    | 'experience'
+    | 'minYears'
+    | 'maxYears'
+    | 'duties'
+    | 'location'
+    | 'salary'
+    | 'salaryMin'
+    | 'salaryMax'
+    | 'salaryTag';
+  type ChoiceKey = 'companySize' | 'watch' | 'fit' | 'deadlineKind' | 'testStatus' | 'source';
+  const set = (field: TextKey) => (value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
+  // A pick list keeps only a value it offers, so the form state stays typed instead of any string.
+  const setChoice = (field: ChoiceKey, values: readonly string[]) => (value: string) => {
+    const chosen = value === '' ? '' : values.find((item) => item === value);
+    if (chosen !== undefined) setForm((current) => ({ ...current, [field]: chosen }));
+  };
   // Only one of the three values is kept, so the status stays typed instead of any string.
   const setStatus = (value: string) => {
     const status = applicationStatuses.find((item) => item === value);
@@ -379,7 +418,17 @@ function ApplicationFields({
 
   /** A one-line text input with its label and the server's message about it. */
   const textField = (
-    field: 'companyName' | 'position' | 'postingUrl',
+    field:
+      | 'companyName'
+      | 'position'
+      | 'postingUrl'
+      | 'companyGroup'
+      | 'companyKind'
+      | 'selectionProcess'
+      | 'experience'
+      | 'location'
+      | 'salary'
+      | 'salaryTag',
     label: string,
     maxLength: number,
     type = 'text',
@@ -400,6 +449,76 @@ function ApplicationFields({
     </div>
   );
 
+  /** A pick list with its label. `none` adds an empty choice for a value that may be left unset. */
+  const choiceField = (
+    field: ChoiceKey,
+    label: string,
+    options: readonly (readonly [string, string])[],
+    none?: string,
+  ) => (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={fieldId(field)}>{label}</Label>
+      <select
+        id={fieldId(field)}
+        className={cn(controlClass, 'h-9')}
+        value={form[field]}
+        onChange={(e) =>
+          setChoice(
+            field,
+            options.map(([value]) => value),
+          )(e.target.value)
+        }
+        {...describe(field)}
+      >
+        {none === undefined ? null : <option value="">{none}</option>}
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+      {errorFor(field)}
+    </div>
+  );
+
+  /** A whole-number input (years, salary): typed as text so a wrong value gets the server's message. */
+  const countField = (
+    field: 'minYears' | 'maxYears' | 'salaryMin' | 'salaryMax',
+    label: string,
+  ) => (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={fieldId(field)}>{label}</Label>
+      <Input
+        id={fieldId(field)}
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={9}
+        value={form[field]}
+        onChange={(e) => set(field)(e.target.value)}
+        {...describe(field)}
+      />
+      {errorFor(field)}
+    </div>
+  );
+
+  const longText = (field: 'duties', label: string, max: number) => (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={fieldId(field)}>{label}</Label>
+      <textarea
+        id={fieldId(field)}
+        rows={3}
+        maxLength={max}
+        className={cn(controlClass, 'min-h-20 py-2')}
+        value={form[field]}
+        onChange={(e) => set(field)(e.target.value)}
+        {...describe(field)}
+      />
+      {errorFor(field)}
+    </div>
+  );
+
+  const datedDeadline = form.deadlineKind === 'date';
+
   return (
     // The server checks every rule and answers in English, so the browser's own checks are off.
     <form
@@ -415,18 +534,11 @@ function ApplicationFields({
       {textField('position', 'Position', 100)}
       {textField('postingUrl', 'Job posting link', 500, 'url')}
       <div className="grid gap-5 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={fieldId('deadline')}>Deadline</Label>
-          <Input
-            id={fieldId('deadline')}
-            ref={deadlineInput}
-            type="date"
-            value={form.deadline}
-            onChange={(e) => set('deadline')(e.target.value)}
-            {...describe('deadline')}
-          />
-          {errorFor('deadline')}
-        </div>
+        {choiceField(
+          'deadlineKind',
+          'Deadline kind',
+          deadlineKinds.map((value) => [value, deadlineKindLabels[value]] as const),
+        )}
         <div className="flex flex-col gap-2">
           <Label htmlFor={fieldId('status')}>Status</Label>
           <select
@@ -445,6 +557,33 @@ function ApplicationFields({
           {errorFor('status')}
         </div>
       </div>
+      {datedDeadline ? (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={fieldId('deadline')}>Deadline</Label>
+            <Input
+              id={fieldId('deadline')}
+              ref={deadlineInput}
+              type="date"
+              value={form.deadline}
+              onChange={(e) => set('deadline')(e.target.value)}
+              {...describe('deadline')}
+            />
+            {errorFor('deadline')}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={fieldId('deadlineTime')}>Deadline time</Label>
+            <Input
+              id={fieldId('deadlineTime')}
+              type="time"
+              value={form.deadlineTime}
+              onChange={(e) => set('deadlineTime')(e.target.value)}
+              {...describe('deadlineTime')}
+            />
+            {errorFor('deadlineTime')}
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor={fieldId('memo')}>Notes</Label>
         <textarea
@@ -458,18 +597,82 @@ function ApplicationFields({
         />
         {errorFor('memo')}
       </div>
+      <fieldset className="flex flex-col gap-5">
+        <legend className="mb-3 text-body font-semibold">Posting details</legend>
+        <div className="grid gap-5 sm:grid-cols-2">
+          {textField('companyGroup', 'Company group', 100)}
+          {textField('companyKind', 'Company kind', 50)}
+          {choiceField(
+            'companySize',
+            'Company size',
+            companySizes.map((value) => [value, companySizeLabels[value]] as const),
+          )}
+          {choiceField(
+            'watch',
+            'Watch',
+            watchKinds.map((value) => [value, watchLabels[value]] as const),
+            'Not watched',
+          )}
+          {choiceField(
+            'fit',
+            'Fit',
+            fitLevels.map((value) => [value, fitLabels[value]] as const),
+            'Not rated',
+          )}
+          {choiceField(
+            'source',
+            'Source',
+            postingSources.map((value) => [value, postingSourceLabels[value]] as const),
+          )}
+          {choiceField(
+            'testStatus',
+            'Test',
+            testStatuses.map((value) => [value, testStatusLabels[value]] as const),
+          )}
+          {textField('selectionProcess', 'Selection process', 500)}
+          {textField('experience', 'Experience', 200)}
+          {textField('location', 'Location', 200)}
+          {countField('minYears', 'Minimum years')}
+          {countField('maxYears', 'Maximum years')}
+          {textField('salary', 'Salary as posted', 200)}
+          {textField('salaryTag', 'Salary tag', 100)}
+          {countField('salaryMin', 'Minimum salary (10,000 KRW)')}
+          {countField('salaryMax', 'Maximum salary (10,000 KRW)')}
+        </div>
+        {longText('duties', 'Duties', 2000)}
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={fieldId('technologies')}>Technologies</Label>
+          <TagInput
+            id={fieldId('technologies')}
+            value={form.technologies}
+            maxTags={30}
+            onValueChange={(technologies) => setForm((current) => ({ ...current, technologies }))}
+          />
+          {errorFor('technologies')}
+        </div>
+      </fieldset>
       {actions({ submitLabel, cancelTo })}
     </form>
   );
 }
 
-export function NewApplication({ paths }: { paths: ApplicationPaths }) {
+export function NewApplication({
+  paths,
+  posting = false,
+}: {
+  paths: ApplicationPaths;
+  /** True on the Postings screen: the new row starts as Considering and Back leads to that list. */
+  posting?: boolean;
+}) {
   return (
     <NewItemPage
       paths={paths}
       listPath={applicationList.path}
-      texts={{ noun: 'application', backLabel: 'Application list' }}
-      initial={emptyApplicationForm}
+      texts={{
+        noun: posting ? 'posting' : 'application',
+        backLabel: posting ? 'Postings' : 'Application list',
+      }}
+      initial={posting ? emptyPostingForm : emptyApplicationForm}
       create={async (form) =>
         (await applicationApi.create(toApplicationInput(form))).application.companyName
       }
@@ -478,11 +681,20 @@ export function NewApplication({ paths }: { paths: ApplicationPaths }) {
   );
 }
 
-export function EditApplication({ paths }: { paths: ApplicationPaths }) {
+export function EditApplication({
+  paths,
+  posting = false,
+}: {
+  paths: ApplicationPaths;
+  posting?: boolean;
+}) {
   return (
     <EditItemPage
       paths={paths}
-      texts={{ noun: 'application', backLabel: 'Application list' }}
+      texts={{
+        noun: posting ? 'posting' : 'application',
+        backLabel: posting ? 'Postings' : 'Application list',
+      }}
       list={applicationList}
       toForm={toApplicationForm}
       update={(item, form) => applicationApi.update(item.id, toApplicationInput(form))}
