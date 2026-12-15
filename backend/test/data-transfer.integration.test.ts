@@ -107,6 +107,13 @@ async function seed(pool: Pool) {
     `INSERT INTO branding_links (platform, label, url, sort_order)
      VALUES ('github', '깃허브', 'https://github.com/example', 0), ('blog', '기술 블로그', 'https://blog.example.com', 1)`,
   );
+  await pool.query(
+    `INSERT INTO search_notes (note_date, title, body) VALUES ('2026-12-01', '1차 검색', '카카오, 네이버 확인')`,
+  );
+  await pool.query(
+    `INSERT INTO search_note_follow_ups (search_note_id, position, text, done)
+     VALUES ((SELECT id FROM search_notes LIMIT 1), 0, 'LG 공고 다시 확인', false)`,
+  );
 }
 
 const exportAll = async (call: Call) => {

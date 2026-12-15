@@ -37,6 +37,9 @@ export const dataTables = [
   // After application_forms (#304).
   { name: 'resume_drafts', order: 'id', identity: true },
   { name: 'branding_links', order: 'id', identity: true },
+  // Search notes (#442); the follow-ups come after the notes they belong to.
+  { name: 'search_notes', order: 'id', identity: true },
+  { name: 'search_note_follow_ups', order: 'id', identity: true },
 ] as const;
 
 // bytea columns. to_jsonb would write them as "\\x..." hex; the file carries base64 instead, which is the common

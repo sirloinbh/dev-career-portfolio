@@ -15,6 +15,12 @@ import { interviewInput } from './routes/interviews.js';
 import { projectInput } from './routes/projects.js';
 import { resumeDraftInput } from './routes/resume-drafts.js';
 import { searchQuery } from './routes/search.js';
+import {
+  followUpDoneInput,
+  searchNoteInput,
+  searchNoteListResponse,
+  searchNoteResponse,
+} from './routes/search-notes.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
 import { levelOperations } from './standard/level.js';
@@ -298,6 +304,34 @@ export const operations: Record<string, Operation> = {
       'Public, no sign-in: the items a share link names, read-only. 404 for an unknown, malformed or revoked token',
     status: [200, 404],
     public: true,
+  },
+  'GET /api/search-notes': {
+    summary: 'List the search notes, newest first, each with its follow-ups',
+    response: ['SearchNoteList', searchNoteListResponse],
+    status: [200],
+  },
+  'POST /api/search-notes': {
+    summary: 'Add a search note with its follow-ups',
+    body: ['SearchNote', searchNoteInput],
+    response: ['SearchNoteResult', searchNoteResponse],
+    status: [201, 400],
+  },
+  'PUT /api/search-notes/:id': {
+    summary:
+      'Replace a search note; follow-ups left out are deleted, ones with an id are updated, ones without are added',
+    body: ['SearchNote', searchNoteInput],
+    response: ['SearchNoteResult', searchNoteResponse],
+    status: [200, 400, 404, 409],
+  },
+  'PATCH /api/search-notes/:id/follow-ups/:followUpId': {
+    summary: 'Tick or untick one follow-up of a search note',
+    body: ['SearchNoteFollowUpDone', followUpDoneInput],
+    response: ['SearchNoteResult', searchNoteResponse],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/search-notes/:id': {
+    summary: 'Delete a search note and its follow-ups',
+    status: [204, 400, 404],
   },
   'GET /api/share-links': { summary: 'List the share links (never the tokens)', status: [200] },
   'POST /api/share-links': {
