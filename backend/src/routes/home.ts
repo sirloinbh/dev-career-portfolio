@@ -34,7 +34,10 @@ const homeText = (label: string, max: number) =>
 
 export const homeInput = z.object(
   {
-    headline: homeText('One-line introduction', homeLimits.headline),
+    // One line: a line break inside it becomes a space.
+    headline: homeText('One-line introduction', homeLimits.headline).transform((value) =>
+      value === null ? null : value.replace(/\s*[\r\n]+\s*/g, ' '),
+    ),
     introduction: homeText('Introduction', homeLimits.introduction),
     resume: homeText('Resume', homeLimits.resume),
   },

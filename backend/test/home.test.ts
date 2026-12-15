@@ -128,6 +128,7 @@ test('saving runs in one transaction: blank texts delete their row, others upser
     });
     assert.equal(answer.status, 200);
   });
+  assert.ok(statements.length > 0);
   const writes = statements.filter((sql) => !sql.includes('SELECT'));
   assert.equal(writes[0], 'BEGIN');
   assert.match(writes[1] ?? '', /INSERT INTO app_settings/);
@@ -151,4 +152,27 @@ test('too long or non-text values are refused with a field message', async () =>
       assert.equal(answer.data['error'], message);
     }
   });
+});
+
+test('a line break inside the one-line introduction becomes a space', async () => {
+  const values: unknown[][] = [];
+  const query = async (sql: string, params: unknown[] = []) => {
+    if (sql.includes('INSERT INTO app_settings')) values.push(params);
+    return { rows: [] };
+  };
+  const pool = {
+    query,
+    connect: async () => ({ query, release: () => undefined }),
+  } as unknown as Pool;
+  await withApi(pool, async (call) => {
+    const answer = await call('/api/home', {
+      method: 'PUT',
+      body: { headline: 'Full-stack\r\n  engineer\nwho ships', introduction: 'Keeps\n\nbreaks' },
+    });
+    assert.equal(answer.status, 200);
+  });
+  assert.deepEqual(values, [
+    ['home.headline', 'Full-stack engineer who ships'],
+    ['home.introduction', 'Keeps\n\nbreaks'],
+  ]);
 });

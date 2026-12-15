@@ -51,3 +51,17 @@ Browser check: the built frontend served with a mock API (`/api/home` answering 
 
 - The shared Markdown component has no tables or raw HTML, so the `<table>` blocks in the owner's `resume.md` must be written as lists before pasting.
 - The content is entered after the deploy at `/home/edit`; nothing personal is committed.
+
+### Commit "fix: review round 1 for the Home page (#452)"
+
+Review round 1 (separate reviewer, read-only) found no blocking issues and five suggestions:
+
+| Finding                                                                                           | Action                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The one-line introduction was a multi-line field, so a line break could be stored inside the `h1` | Now a single-line input with a counter; the API also turns line breaks in it into one space. Test: `a line break inside the one-line introduction becomes a space` |
+| Home was not marked in the menu on `/home/edit`                                                   | `activePaths: ['/home/edit']`. Test: `Home stays marked in the menu on its edit page`                                                                              |
+| The empty public page showed "Dev Career Portfolio" twice                                         | The empty public page's heading is now "Coming soon"                                                                                                               |
+| A signed-in owner at `/` makes two `/api/me` checks                                               | Kept: already recorded in decision 0002; sharing one check would change the managed `sign-in.tsx`                                                                  |
+| Confirm that indexing and the contact details are intended                                        | Already recorded as user decisions in 0002; no change                                                                                                              |
+
+Verification: `eslint` on the changed files, `npm run typecheck`, `npm run format:check`, backend `home.test.ts` and `openapi.test.ts` (15 pass), frontend `home.test.tsx` and `app.test.tsx` (21 pass), `npm run openapi` (no change to `docs/openapi.json`). Browser check re-run with the rebuilt frontend at 390x844 and 1440x900: no horizontal scroll, no page errors, the single-line field and the marked Home item look right.

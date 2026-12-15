@@ -312,6 +312,15 @@ test('the phone bottom bar has four tabs and a More sheet with the other pages (
   expect(window.location.pathname).toBe('/settings');
 });
 
+test('#452: Home stays marked in the menu on its edit page', async () => {
+  health({ today: '2026-10-26' });
+  window.history.replaceState(null, '', '/home/edit');
+  render(<App />);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Edit Home' })).toBeInTheDocument();
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  expect(within(menu).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+});
+
 test('the Profile tab stays marked on a Profile area page (#363)', () => {
   health({ today: '2026-10-26' });
   window.history.replaceState(null, '', '/skills');

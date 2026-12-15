@@ -7,6 +7,7 @@ import { Button } from './components/ui/button';
 import { EmptyState } from './components/ui/empty-state';
 import { FieldError } from './components/ui/field';
 import { invalidProps } from './components/ui/field-props';
+import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
@@ -111,7 +112,7 @@ export function PublicHomePage({ signInHref }: { signInHref: string }) {
         pending={query.isFetching}
       />
     );
-  else if (isEmptyHome(query.data)) body = <PageHeader title="Dev Career Portfolio" />;
+  else if (isEmptyHome(query.data)) body = <PageHeader title="Coming soon" />;
   else body = <HomeContent home={query.data} />;
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -159,15 +160,30 @@ function HomeForm({ home, homePath: back }: { home: Home; homePath: string }) {
         return (
           <div key={name} className="flex flex-col gap-2">
             <Label htmlFor={`home-${name}`}>{fieldLabels[name]}</Label>
-            <Textarea
-              id={`home-${name}`}
-              name={name}
-              value={form[name]}
-              limit={homeLimits[name]}
-              rows={name === 'headline' ? 2 : name === 'introduction' ? 8 : 20}
-              {...invalidProps(name, message)}
-              onChange={(event) => setForm({ ...form, [name]: event.target.value })}
-            />
+            {name === 'headline' ? (
+              <>
+                <Input
+                  id="home-headline"
+                  name={name}
+                  value={form.headline}
+                  onChange={(event) => setForm({ ...form, headline: event.target.value })}
+                  {...invalidProps(name, message)}
+                />
+                <p className="text-caption text-muted-foreground">
+                  {form.headline.length}/{homeLimits.headline}
+                </p>
+              </>
+            ) : (
+              <Textarea
+                id={`home-${name}`}
+                name={name}
+                value={form[name]}
+                limit={homeLimits[name]}
+                rows={name === 'introduction' ? 8 : 20}
+                {...invalidProps(name, message)}
+                onChange={(event) => setForm({ ...form, [name]: event.target.value })}
+              />
+            )}
             <FieldError name={name}>{message}</FieldError>
           </div>
         );

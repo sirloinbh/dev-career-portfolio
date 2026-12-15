@@ -162,7 +162,7 @@ const timelinePaths: TimelinePaths = {
 // Main menu (LNB) items, in display order.
 const nav: NavItem[] = [
   // #452: Home (introduction and resume) is the first menu, and Today the second.
-  { to: pages.home, label: 'Home', icon: HomeIcon },
+  { to: pages.home, label: 'Home', icon: HomeIcon, activePaths: [pages.editHome] },
   { to: pages.today, label: 'Today', icon: CalendarCheck },
   // One item for the five profile tabs: it opens the first tab and is marked on all five areas (#293).
   {
