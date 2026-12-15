@@ -4,7 +4,7 @@ import { listQuery } from './list-query';
 // Search notes (#442 API): dated notes on how a posting list was gathered, with follow-ups that can be ticked off.
 // The screen is in search-note.tsx. `date` is YYYY-MM-DD.
 
-export type FollowUp = { id: number; text: string; done: boolean };
+type FollowUp = { id: number; text: string; done: boolean };
 
 export type SearchNote = {
   id: number;
@@ -15,7 +15,7 @@ export type SearchNote = {
 };
 
 /** A follow-up in the form: a saved one keeps its id, a new one has none. */
-export type FollowUpDraft = { id?: number; text: string; done: boolean };
+type FollowUpDraft = { id?: number; text: string; done: boolean };
 
 /** The form keeps every field as the text in its input. */
 export type SearchNoteForm = {
