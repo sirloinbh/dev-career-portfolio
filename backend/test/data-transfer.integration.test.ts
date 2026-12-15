@@ -107,6 +107,10 @@ async function seed(pool: Pool) {
     `INSERT INTO branding_links (platform, label, url, sort_order)
      VALUES ('github', '깃허브', 'https://github.com/example', 0), ('blog', '기술 블로그', 'https://blog.example.com', 1)`,
   );
+  await pool.query(
+    `INSERT INTO job_postings (company, position, deadline_kind, deadline_at, technologies)
+     VALUES ('예시기업', '프론트엔드 개발자', 'date', '2026-12-20T00:00:00+09:00', ARRAY['React', 'TypeScript'])`,
+  );
 }
 
 const exportAll = async (call: Call) => {
@@ -416,10 +420,12 @@ test(
       const strip = (rows: Record<string, unknown>[] | undefined, column: string) =>
         (rows ?? []).map(({ [column]: _dropped, ...rest }) => rest);
       assert.ok((before.tables['resume_drafts'] ?? []).length > 0);
+      // job_postings (#440) did not exist either, so the old file has no key for it.
+      const { job_postings: _later, ...olderTables } = before.tables;
       const old = {
         ...before,
         tables: {
-          ...before.tables,
+          ...olderTables,
           certifications: strip(before.tables['certifications'], 'cert_manager_id'),
           resume_drafts: strip(before.tables['resume_drafts'], 'feedback'),
         },
@@ -427,7 +433,13 @@ test(
       const imported = await call('/api/data/import', { method: 'POST', body: old });
       assert.equal(imported.status, 200, JSON.stringify(imported.data));
       const after = await exportAll(call);
-      assert.deepEqual(after.tables, before.tables, 'the missing columns come back as NULL');
+      assert.deepEqual(
+        { ...after.tables, job_postings: [] },
+        { ...before.tables, job_postings: [] },
+        'the missing columns come back as NULL',
+      );
+      // The file had no job_postings, so the replace left that table empty. Put the full file back first.
+      assert.equal((await call('/api/data/import', { method: 'POST', body: before })).status, 200);
 
       // A missing NOT NULL column without a default is still refused, and nothing changes.
       const refuse = async (tables: Tables, message: RegExp) => {

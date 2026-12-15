@@ -25,7 +25,8 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
     "attachments": [],
     "application_forms": [],
     "resume_drafts": [],
-    "branding_links": []
+    "branding_links": [],
+    "job_postings": []
   }
 }
 ```
@@ -39,6 +40,7 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 - Cert Manager import (#297): `certifications` has a nullable `cert_manager_id` (the key of the Cert Manager record a row was copied from). It is exported like any column, and a file exported before migration 024 (no such column) still imports: the missing column becomes `null` (#419).
 - Resume drafts (#304): `resume_drafts` holds the saved AI draft of a form, one row per question (`application_form_id`, `position`, `question`, `answer`, `ai_written`, `feedback`). `feedback` (#368) is `useful`, `not_useful` or `null`. It is exported like any other table and comes after `application_forms`; a file exported before migration 028 lacks `feedback` and still imports: the missing column becomes `null` (#419).
 - Dropped columns (#332): an export made before `projects.technologies` was dropped still has that key in its `projects` rows. The import ignores it (it is removed before the column check), so such a file still restores. A newer file never has it.
+- Job postings (#440): `job_postings` is exported like any other table. `technologies` is a list of text, and `deadline_at` is an ISO 8601 moment (the API shows it as a Seoul day and time). It is the one table whose key may be missing from a file: a file exported before migration 030 still imports, and the replace leaves the table empty.
 - Text is UTF-8 JSON, so Korean text survives unchanged.
 
 ## What is not in the file

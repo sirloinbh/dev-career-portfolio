@@ -12,6 +12,7 @@ import { questionsInput } from './routes/cover-letter-questions.js';
 import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
 import { interviewInput } from './routes/interviews.js';
+import { jobPostingInput } from './routes/job-postings.js';
 import { projectInput } from './routes/projects.js';
 import { resumeDraftInput } from './routes/resume-drafts.js';
 import { searchQuery } from './routes/search.js';
@@ -140,6 +141,20 @@ export const operations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'DELETE /api/certifications/:id': { summary: 'Delete a certification', status: [204, 400, 404] },
+
+  'GET /api/job-postings': { summary: 'List job postings, newest first', status: [200] },
+  'GET /api/job-postings/:id': { summary: 'Read one job posting', status: [200, 400, 404] },
+  'POST /api/job-postings': {
+    summary: 'Add a job posting; a posting link already stored answers 409',
+    body: ['JobPosting', jobPostingInput],
+    status: [201, 400, 409],
+  },
+  'PUT /api/job-postings/:id': {
+    summary: 'Replace a job posting',
+    body: ['JobPosting', jobPostingInput],
+    status: [200, 400, 404, 409],
+  },
+  'DELETE /api/job-postings/:id': { summary: 'Delete a job posting', status: [204, 400, 404] },
 
   'GET /api/applications': {
     summary: 'List job applications by status and deadline',

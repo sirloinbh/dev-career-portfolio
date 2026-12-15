@@ -18,6 +18,7 @@ import { registerDashboardRoutes } from './routes/dashboard.js';
 import { importPath, registerDataTransferRoutes } from './routes/data.js';
 import { registerEducationRoutes } from './routes/educations.js';
 import { registerInterviewRoutes } from './routes/interviews.js';
+import { registerJobPostingRoutes } from './routes/job-postings.js';
 import { registerProjectRoutes } from './routes/projects.js';
 import { registerResumeDraftRoutes } from './routes/resume-drafts.js';
 import { registerSearchRoutes } from './routes/search.js';
@@ -80,6 +81,7 @@ export function createApp(
   registerSkillRoutes(app, pool);
   registerSearchRoutes(app, pool);
   registerCertificationRoutes(app, pool, options.certManager);
+  registerJobPostingRoutes(app, pool);
   registerApplicationRoutes(app, pool, today);
   registerCoverLetterQuestionRoutes(app, pool);
   registerInterviewRoutes(app, pool);

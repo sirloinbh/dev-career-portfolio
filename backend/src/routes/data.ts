@@ -37,6 +37,8 @@ export const dataTables = [
   // After application_forms (#304).
   { name: 'resume_drafts', order: 'id', identity: true },
   { name: 'branding_links', order: 'id', identity: true },
+  // The job posting shortlist (#440). Standalone: nothing points to it yet.
+  { name: 'job_postings', order: 'id', identity: true },
 ] as const;
 
 // bytea columns. to_jsonb would write them as "\\x..." hex; the file carries base64 instead, which is the common
@@ -67,7 +69,14 @@ const row = z.record(z.string(), z.union([cell, z.array(cell)]), {
 });
 const rows = z.array(row, { error: 'Every table must be a list of rows' });
 
-const tableShape = Object.fromEntries(dataTables.map((table) => [table.name, rows]));
+// A file made before a table existed has no key for it and still loads (job_postings, #440); the import then leaves it empty.
+const laterTables: readonly string[] = ['job_postings'];
+const tableShape = Object.fromEntries(
+  dataTables.map((table) => [
+    table.name,
+    laterTables.includes(table.name) ? rows.optional() : rows,
+  ]),
+);
 
 export const importFile = z.object(
   {
@@ -331,7 +340,11 @@ export function registerDataTransferRoutes(app: Express, pool: Pool) {
   // limit. app.ts leaves this path out of the shared parser, and the sign-in check runs before this.
   app.post(importPath, express.json({ limit: '100mb' }), async (req, res) => {
     const file = importFile.parse(req.body);
-    const tables = withoutRetiredColumns(file.tables);
+    // A table the file lacks (job_postings in an older file) is left out; the import then empties it.
+    const present = Object.entries(file.tables).flatMap(([name, records]) =>
+      records ? [[name, records] as const] : [],
+    );
+    const tables = withoutRetiredColumns(Object.fromEntries(present));
     const insertColumns = await checkColumns(pool, tables);
     res.json({ imported: await replaceAll(pool, tables, insertColumns, file.level) });
   });
