@@ -62,6 +62,7 @@ test('a file with no search note tables, as made before #442, passes validation 
     search_notes: _notes,
     search_note_follow_ups: _followUps,
     application_tailoring: _tailoring,
+    application_resume_variants: _variants,
     ...older
   } = emptyTables();
   await withApi(refusingPool, async (call) => {

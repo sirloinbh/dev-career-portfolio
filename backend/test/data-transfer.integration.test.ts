@@ -123,6 +123,11 @@ async function seed(pool: Pool) {
     `INSERT INTO search_note_follow_ups (search_note_id, position, text, done)
      VALUES ((SELECT id FROM search_notes LIMIT 1), 0, 'LG 공고 다시 확인', false)`,
   );
+  // A tailored resume variant (#460): the coverage report travels as JSON.
+  await pool.query(
+    `INSERT INTO application_resume_variants (application_id, body, coverage)
+     VALUES ((SELECT id FROM applications LIMIT 1), '# 이력서', '[{"item":"Node.js 3년","list":"requirements","status":"not","evidence":null,"projectId":null}]')`,
+  );
   // The posting requirements of an application (#459): lists travel as JSON.
   await pool.query(
     `INSERT INTO application_tailoring (application_id, source, posting_text, requirements, preferred, duties)
@@ -523,6 +528,7 @@ test(
         search_notes: _notes,
         search_note_follow_ups: _followUps,
         application_tailoring: _tailoring,
+        application_resume_variants: _variants,
         ...oldTables
       } = before.tables;
       const old = { ...before, tables: { ...oldTables, applications: oldApplications } };
@@ -538,6 +544,7 @@ test(
       assert.deepEqual(after.tables['search_notes'], []);
       assert.deepEqual(after.tables['search_note_follow_ups'], []);
       assert.deepEqual(after.tables['application_tailoring'], []);
+      assert.deepEqual(after.tables['application_resume_variants'], []);
     });
   },
 );
