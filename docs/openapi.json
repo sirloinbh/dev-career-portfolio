@@ -5301,7 +5301,7 @@
         }
       },
       "post": {
-        "summary": "Create a share link for chosen items; the answer holds the token once",
+        "summary": "Create a share link for chosen items, optionally with a company theme and a tailored resume variant; the answer holds the token once",
         "requestBody": {
           "required": true,
           "content": {
@@ -5336,6 +5336,16 @@
               }
             }
           },
+          "404": {
+            "description": "No target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "413": {
             "description": "Request body too large",
             "content": {
@@ -5361,7 +5371,7 @@
     },
     "/api/share/{token}": {
       "get": {
-        "summary": "Public, no sign-in: the items a share link names, read-only. 404 for an unknown, malformed or revoked token",
+        "summary": "Public, no sign-in: the items a share link names, read-only, with the one company theme (tokens only) and the one tailored resume variant (text only) it names, or null. 404 for an unknown, malformed or revoked token",
         "security": [],
         "parameters": [
           {
@@ -12149,6 +12159,32 @@
               "minimum": 1,
               "maximum": 999999999999999
             }
+          },
+          "companyThemeId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999999999999
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resumeVariantId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999999999999
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

@@ -19,11 +19,47 @@ type Link = {
   counts: Record<string, number>;
   createdAt: string;
   revokedAt: string | null;
+  companyThemeId?: number | null;
+  resumeVariantId?: number | null;
 };
 
 const blog = { id: 4, platform: 'blog', label: 'Dev blog', url: 'https://blog.example.com' };
 
-function serve(links: Link[], sharedBranding: object[] = []) {
+const sharedTokens = (background: string) => {
+  const set = (bg: string, fg: string) => ({
+    background: bg,
+    foreground: fg,
+    card: bg,
+    cardForeground: fg,
+    popover: bg,
+    popoverForeground: fg,
+    primary: '#0a4fd6',
+    primaryForeground: '#ffffff',
+    secondary: bg,
+    secondaryForeground: fg,
+    muted: bg,
+    mutedForeground: fg,
+    accent: bg,
+    accentForeground: fg,
+    border: '#cccccc',
+    input: '#cccccc',
+    ring: '#0a4fd6',
+  });
+  return {
+    version: 1,
+    light: set(background, '#111111'),
+    dark: set('#101010', '#f5f5f5'),
+    radius: 12,
+    density: 'loose',
+    font: { name: 'Lora', generic: 'serif' },
+  };
+};
+
+function serve(
+  links: Link[],
+  sharedBranding: object[] = [],
+  shared: { companyTheme?: object | null; resumeVariant?: object | null } = {},
+) {
   const posts: { url: string; body: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -42,6 +78,37 @@ function serve(links: Link[], sharedBranding: object[] = []) {
         });
       if (url === '/api/careers' || url === '/api/educations' || url === '/api/certifications')
         return json({ [url.slice(5)]: [] });
+      if (url === '/api/company-themes')
+        return json({
+          companyThemes: [
+            {
+              id: 5,
+              applicationId: 3,
+              homepageUrl: 'https://www.acme.example.com',
+              tokens: sharedTokens('#ffffff'),
+              extractedTokens: null,
+              sourceNotes: [],
+              createdAt: 'x',
+              updatedAt: 'x',
+            },
+          ],
+        });
+      if (url === '/api/applications')
+        return json({
+          applications: [{ id: 3, companyName: 'Acme', position: 'Backend', status: 'drafting' }],
+        });
+      if (url === '/api/applications/3/resume-variants')
+        return json({
+          variants: [
+            {
+              id: 9,
+              body: '# Tailored',
+              coverage: [],
+              createdAt: '2026-12-10T09:00:00Z',
+              updatedAt: 'x',
+            },
+          ],
+        });
       if (url === '/api/share-links' && init?.method === 'POST') {
         posts.push({ url, body: JSON.parse(String(init.body)) });
         return json({ shareLink: links[0], token: 'T'.repeat(43) }, 201);
@@ -75,6 +142,8 @@ function serve(links: Link[], sharedBranding: object[] = []) {
           educations: [],
           certifications: [],
           brandingLinks: sharedBranding,
+          companyTheme: shared.companyTheme ?? null,
+          resumeVariant: shared.resumeVariant ?? null,
         });
       if (url.startsWith('/api/share/')) return json({ error: 'Share link not found' }, 404);
       return json({ error: 'unexpected ' + url }, 500);
@@ -113,6 +182,8 @@ test('creating a link sends the chosen items and shows the link once', async () 
       educations: [],
       certifications: [],
       brandingLinks: [],
+      companyThemeId: null,
+      resumeVariantId: null,
     }),
   );
   const shown = await screen.findByLabelText<HTMLInputElement>('Share link');
@@ -238,4 +309,64 @@ test('the public page has no Links section when no link was shared', async () =>
   const main = await screen.findByRole('main');
   await within(main).findByRole('heading', { name: 'For Acme' });
   expect(within(main).queryByRole('region', { name: 'Links' })).toBeNull();
+});
+
+test('the Share screen sends the chosen theme and tailored resume variant', async () => {
+  const posts = serve([link({ companyThemeId: 5, resumeVariantId: 9 })]);
+  window.history.pushState({}, '', '/share');
+  render(<App />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText(/Name of the link/), 'For Acme');
+  // The variant list waits for an application, and a link of only a variant is allowed.
+  const variant = screen.getByLabelText('Tailored resume');
+  expect(variant).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
+  await user.selectOptions(await screen.findByLabelText('Company theme'), 'acme.example.com');
+  await user.selectOptions(screen.getByLabelText('Application'), 'Acme · Backend');
+  await waitFor(() => expect(variant).toBeEnabled());
+  await user.selectOptions(await screen.findByLabelText('Tailored resume'), '9');
+  const preview = screen.getByRole('complementary', { name: 'Preview of what the link shows' });
+  expect(within(preview).getByText('acme.example.com')).toBeTruthy();
+  expect(within(preview).getByText('Tailored resume included')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Create link' }));
+  await waitFor(() =>
+    expect(posts[0]?.body).toMatchObject({
+      label: 'For Acme',
+      projects: [],
+      companyThemeId: 5,
+      resumeVariantId: 9,
+    }),
+  );
+  expect(await screen.findByText(/Tailored resume · Company theme/)).toBeTruthy();
+});
+
+test('the public page applies the theme to its own wrapper only and shows the tailored resume', async () => {
+  serve([], [], {
+    companyTheme: { tokens: sharedTokens('#fafaf0') },
+    resumeVariant: { id: 9, body: '# Tailored for Acme\n\nBuilt the payments core.' },
+  });
+  window.history.pushState({}, '', `/share/${'T'.repeat(43)}`);
+  const { container } = render(<App />);
+  const main = await screen.findByRole('main');
+  const resume = await within(main).findByRole('region', { name: 'Resume' });
+  expect(within(resume).getByText('Tailored for Acme')).toBeTruthy();
+  expect(within(resume).getByText('Built the payments core.')).toBeTruthy();
+  const themed = container.querySelector<HTMLElement>('[data-company-theme]');
+  expect(themed).not.toBeNull();
+  expect(themed?.contains(main)).toBe(true);
+  expect(themed?.style.getPropertyValue('--background')).toBe('#fafaf0');
+  expect(themed?.style.getPropertyValue('--radius')).toBe('12px');
+  // The page, not the app: nothing outside the wrapper carries the variables.
+  expect(document.documentElement.style.getPropertyValue('--background')).toBe('');
+  expect(document.querySelector('link[href*="fonts.googleapis.com"][href*="Lora"]')).not.toBeNull();
+});
+
+test('the public page without a theme or variant keeps the normal look and has no Resume section', async () => {
+  serve([]);
+  window.history.pushState({}, '', `/share/${'T'.repeat(43)}`);
+  const { container } = render(<App />);
+  const main = await screen.findByRole('main');
+  await within(main).findByRole('heading', { name: 'For Acme' });
+  expect(container.querySelector('[data-company-theme]')).toBeNull();
+  expect(within(main).queryByRole('region', { name: 'Resume' })).toBeNull();
 });

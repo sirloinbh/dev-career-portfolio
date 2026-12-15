@@ -1,17 +1,20 @@
 import { useState } from 'react';
 
+import { applicationList } from './application-data';
 import { type BrandingLink, brandingList } from './branding-data';
 import { type Career, careerList } from './career-data';
 import { type Certification, certificationList } from './certification-data';
+import { type CompanyTheme, companyThemeList, themeName } from './company-theme-data';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { type Education, educationList } from './education-data';
 import { formatDate } from './lib/format';
-import { apiKey, useApiMutation } from './lib/query';
+import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { useListQuery } from './list-query';
 import { type Project, projectList } from './project-data';
 import {
@@ -23,6 +26,7 @@ import {
   shareUrl,
   useShareLinks,
 } from './share-data';
+import { type ResumeVariant, variantsPath } from './tailor-resume-data';
 import { CopyLinkButton } from './ui-local/copy-link';
 import { QrSharingButton } from './ui-local/qr-sharing';
 import { ShareSheetButton } from './ui-local/share-sheet';
@@ -47,8 +51,20 @@ export function ShareScreen() {
     certifications: useListQuery(certificationList).rows ?? [],
     brandingLinks: useListQuery(brandingList).rows ?? [],
   };
+  const themes = useListQuery(companyThemeList).rows ?? [];
+  const applications = useListQuery(applicationList).rows ?? [];
   const links = useShareLinks();
   const [label, setLabel] = useState('');
+  // #466: one company theme and one tailored resume variant (chosen through its application) per link.
+  const [themeId, setThemeId] = useState('');
+  const [applicationId, setApplicationId] = useState('');
+  const [variantId, setVariantId] = useState('');
+  const variants = useApiQuery<{ variants: ResumeVariant[] }>(
+    apiKey(variantsPath(applicationId)),
+    variantsPath(applicationId),
+    { enabled: applicationId !== '' },
+  );
+  const variantRows = applicationId === '' ? [] : (variants.data?.variants ?? []);
   const [picked, setPicked] = useState<Record<ShareKind, number[]>>({
     careers: [],
     projects: [],
@@ -61,12 +77,23 @@ export function ShareScreen() {
   const invalidate = [apiKey(shareLinksPath)];
 
   const create = useApiMutation<Awaited<ReturnType<typeof shareApi.create>>, void>(
-    () => ({ path: shareLinksPath, body: { label, ...picked } }),
+    () => ({
+      path: shareLinksPath,
+      body: {
+        label,
+        ...picked,
+        companyThemeId: themeId === '' ? null : Number(themeId),
+        resumeVariantId: variantId === '' ? null : Number(variantId),
+      },
+    }),
     {
       invalidate,
       onSuccess: ({ token }) => {
         setCreated(shareUrl(window.location.origin, token));
         setLabel('');
+        setThemeId('');
+        setApplicationId('');
+        setVariantId('');
         setPicked({
           careers: [],
           projects: [],
@@ -93,7 +120,7 @@ export function ShareScreen() {
       ...now,
       [kind]: checked ? [...now[kind], id] : now[kind].filter((x) => x !== id),
     }));
-  const none = shareKinds.every((kind) => picked[kind].length === 0);
+  const none = shareKinds.every((kind) => picked[kind].length === 0) && variantId === '';
 
   const undoable = useUndoable();
   const turnOff = (link: { id: number; label: string }) =>
@@ -135,7 +162,14 @@ export function ShareScreen() {
       ) : null}
       <SplitView
         secondaryLabel="Preview of what the link shows"
-        secondary={<SharePreview lists={lists} picked={picked} />}
+        secondary={
+          <SharePreview
+            lists={lists}
+            picked={picked}
+            theme={themes.find((t) => String(t.id) === themeId)}
+            hasResume={variantId !== ''}
+          />
+        }
         primary={
           <form
             className="flex flex-col gap-4"
@@ -181,6 +215,63 @@ export function ShareScreen() {
                 );
               })}
             </div>
+            <fieldset className="grid gap-4 rounded-xl border p-4 md:grid-cols-2">
+              <legend className="px-1 text-body-sm font-medium">Company page</legend>
+              <div className="flex flex-col gap-2 md:col-span-2">
+                <Label htmlFor="share-theme">Company theme</Label>
+                <NativeSelect
+                  id="share-theme"
+                  value={themeId}
+                  onChange={(e) => setThemeId(e.target.value)}
+                >
+                  <option value="">Normal look</option>
+                  {themes.map((theme) => (
+                    <option key={theme.id} value={theme.id}>
+                      {themeName(theme)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="share-application">Application</Label>
+                <NativeSelect
+                  id="share-application"
+                  value={applicationId}
+                  onChange={(e) => {
+                    setApplicationId(e.target.value);
+                    setVariantId('');
+                  }}
+                >
+                  <option value="">No tailored resume</option>
+                  {applications.map((application) => (
+                    <option key={application.id} value={application.id}>
+                      {application.companyName}
+                      {application.position ? ` · ${application.position}` : ''}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="share-variant">Tailored resume</Label>
+                <NativeSelect
+                  id="share-variant"
+                  value={variantId}
+                  disabled={applicationId === ''}
+                  onChange={(e) => setVariantId(e.target.value)}
+                >
+                  <option value="">
+                    {applicationId !== '' && !variants.isPending && variantRows.length === 0
+                      ? 'No versions yet'
+                      : 'Choose a version'}
+                  </option>
+                  {variantRows.map((variant) => (
+                    <option key={variant.id} value={variant.id}>
+                      {`Version ${formatDate(variant.createdAt.slice(0, 10))} (${String(variant.id)})`}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            </fieldset>
             <div>
               <Button type="submit" disabled={label.trim() === '' || none || create.isPending}>
                 Create link
@@ -210,6 +301,10 @@ export function ShareScreen() {
                     {shareKinds
                       .filter((kind) => link.counts[kind] > 0)
                       .map((kind) => `${shareKindTitles[kind]} ${String(link.counts[kind])}`)
+                      .concat(
+                        link.resumeVariantId === null ? [] : ['Tailored resume'],
+                        link.companyThemeId === null ? [] : ['Company theme'],
+                      )
                       .join(' · ')}
                     {' · '}
                     {link.revokedAt
@@ -257,9 +352,13 @@ export function ShareScreen() {
 function SharePreview({
   lists,
   picked,
+  theme,
+  hasResume,
 }: {
   lists: Record<ShareKind, { id: number }[]>;
   picked: Record<ShareKind, number[]>;
+  theme: CompanyTheme | undefined;
+  hasResume: boolean;
 }) {
   const groups = shareKinds
     .map((kind) => ({
@@ -272,7 +371,13 @@ function SharePreview({
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-body-sm font-medium">Preview</h2>
-      {groups.length === 0 ? (
+      {theme ? (
+        <p className="text-body-sm">
+          Theme: <span className="font-medium">{themeName(theme)}</span>
+        </p>
+      ) : null}
+      {hasResume ? <p className="text-body-sm">Tailored resume included</p> : null}
+      {groups.length === 0 && !hasResume ? (
         <p className="text-caption text-muted-foreground">
           Pick items to see what the person with the link will read.
         </p>

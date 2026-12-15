@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
+import { buildTheme } from '../src/theme-tokens.js';
 import { lockPortfolio, testDatabaseUrl, withApi } from './helpers.js';
 
 // Share links (#236) against a real database: the choice of items, revoking and the 404s. Skipped without TEST_DATABASE_URL.
@@ -108,6 +109,93 @@ test(
         ['integration first', 'integration second'],
       );
       assert.doesNotMatch(JSON.stringify(shared.data), /integration private/);
+    });
+  },
+);
+
+test(
+  'a link returns only the theme and the variant it names, and a revoked link returns 404',
+  { skip: !url },
+  async (t) => {
+    await lockPortfolio(t);
+    const pool = new Pool({ connectionString: url });
+    const { tokens } = buildTheme({
+      background: '#ffffff',
+      foreground: '#111111',
+      brand: '#0a5cff',
+      radius: 8,
+      density: 'normal',
+      font: { name: 'Inter', generic: 'sans' },
+    });
+    const application = await pool.query<{ id: number }>(
+      `INSERT INTO applications (company_name, status) VALUES ('integration share', 'drafting') RETURNING id`,
+    );
+    const applicationId = application.rows[0]?.id;
+    const themes = await pool.query<{ id: number }>(
+      `INSERT INTO company_themes (homepage_url, tokens) VALUES
+         ('https://named.example.com', $1), ('https://other.example.com', $1) RETURNING id`,
+      [JSON.stringify(tokens)],
+    );
+    const variants = await pool.query<{ id: number }>(
+      `INSERT INTO application_resume_variants (application_id, body, coverage) VALUES
+         ($1, 'Named variant text', '[{"item":"secret gap"}]'), ($1, 'Other variant text', '[]') RETURNING id`,
+      [applicationId],
+    );
+    t.after(async () => {
+      await pool.query('DELETE FROM share_links WHERE label = $1', ['integration theme']);
+      await pool.query('DELETE FROM company_themes WHERE homepage_url LIKE $1', [
+        'https://%.example.com',
+      ]);
+      await pool.query('DELETE FROM applications WHERE id = $1', [applicationId]);
+    });
+    // Hooks run in the order they were added, so the pool closes after the cleanup above.
+    t.after(() => pool.end());
+
+    await withApi(pool, async (call) => {
+      const [named, other] = themes.rows;
+      const [variant] = variants.rows;
+      const created = await call('/api/share-links', {
+        method: 'POST',
+        body: {
+          label: 'integration theme',
+          companyThemeId: named?.id,
+          resumeVariantId: variant?.id,
+        },
+      });
+      assert.equal(created.status, 201);
+      const token = created.data['token'] as string;
+      const shared = await call(`/api/share/${token}`);
+      assert.equal(shared.status, 200);
+      assert.deepEqual(shared.data['companyTheme'], { tokens });
+      assert.deepEqual(shared.data['resumeVariant'], {
+        id: variant?.id,
+        body: 'Named variant text',
+      });
+      const text = JSON.stringify(shared.data);
+      assert.doesNotMatch(text, /Other variant text|secret gap|other\.example|named\.example/);
+      assert.match(shared.headers.get('x-robots-tag') ?? '', /noindex/);
+
+      // Deleting the theme keeps the link working without it (no foreign key, so the data import can still empty the tables).
+      await pool.query('DELETE FROM company_themes WHERE id = $1', [named?.id]);
+      const without = await call(`/api/share/${token}`);
+      assert.equal(without.status, 200);
+      assert.equal(without.data['companyTheme'], null);
+      assert.ok(without.data['resumeVariant']);
+
+      const missing = await call('/api/share-links', {
+        method: 'POST',
+        body: {
+          label: 'integration theme',
+          projects: [],
+          companyThemeId: other?.id,
+          resumeVariantId: 999999999,
+        },
+      });
+      assert.equal(missing.status, 404);
+
+      const link = created.data['shareLink'] as { id: number };
+      await call(`/api/share-links/${String(link.id)}/revoke`, { method: 'POST' });
+      assert.equal((await call(`/api/share/${token}`)).status, 404);
     });
   },
 );

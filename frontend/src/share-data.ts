@@ -1,4 +1,5 @@
 import type { BrandingLink } from './branding-data';
+import type { ThemeTokens } from './company-theme-data';
 import type { Education } from './education-data';
 import { requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
@@ -26,11 +27,17 @@ export type ShareLink = {
   id: number;
   label: string;
   counts: Record<ShareKind, number>;
+  /** The company theme and the tailored resume variant the link names (#466), or null. */
+  companyThemeId: number | null;
+  resumeVariantId: number | null;
   createdAt: string;
   revokedAt: string | null;
 };
 
-export type ShareInput = { label: string } & Partial<Record<ShareKind, number[]>>;
+export type ShareInput = { label: string } & Partial<Record<ShareKind, number[]>> & {
+    companyThemeId?: number | null;
+    resumeVariantId?: number | null;
+  };
 
 /** What the public page shows: only fields the server chose to publish. */
 export type SharedPortfolio = {
@@ -76,6 +83,10 @@ export type SharedPortfolio = {
   }[];
   /** Only the links the owner chose to share (#300). */
   brandingLinks: Pick<BrandingLink, 'id' | 'platform' | 'label' | 'url'>[];
+  /** The theme's tokens, applied to this page only (#466). Null: the normal look. */
+  companyTheme: { tokens: ThemeTokens } | null;
+  /** The tailored resume text in Markdown (#466), never its coverage report. */
+  resumeVariant: { id: number; body: string } | null;
 };
 
 export const shareLinksPath = '/api/share-links';
