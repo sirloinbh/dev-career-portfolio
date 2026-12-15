@@ -16,6 +16,7 @@ type Theme = {
   applicationId: number | null;
   homepageUrl: string;
   tokens: ThemeTokens;
+  extractedTokens: ThemeTokens | null;
   sourceNotes: string[];
 };
 
@@ -54,6 +55,8 @@ test(
       assert.equal(theme.homepageUrl, 'https://acme.example.com');
       assert.deepEqual(contrastFailures(theme.tokens), []);
       assert.notEqual(theme.tokens.light.mutedForeground, '#f0f0f0');
+      // A theme made by hand has nothing to reset to.
+      assert.equal(theme.extractedTokens, null);
       assert.deepEqual(
         (created.data['adjustments'] as { token: string }[]).map((a) => a.token),
         ['mutedForeground'],
@@ -144,6 +147,17 @@ test('extracting a homepage saves a theme from its colours', { skip: !url }, asy
       assert.equal(theme.tokens.radius, 6);
       assert.deepEqual(contrastFailures(theme.tokens), []);
       assert.ok(theme.sourceNotes.includes('Brand colour from the theme-color meta tag'));
+      // The first reading is kept: a later edit changes `tokens` and leaves `extractedTokens` alone.
+      assert.deepEqual(theme.extractedTokens, theme.tokens);
+      const edited = { ...theme.tokens, radius: 0 };
+      const saved = await call(`/api/company-themes/${String(theme.id)}`, {
+        method: 'PUT',
+        body: { homepageUrl: theme.homepageUrl, tokens: edited },
+      });
+      assert.equal(saved.status, 200);
+      const after = saved.data['companyTheme'] as Theme;
+      assert.equal(after.tokens.radius, 0);
+      assert.equal(after.extractedTokens?.radius, 6);
       const missing = await call('/api/company-themes/extract', {
         method: 'POST',
         body: { homepageUrl: 'https://acme.test/', applicationId: 999_999_999 },
