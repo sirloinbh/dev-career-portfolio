@@ -37,11 +37,16 @@ const health = (body: object, status = 200) =>
     ),
   );
 
-test('opens on Today and shows the server date from /api/health on the Dashboard', async () => {
+test('opens on Home, Today is at /today, and the Dashboard shows the server date from /api/health', async () => {
   health({ today: '2026-10-26' });
   window.history.replaceState(null, '', '/');
   render(<App />);
-  expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+  const nav = screen.getByRole('navigation', { name: 'Main menu' });
+  expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(within(nav).getByRole('link', { name: 'Today' }));
+  expect(window.location.pathname).toBe('/today');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
   expect(await screen.findByText('Nothing due')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Add application' })).toHaveAttribute(
     'href',
@@ -53,14 +58,14 @@ test('opens on Today and shows the server date from /api/health on the Dashboard
   expect(await screen.findByText('Server connected · 2026-10-26')).toBeInTheDocument();
 });
 
-test('the menu starts with Today and ends with Dashboard, Level, Settings', () => {
+test('the menu starts with Home and Today and ends with Dashboard, Level, Settings', () => {
   health({ today: '2026-10-26' });
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
   const labels = within(menu)
     .getAllByRole('link')
     .map((link) => link.textContent);
-  expect(labels[0]).toBe('Today');
+  expect(labels.slice(0, 2)).toEqual(['Home', 'Today']);
   expect(labels.slice(-3)).toEqual(['Dashboard', 'Level', 'Settings']);
 });
 
@@ -84,25 +89,26 @@ test('each page has its own address and is marked in the main menu', async () =>
   );
 });
 
-test('an unknown address falls back to Today', async () => {
+test('an unknown address falls back to Home', async () => {
   health({ today: '2026-10-26' });
   window.history.replaceState(null, '', '/no-such-page');
   render(<App />);
-  expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
   expect(window.location.pathname).toBe('/');
 });
 
 // The sign-in gate only exists on a host under the root domain. jsdom's host is localhost, so these
 // tests stub the location (and the session check at /api/me) the way a deployed page sees them.
-function deployedPage(me: () => Response) {
+function deployedPage(me: () => Response, pathname = '/') {
   const assign = vi.fn();
+  window.history.replaceState(null, '', pathname);
   vi.stubGlobal('location', {
     protocol: 'https:',
     hostname: 'career.daysofme.com',
     host: 'career.daysofme.com',
     origin: 'https://career.daysofme.com',
-    href: 'https://career.daysofme.com/',
-    pathname: '/',
+    href: `https://career.daysofme.com${pathname}`,
+    pathname,
     search: '',
     hash: '',
     assign,
@@ -118,6 +124,7 @@ function deployedPage(me: () => Response) {
       if (path === '/api/dashboard')
         return Promise.resolve(new Response(JSON.stringify(emptySummary)));
       if (path === '/api/applications') return Promise.resolve(json({ applications: [] }));
+      if (path === '/api/home') return Promise.resolve(json(publicHome));
       throw new Error(`Unexpected request to ${path}`);
     }),
   );
@@ -126,14 +133,40 @@ function deployedPage(me: () => Response) {
 
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
 
-test('a signed-out visitor sees the checking state, then is sent to sign-in', async () => {
+const publicHome = {
+  headline: 'Full-stack engineer',
+  introduction: 'I build **whole** products.',
+  resume: '# Resume Owner\n\n## Career\n\n- Company A',
+  updatedAt: '2026-12-16T00:00:00.000Z',
+};
+
+test('#452: a signed-out visitor at / sees the public Home page with a sign-in link, not the app', async () => {
   const assign = deployedPage(() => json({ error: 'unauthorized' }, 401));
+  render(<App />);
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Full-stack engineer' }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'Introduction' })).toBeInTheDocument();
+  expect(screen.getByText('whole')).toContainHTML('strong');
+  expect(screen.getByRole('heading', { level: 2, name: 'Resume' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 3, name: 'Resume Owner' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    `https://auth.daysofme.com/sign-in?returnTo=${encodeURIComponent('https://career.daysofme.com/')}`,
+  );
+  expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+  expect(assign).not.toHaveBeenCalled();
+});
+
+test('a signed-out visitor on any other page sees the checking state, then is sent to sign-in', async () => {
+  const assign = deployedPage(() => json({ error: 'unauthorized' }, 401), '/careers');
   render(<App />);
   expect(screen.getByText('Checking your sign-in…')).toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
   await vi.waitFor(() =>
     expect(assign).toHaveBeenCalledWith(
-      `https://auth.daysofme.com/sign-in?returnTo=${encodeURIComponent('https://career.daysofme.com/')}`,
+      `https://auth.daysofme.com/sign-in?returnTo=${encodeURIComponent('https://career.daysofme.com/careers')}`,
     ),
   );
   expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
@@ -142,7 +175,12 @@ test('a signed-out visitor sees the checking state, then is sent to sign-in', as
 test('a signed-in visitor gets the app with the account name and a sign-out link', async () => {
   deployedPage(() => json({ user: { id: 'u1', email: 'me@example.com', name: 'Demo Person' } }));
   render(<App />);
-  expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+  // #452: the owner at / gets Home inside the app, with an Edit button.
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Full-stack engineer' }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/home/edit');
   expect(screen.getByText('Demo Person')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute(
     'href',
@@ -151,10 +189,19 @@ test('a signed-in visitor gets the app with the account name and a sign-out link
 });
 
 test('a failed session check shows a retry instead of the app', async () => {
-  deployedPage(() => json({ error: 'down' }, 500));
+  deployedPage(() => json({ error: 'down' }, 500), '/careers');
   render(<App />);
   expect(await findLive('alert')).toHaveTextContent('Could not check your sign-in.');
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
+});
+
+test('#452: a failed session check at / still shows the public Home page', async () => {
+  deployedPage(() => json({ error: 'down' }, 500));
+  render(<App />);
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Full-stack engineer' }),
+  ).toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
 });
 
@@ -179,7 +226,7 @@ const emptyLists = () =>
     ),
   );
 
-test('the menu has one Profile item instead of the five profile items, and Today stays first', () => {
+test('the menu has one Profile item instead of the five profile items, after Home and Today', () => {
   emptyLists();
   window.history.replaceState(null, '', '/');
   render(<App />);
@@ -187,8 +234,7 @@ test('the menu has one Profile item instead of the five profile items, and Today
   const labels = within(menu)
     .getAllByRole('link')
     .map((link) => link.textContent);
-  expect(labels[0]).toBe('Today');
-  expect(labels[1]).toBe('Profile');
+  expect(labels.slice(0, 3)).toEqual(['Home', 'Today', 'Profile']);
   for (const gone of ['Education', 'Career', 'Projects', 'Skills', 'Certifications']) {
     expect(labels).not.toContain(gone);
   }
@@ -254,14 +300,14 @@ test('the phone bottom bar has four tabs and a More sheet with the other pages (
     within(bar)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Today', 'Profile', 'Letters', 'Resume']);
+  ).toEqual(['Home', 'Today', 'Profile', 'Letters']);
   fireEvent.click(within(bar).getByRole('button', { name: 'More' }));
   const more = await screen.findByRole('navigation', { name: 'More pages' });
   expect(
     within(more)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Timeline', 'Share', 'Branding', 'Dashboard', 'Level', 'Settings']);
+  ).toEqual(['Timeline', 'Resume', 'Share', 'Branding', 'Dashboard', 'Level', 'Settings']);
   fireEvent.click(within(more).getByRole('link', { name: 'Settings' }));
   expect(window.location.pathname).toBe('/settings');
 });
