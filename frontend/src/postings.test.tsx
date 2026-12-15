@@ -184,6 +184,20 @@ test('a wide screen shows a table with the company and position columns and the 
   expect(must(row)).toHaveTextContent('5,000-7,000');
 });
 
+test('the postings screen links to the spreadsheet import and the search notes', async () => {
+  serve(rows, false);
+  open();
+  await screen.findByRole('heading', { level: 1, name: 'Postings' });
+  expect(screen.getByRole('link', { name: 'Import spreadsheet' })).toHaveAttribute(
+    'href',
+    '/job-posting-import',
+  );
+  expect(screen.getByRole('link', { name: 'Search notes' })).toHaveAttribute(
+    'href',
+    '/search-notes',
+  );
+});
+
 test('Add posting saves a Considering application and returns to the postings', async () => {
   const calls = serve([], false);
   open();

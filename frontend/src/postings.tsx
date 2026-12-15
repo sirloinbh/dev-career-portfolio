@@ -252,7 +252,10 @@ function Postings({
   );
 }
 
-export function PostingList({ paths }: { paths: PostingPaths }) {
+/** Where the other posting screens live: the spreadsheet import (#445) and the search notes (#442). */
+type PostingLinks = { importTo: string; notesTo: string };
+
+export function PostingList({ paths, links }: { paths: PostingPaths; links: PostingLinks }) {
   return (
     <ItemListPage<Application>
       list={postingList}
@@ -269,6 +272,16 @@ export function PostingList({ paths }: { paths: PostingPaths }) {
       deleteNoun="posting"
       deleteName={(row) => row.companyName}
       removeRow={(row) => applicationApi.remove(row.id)}
+      extraActions={
+        <>
+          <Button asChild variant="outline">
+            <Link to={links.importTo}>Import spreadsheet</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to={links.notesTo}>Search notes</Link>
+          </Button>
+        </>
+      }
       renderRows={(rows, onDelete) => <Postings rows={rows} paths={paths} onDelete={onDelete} />}
     />
   );

@@ -346,7 +346,15 @@ function PrivateApp() {
                 path={pages.applications}
                 element={<ApplicationList paths={applicationPaths} />}
               />
-              <Route path={pages.postings} element={<PostingList paths={postingPaths} />} />
+              <Route
+                path={pages.postings}
+                element={
+                  <PostingList
+                    paths={postingPaths}
+                    links={{ importTo: pages.jobPostingImport, notesTo: pages.searchNotes }}
+                  />
+                }
+              />
               <Route
                 path={pages.newPosting}
                 element={<NewApplication paths={postingPaths} posting />}
