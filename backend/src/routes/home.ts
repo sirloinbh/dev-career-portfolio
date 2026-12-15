@@ -8,7 +8,7 @@ import { objectBodyError } from './shared.js';
 // is the first menu, and `/` shows it to visitors who are not signed in (docs/decisions/0002-public-home-page.md).
 // The three texts live in app_settings under the keys below, so the data export already carries them.
 
-export const homeKeys = {
+const homeKeys = {
   headline: 'home.headline',
   introduction: 'home.introduction',
   resume: 'home.resume',
@@ -16,7 +16,7 @@ export const homeKeys = {
 type HomeField = keyof typeof homeKeys;
 const homeFields = Object.keys(homeKeys) as HomeField[];
 
-export const homeLimits: Record<HomeField, number> = {
+const homeLimits: Record<HomeField, number> = {
   headline: 200,
   introduction: 5000,
   resume: 50000,

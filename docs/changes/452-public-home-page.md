@@ -80,3 +80,7 @@ Verification: `eslint` and Prettier on the changed files, `npm run typecheck`, f
 ### Commit "test: clean up before closing the pool in the Home integration test (#452)"
 
 CI (Linux, with `career_test`) failed the new `home.integration.test.ts` with "Cannot use a pool after calling end on the pool": the test registered `pool.end()` as an after hook before the hook that deleted its rows, and after hooks run in the order they are added. Now one hook deletes the rows and then closes the pool. The test itself had passed its checks; only the clean-up failed. Locally: `eslint`, Prettier, `npm run typecheck` pass; the test is skipped without a test database, so CI is the check.
+
+### Commit "chore: keep the home keys and limits private to their module (#452)"
+
+CI `verify` failed only at `npm run knip`: `homeKeys` and `homeLimits` in `backend/src/routes/home.ts` were exported but used only inside that file. They are module constants now. Locally: `npm run knip` reports no unused exports, `npm run typecheck` passes. All tests had passed in that CI run (backend and frontend `fail 0`, e2e pass).
