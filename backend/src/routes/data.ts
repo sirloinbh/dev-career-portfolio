@@ -42,6 +42,8 @@ export const dataTables = [
   { name: 'search_note_follow_ups', order: 'id', identity: true },
   // Company themes (#464); after applications, which a theme may point at.
   { name: 'company_themes', order: 'id', identity: true },
+  // Posting requirements per application (#459), after applications.
+  { name: 'application_tailoring', order: 'id', identity: true },
 ] as const;
 
 // bytea columns. to_jsonb would write them as "\\x..." hex; the file carries base64 instead, which is the common
@@ -78,6 +80,7 @@ const tablesAddedLater: readonly string[] = [
   'search_notes',
   'search_note_follow_ups',
   'company_themes',
+  'application_tailoring',
 ];
 
 const tableShape = Object.fromEntries(
