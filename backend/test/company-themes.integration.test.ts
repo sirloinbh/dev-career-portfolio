@@ -168,3 +168,37 @@ test('extracting a homepage saves a theme from its colours', { skip: !url }, asy
     { webPage: { deps } },
   );
 });
+
+test('extracting reads colours from inline style blocks (#483)', { skip: !url }, async (t) => {
+  const pool = new Pool({ connectionString: url });
+  t.after(() => pool.end());
+  await pool.query('DELETE FROM company_themes');
+  const html =
+    '<html><head><style>body{background:#fff;color:#1a1a1a} .btn{border-radius:6px;background:#0a66ff}</style></head><body>Acme</body></html>';
+  const deps: WebPageDeps = {
+    resolve: () => Promise.resolve(['93.184.216.34']),
+    request: () =>
+      Promise.resolve({
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+        body: (async function* () {
+          yield new TextEncoder().encode(html);
+        })(),
+        destroy: () => undefined,
+      }),
+  };
+  await withApi(
+    pool,
+    async (call) => {
+      const done = await call('/api/company-themes/extract', {
+        method: 'POST',
+        body: { homepageUrl: 'https://inline.test/' },
+      });
+      assert.equal(done.status, 200);
+      const theme = done.data['companyTheme'] as Theme;
+      assert.equal(theme.tokens.light.primary, '#0a66ff');
+      assert.equal(theme.tokens.radius, 6);
+    },
+    { webPage: { deps } },
+  );
+});
