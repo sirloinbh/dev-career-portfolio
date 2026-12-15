@@ -7,11 +7,11 @@ import net from 'node:net';
 // to a job posting or a company homepage; fetching an arbitrary URL from the server can reach internal addresses
 // (SSRF), so every step is checked here: the scheme, the resolved addresses, every redirect, the size and the time.
 
-export const MAX_REDIRECTS = 5;
-export const MAX_HTML_BYTES = 2 * 1024 * 1024;
-export const MAX_CSS_BYTES = 1024 * 1024;
-export const MAX_STYLESHEETS = 10;
-export const TIMEOUT_MS = 10_000;
+const MAX_REDIRECTS = 5;
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
+const MAX_CSS_BYTES = 1024 * 1024;
+const MAX_STYLESHEETS = 10;
+const TIMEOUT_MS = 10_000;
 
 export type WebPageErrorCode =
   | 'invalid_url'
@@ -402,7 +402,7 @@ function attribute(tag: string, name: string): string | undefined {
   return value === undefined ? undefined : decodeEntities(value);
 }
 
-export function themeColor(html: string): string | undefined {
+function themeColor(html: string): string | undefined {
   for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
     if (attribute(tag, 'name')?.toLowerCase() === 'theme-color') {
       const content = attribute(tag, 'content')?.trim();
@@ -412,7 +412,7 @@ export function themeColor(html: string): string | undefined {
   return undefined;
 }
 
-export function stylesheetUrls(html: string, base: URL): URL[] {
+function stylesheetUrls(html: string, base: URL): URL[] {
   const found: URL[] = [];
   for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
     const rel = attribute(tag, 'rel')?.toLowerCase().split(/\s+/) ?? [];

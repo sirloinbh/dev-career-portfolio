@@ -26,7 +26,10 @@ export const webPageReadResponse = z.object({
   text: z.string(),
   needsPastedText: z.boolean(),
   themeColor: z.string().optional(),
-  stylesheets: z.array(z.object({ url: z.string(), css: z.string() })).optional(),
+  stylesheets: z
+    .array(z.object({ url: z.string(), css: z.string() }))
+    .max(10)
+    .optional(),
 });
 
 const STATUS: Record<WebPageErrorCode, number> = {

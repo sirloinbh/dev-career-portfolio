@@ -7719,6 +7719,7 @@
             "type": "string"
           },
           "stylesheets": {
+            "maxItems": 10,
             "type": "array",
             "items": {
               "type": "object",
