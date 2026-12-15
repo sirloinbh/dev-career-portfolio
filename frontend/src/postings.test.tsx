@@ -14,6 +14,7 @@ import {
   salaryText,
   tabOf,
 } from './posting-data';
+import { applyFilters, emptyFilters, filtersFromParams, filtersToParams } from './posting-filters';
 import { must } from './test/must';
 import { parseRequest, unexpectedRequest } from './test/route';
 
@@ -347,4 +348,109 @@ test('closing soon rows are marked, closed ones are marked and go last (#443)', 
   expect(
     within(screen.getByRole('listitem', { name: '상시회사' })).queryByText('Closing soon'),
   ).toBeNull();
+});
+
+// Made-up postings for the filters.
+const pool: Application[] = [
+  posting(1, 'A', {
+    fit: 'high',
+    watch: 'interest',
+    companySize: 'large',
+    source: 'wanted',
+    testStatus: 'none',
+    technologies: ['Vue', 'TypeScript'],
+    location: '서울 강남',
+    minYears: 2,
+    maxYears: 4,
+    salaryMax: 7000,
+  }),
+  posting(2, 'B', {
+    fit: 'medium',
+    companySize: 'small',
+    source: 'jobkorea',
+    testStatus: 'has_test',
+    technologies: ['React'],
+    location: '경기 성남시 판교',
+    minYears: 5,
+    salaryMin: 4000,
+    salaryMax: 4500,
+  }),
+  posting(3, 'C', { deadline: '2026-12-10' }),
+  posting(4, 'D', { location: 'Busan', minYears: 0, maxYears: 1, technologies: ['vue'] }),
+];
+const names = (filters: Partial<typeof emptyFilters>) =>
+  applyFilters(pool, { ...emptyFilters, ...filters }, '2026-12-16', '10:00').map(
+    (row) => row.companyName,
+  );
+
+test('each posting filter narrows the list as the notes sheet does (#444)', () => {
+  expect(names({})).toEqual(['A', 'B', 'C', 'D']);
+  expect(names({ fit: 'high' })).toEqual(['A']);
+  expect(names({ watch: 'interest' })).toEqual(['A']);
+  expect(names({ size: 'small' })).toEqual(['B']);
+  // Rows without a size count as unknown.
+  expect(names({ size: 'unknown' })).toEqual(['C', 'D']);
+  expect(names({ source: 'jobkorea' })).toEqual(['B']);
+  expect(names({ test: 'none' })).toEqual(['A']);
+  expect(names({ test: 'unknown' })).toEqual(['C', 'D']);
+  // A technology matches whatever its case.
+  expect(names({ tech: 'Vue' })).toEqual(['A', 'D']);
+  expect(names({ region: 'seoul' })).toEqual(['A']);
+  expect(names({ region: 'gyeonggi' })).toEqual(['B']);
+  // Experience: the years must be inside the posting's range; a posting that gives none is kept.
+  expect(names({ years: '3' })).toEqual(['A', 'C']);
+  expect(names({ years: '5' })).toEqual(['B', 'C']);
+  // Salary: the top end must reach the figure; a posting without a figure is kept.
+  expect(names({ salary: '5000' })).toEqual(['A', 'C', 'D']);
+  // Closed postings (C closed on 12-10) can be hidden.
+  expect(names({ hideClosed: true })).toEqual(['A', 'B', 'D']);
+});
+
+test('filters combine, and make a URL that reads back the same (#444)', () => {
+  expect(names({ tech: 'vue', region: 'seoul', years: '3', salary: '5000' })).toEqual(['A']);
+  expect(names({ tech: 'vue', region: 'gyeonggi' })).toEqual([]);
+  const filters = {
+    ...emptyFilters,
+    fit: 'high',
+    tech: 'Vue',
+    years: '3',
+    salary: '5000',
+    hideClosed: true,
+  };
+  const url = filtersToParams(filters, new URLSearchParams('tab=large&q=x'));
+  expect(url.get('tab')).toBe('large');
+  expect(url.get('q')).toBe('x');
+  expect(filtersFromParams(url)).toEqual(filters);
+  // Empty values leave no parameter, and an unknown value is ignored.
+  expect(filtersToParams(emptyFilters, url).toString()).toBe('tab=large&q=x');
+  expect(filtersFromParams(new URLSearchParams('fit=great&years=abc&region=mars')).fit).toBe('');
+});
+
+test('the filters on the screen narrow the rows and live in the URL (#444)', async () => {
+  serve(pool, false);
+  open('/postings?tech=Vue');
+  const list = await screen.findByRole('list', { name: 'Job postings' });
+  expect(
+    within(list)
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent),
+  ).toEqual(['A', 'D']);
+  expect(screen.getByLabelText('Technology')).toHaveValue('Vue');
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText('Region'), 'Seoul');
+  expect(window.location.search).toContain('region=seoul');
+  expect(window.location.search).toContain('tech=Vue');
+  expect(
+    within(await screen.findByRole('list', { name: 'Job postings' }))
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent),
+  ).toEqual(['A']);
+  // The tab counts follow the filters.
+  expect(screen.getByRole('radio', { name: 'All 1' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(window.location.search).toBe('');
+  await user.type(screen.getByLabelText('Accepts years of experience'), '5');
+  expect(window.location.search).toBe('?years=5');
+  await user.click(screen.getByRole('checkbox', { name: 'Hide closed' }));
+  expect(window.location.search).toContain('hideClosed=1');
 });
