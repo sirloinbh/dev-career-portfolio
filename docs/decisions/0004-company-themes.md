@@ -1,6 +1,6 @@
 # Decision: company themes derived from a homepage (#463)
 
-Status: proposed on 2026-12-16 for epic #457. The one open choice (where a theme applies) is marked below and goes to the user through the coordinator. Everything else is a rule for the owner's own portfolio and needs no user choice.
+Status: chosen by the user on 2026-12-16 (relayed by the coordinator).
 
 ## Context
 
@@ -22,7 +22,7 @@ Only values that are facts about a style, never content:
 Rules:
 
 - The extractor reads the CSS and meta tags of the one page the owner names (through the web page reader of #458, which already limits hosts and size). It stores only the derived tokens and the source URL, not the page.
-- A font name is used only when it is freely licensed and served by Google Fonts (checked against a fixed allow-list kept in `backend/src/theme-tokens.ts`). Any other name falls back to the closest system stack (`sans-serif`, `serif` or `monospace` by the original family's generic keyword, else the app's Pretendard stack). A font is loaded from Google Fonts only on the themed page, and only the one family.
+- A font name is used only when it is freely licensed and served by Google Fonts (checked against a fixed allow-list kept in `backend/src/theme-tokens.ts`). Any other name is replaced by the closest allow-listed font by generic class and weight, and if none fits by the system stack (`sans-serif`, `serif` or `monospace` by the original family's generic keyword, else the app's Pretendard stack). A font is loaded from Google Fonts only on the themed page, and only the one family.
 - No value is copied as raw CSS. Each candidate is parsed into a typed value (colour as OKLCH, radius in 0 to 24 px, density from a fixed list) and anything that does not parse is dropped. This keeps the stored theme from carrying script or `url(...)`.
 
 ## Token mapping
@@ -67,15 +67,9 @@ The check runs on both the light and the dark set. A failing pair is repaired au
 - Portals (dialogs, popovers) render outside the wrapper and keep the normal look; the themed page uses none.
 - The values written into `style` come only from the typed, validated theme, so no stored string reaches the page unparsed.
 
-## Open choice for the user
+## Where a theme applies (user, 2026-12-16)
 
-**Where does a theme apply?**
-
-- **A (recommended):** only on a company-specific share link page. The Home page and the signed-in app keep the normal black-and-white theme. A themed page is the thing sent to that company, and the owner's own pages stay stable.
-- B: also as a preview toggle inside the app. More surface for little gain.
-- C: as the app's own theme. Rejected: it changes the design system's one-theme rule (ADR-0008 in project-standards).
-
-Until the user answers, #465 (editor and preview) and #466 (share link) are written for A. #464 (extraction) does not depend on the answer.
+Only on a company-specific share link page. The public Home page and the signed-in app keep the normal black-and-white theme. A theme takes tokens only (colours, fonts, radius, spacing): no logos, images, text or layout. A paid font becomes the closest freely licensed one.
 
 ## Consequences
 

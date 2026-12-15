@@ -12,9 +12,9 @@ Settle the brand, licence and contrast rules before any extraction code is writt
 | ---- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Docs | `docs/decisions/0004-company-themes.md` | Allowed and forbidden values, token mapping and fixed tokens, WCAG AA contrast method with automatic repair, scoped-CSS-variable application |
 
-## Open choice
+## Decision
 
-Where a theme applies (recommendation A: only on a company-specific share link page) is pending the user, relayed by the coordinator.
+Where a theme applies: only on a company-specific share link page (user decision, 2026-12-16).
 
 ## Verification
 
