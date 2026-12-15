@@ -534,7 +534,7 @@
         }
       },
       "put": {
-        "summary": "Replace a job application",
+        "summary": "Replace a job application; the posting fields a body leaves out keep their stored values",
         "parameters": [
           {
             "name": "id",
@@ -582,6 +582,16 @@
           },
           "404": {
             "description": "No target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -2668,7 +2678,7 @@
         }
       },
       "post": {
-        "summary": "Add a job application",
+        "summary": "Add a job application, or a posting being considered (status considering); a posting link already stored answers 409",
         "requestBody": {
           "required": true,
           "content": {
@@ -2695,6 +2705,16 @@
           },
           "401": {
             "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -5641,6 +5661,7 @@
           "status": {
             "type": "string",
             "enum": [
+              "considering",
               "drafting",
               "submitted",
               "document_passed",
@@ -5661,6 +5682,203 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "companyGroup": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "companySize": {
+            "type": "string",
+            "enum": [
+              "large",
+              "mid_sized",
+              "small",
+              "unknown"
+            ]
+          },
+          "companyKind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interest",
+                  "similar"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "medium",
+                  "low_to_medium",
+                  "entry_level",
+                  "unverified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deadlineKind": {
+            "type": "string",
+            "enum": [
+              "date",
+              "rolling",
+              "check_posting"
+            ]
+          },
+          "deadlineTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selectionProcess": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "testStatus": {
+            "type": "string",
+            "enum": [
+              "none",
+              "has_test",
+              "unknown"
+            ]
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minYears": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxYears": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "duties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "technologies": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            }
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salaryMin": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "salaryMax": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "salaryTag": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "wanted",
+              "jobkorea",
+              "company_site",
+              "headhunter",
+              "other"
             ]
           }
         },

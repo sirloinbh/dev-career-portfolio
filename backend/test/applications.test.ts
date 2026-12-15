@@ -35,9 +35,9 @@ test('a blank, missing or too long company name is refused in English', async ()
   );
 });
 
-test('the status must be one of the eight hiring stages', async () => {
+test('the status must be one of the nine hiring stages', async () => {
   const message =
-    'Application status must be one of drafting, submitted, document_passed, first_interview, second_interview, offer, rejected, withdrawn';
+    'Application status must be one of considering, drafting, submitted, document_passed, first_interview, second_interview, offer, rejected, withdrawn';
   for (const status of ['passed', 'Drafting', 'closed', '', undefined]) {
     await expectRefused({ ...valid, status }, message);
   }
@@ -182,4 +182,42 @@ test('the status history needs a valid application id', async () => {
     assert.equal(status, 400);
     assert.equal(data['error'], 'Invalid application ID');
   });
+});
+
+test('the posting fields follow their pick lists and number ranges (#440)', async () => {
+  await expectRefused(
+    { ...valid, fit: 'great' },
+    'Fit must be one of high, medium, low_to_medium, entry_level, unverified',
+  );
+  await expectRefused(
+    { ...valid, source: 'blog' },
+    'Source must be one of wanted, jobkorea, company_site, headhunter, other',
+  );
+  await expectRefused(
+    { ...valid, minYears: 1.5 },
+    'Minimum years must be a whole number from 0 to 60',
+  );
+  await expectRefused(
+    { ...valid, minYears: 5, maxYears: 3 },
+    'Maximum years cannot be less than the minimum years',
+  );
+  await expectRefused(
+    { ...valid, salaryMin: 6000, salaryMax: 5000 },
+    'Maximum salary cannot be less than the minimum salary',
+  );
+});
+
+test('the deadline kind and time rules (#440)', async () => {
+  await expectRefused(
+    { ...valid, deadlineKind: 'rolling', deadline: '2026-12-20' },
+    'A rolling or check-posting deadline cannot have a date or time',
+  );
+  await expectRefused(
+    { ...valid, deadline: null, deadlineTime: '10:00' },
+    'Deadline time needs a deadline date',
+  );
+  await expectRefused(
+    { ...valid, deadline: '2026-12-20', deadlineTime: '24:00' },
+    'Deadline time must be a time in HH:MM format',
+  );
 });

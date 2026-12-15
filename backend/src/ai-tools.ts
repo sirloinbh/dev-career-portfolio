@@ -4,7 +4,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import {
-  applicationInput,
+  applicationFields,
   findApplicationByPosting,
   insertApplication,
 } from './routes/applications.js';
@@ -27,7 +27,13 @@ export const tools = [
     name: 'create_application',
     description:
       'Add a job application as a draft: company name, position, job posting link and deadline (YYYY-MM-DD) and notes. If an application with the same posting link exists, nothing is added and that application is returned with duplicate true.',
-    input: applicationInput.omit({ status: true }),
+    input: applicationFields.pick({
+      companyName: true,
+      position: true,
+      postingUrl: true,
+      deadline: true,
+      memo: true,
+    }),
     access: 'write',
     action: 'create',
     entity: 'application',

@@ -56,7 +56,13 @@ export const watchKinds = ['interest', 'similar'] as const;
 export const fitLevels = ['high', 'medium', 'low_to_medium', 'entry_level', 'unverified'] as const;
 export const deadlineKinds = ['date', 'rolling', 'check_posting'] as const;
 export const testStatuses = ['none', 'has_test', 'unknown'] as const;
-export const postingSources = ['wanted', 'jobkorea', 'company_site', 'headhunter', 'other'] as const;
+export const postingSources = [
+  'wanted',
+  'jobkorea',
+  'company_site',
+  'headhunter',
+  'other',
+] as const;
 
 // Trimmed, blank entries dropped, a repeated name (any case) kept once in its first spelling.
 const technologyList = z
@@ -132,7 +138,8 @@ const postingColumns: Record<keyof typeof postingFields, string> = {
   source: 'source',
 };
 
-export const applicationInput = z.object(
+/** The fields without the cross-field rules, so a caller can pick some of them (`pick` and `omit` refuse refinements). */
+export const applicationFields = z.object(
   {
     companyName: requiredText('Company name', 100),
     position: optionalText('Position', 100),
@@ -146,7 +153,9 @@ export const applicationInput = z.object(
     ...postingFields,
   },
   objectBodyError,
-).superRefine((input, ctx) => {
+);
+
+export const applicationInput = applicationFields.superRefine((input, ctx) => {
   if (input.minYears != null && input.maxYears != null && input.minYears > input.maxYears) {
     ctx.addIssue({
       code: 'custom',
@@ -181,7 +190,7 @@ export const applicationInput = z.object(
 
 type ApplicationRow = { id: number } & Record<string, unknown>;
 
-const postingSelect = (Object.entries(postingColumns) as [string, string][])
+const postingSelect = Object.entries(postingColumns)
   .map(([key, column]) =>
     key === 'deadlineTime'
       ? `to_char(deadline_time, 'HH24:MI') AS "deadlineTime"`
@@ -196,7 +205,7 @@ const columns = `id, company_name AS "companyName", position,
 
 /** The posting fields the body carried, as columns and values; a field the body left out is not touched. */
 function providedPostingFields(input: Record<string, unknown>) {
-  return (Object.entries(postingColumns) as [string, string][]).flatMap(([key, column]) =>
+  return Object.entries(postingColumns).flatMap(([key, column]) =>
     input[key] === undefined ? [] : [{ column, value: input[key] }],
   );
 }
@@ -228,7 +237,11 @@ const notFoundError = () => new HttpError(404, 'Application not found');
 /** Adds an application and the first row of its status history, in the caller's transaction. */
 export async function insertApplication(
   client: Pick<PoolClient, 'query'>,
-  input: z.output<typeof applicationInput>,
+  input: Partial<z.output<typeof applicationInput>> &
+    Pick<
+      z.output<typeof applicationInput>,
+      'companyName' | 'position' | 'postingUrl' | 'deadline' | 'status' | 'memo'
+    >,
 ) {
   const extra = providedPostingFields(input);
   const names = ['company_name', 'position', 'posting_url', 'deadline', 'status', 'memo'].concat(

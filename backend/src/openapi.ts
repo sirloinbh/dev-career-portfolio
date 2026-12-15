@@ -153,14 +153,16 @@ export const operations: Record<string, Operation> = {
   },
   'GET /api/applications/:id': { summary: 'Read one application', status: [200, 400, 404] },
   'POST /api/applications': {
-    summary: 'Add a job application',
+    summary:
+      'Add a job application, or a posting being considered (status considering); a posting link already stored answers 409',
     body: ['Application', applicationInput],
-    status: [201, 400],
+    status: [201, 400, 409],
   },
   'PUT /api/applications/:id': {
-    summary: 'Replace a job application',
+    summary:
+      'Replace a job application; the posting fields a body leaves out keep their stored values',
     body: ['Application', applicationInput],
-    status: [200, 400, 404],
+    status: [200, 400, 404, 409],
   },
   'DELETE /api/applications/:id': { summary: 'Delete a job application', status: [204, 400, 404] },
 

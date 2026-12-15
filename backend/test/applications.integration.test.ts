@@ -8,6 +8,30 @@ import { must } from './must.js';
 
 const url = testDatabaseUrl();
 
+// The posting columns of #440 as an application that never set them answers.
+const postingDefaults = {
+  companyGroup: null,
+  companySize: 'unknown',
+  companyKind: null,
+  watch: null,
+  fit: null,
+  deadlineKind: 'date',
+  deadlineTime: null,
+  selectionProcess: null,
+  testStatus: 'unknown',
+  experience: null,
+  minYears: null,
+  maxYears: null,
+  duties: null,
+  technologies: [],
+  location: null,
+  salary: null,
+  salaryMin: null,
+  salaryMax: null,
+  salaryTag: null,
+  source: 'other',
+};
+
 // A fixed service date, so the past-deadline split does not move with the real clock.
 const today = '2026-11-16';
 
@@ -56,6 +80,7 @@ test(
           deadline: null,
           status: 'drafting',
           memo: null,
+          ...postingDefaults,
         });
         const stored = await pool.query<{ deadline: unknown }>(
           'SELECT deadline FROM applications WHERE id = $1',
@@ -187,6 +212,7 @@ test(
           deadline: null,
           status: 'rejected',
           memo: '최종 결과 대기',
+          ...postingDefaults,
         });
 
         // An update can move a deadline to another date.
@@ -387,5 +413,111 @@ test(
       client.release();
       await pool.end();
     }
+  },
+);
+
+test(
+  'posting fields are stored, kept by a save without them, and the posting link is unique (#440)',
+  { skip: !url },
+  async (t) => {
+    await lockApplications(t);
+    const pool = new Pool({ connectionString: url });
+    t.after(() => pool.end());
+    await pool.query('DELETE FROM applications');
+
+    await withApi(
+      pool,
+      async (call) => {
+        const created = await call('/api/applications', {
+          method: 'POST',
+          body: {
+            companyName: '예시기업',
+            position: '프론트엔드',
+            postingUrl: 'https://jobs.example.com/1',
+            deadline: '2026-12-20',
+            deadlineTime: '18:30',
+            status: 'considering',
+            fit: 'high',
+            companySize: 'large',
+            technologies: [' React ', 'react', '', 'TypeScript'],
+            minYears: 3,
+            maxYears: 7,
+            salaryMin: 5000,
+            salaryMax: 7000,
+          },
+        });
+        assert.equal(created.status, 201, JSON.stringify(created.data));
+        const row = created.data['application'] as Record<string, unknown> & { id: number };
+        assert.equal(row['status'], 'considering');
+        assert.equal(row['deadlineTime'], '18:30');
+        assert.deepEqual(row['technologies'], ['React', 'TypeScript']);
+        assert.equal(row['fit'], 'high');
+
+        // The application form sends only the base fields: the posting fields stay.
+        const saved = await call(`/api/applications/${String(row.id)}`, {
+          method: 'PUT',
+          body: {
+            companyName: '예시기업',
+            position: '프론트엔드',
+            postingUrl: 'https://jobs.example.com/1',
+            deadline: '2026-12-20',
+            status: 'drafting',
+          },
+        });
+        assert.equal(saved.status, 200, JSON.stringify(saved.data));
+        const after = saved.data['application'] as Record<string, unknown>;
+        assert.equal(after['status'], 'drafting');
+        assert.equal(after['fit'], 'high');
+        assert.equal(after['deadlineTime'], '18:30');
+        assert.equal(after['salaryMax'], 7000);
+
+        // null clears one; a rolling posting cannot keep a date.
+        const cleared = await call(`/api/applications/${String(row.id)}`, {
+          method: 'PUT',
+          body: {
+            companyName: '예시기업',
+            postingUrl: 'https://jobs.example.com/1',
+            deadline: null,
+            deadlineTime: null,
+            deadlineKind: 'rolling',
+            status: 'drafting',
+            fit: null,
+          },
+        });
+        assert.equal(cleared.status, 200, JSON.stringify(cleared.data));
+        assert.equal((cleared.data['application'] as Record<string, unknown>)['fit'], null);
+        const refused = await call(`/api/applications/${String(row.id)}`, {
+          method: 'PUT',
+          body: { companyName: '예시기업', deadline: '2026-12-21', status: 'drafting' },
+        });
+        assert.equal(refused.status, 400);
+        assert.equal(
+          refused.data['error'],
+          'A rolling or check-posting deadline cannot have a date or time',
+        );
+
+        // The same link on another application answers 409 (the index exists when no old row shares a link).
+        const duplicate = await call('/api/applications', {
+          method: 'POST',
+          body: {
+            companyName: '다른기업',
+            postingUrl: 'https://jobs.example.com/1',
+            status: 'considering',
+          },
+        });
+        assert.equal(duplicate.status, 409);
+        assert.equal(
+          duplicate.data['error'],
+          'An application with this posting link already exists',
+        );
+
+        const history = await call(`/api/applications/${String(row.id)}/status-history`);
+        assert.deepEqual(
+          (history.data['history'] as { status: string }[]).map((item) => item.status),
+          ['considering', 'drafting'],
+        );
+      },
+      { today: () => today },
+    );
   },
 );
