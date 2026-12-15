@@ -12,10 +12,15 @@ import { questionsInput } from './routes/cover-letter-questions.js';
 import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
 import { interviewInput } from './routes/interviews.js';
-import { jobPostingInput } from './routes/job-postings.js';
 import { projectInput } from './routes/projects.js';
 import { resumeDraftInput } from './routes/resume-drafts.js';
 import { searchQuery } from './routes/search.js';
+import {
+  followUpDoneInput,
+  searchNoteInput,
+  searchNoteListResponse,
+  searchNoteResponse,
+} from './routes/search-notes.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
 import { levelOperations } from './standard/level.js';
@@ -141,20 +146,6 @@ export const operations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'DELETE /api/certifications/:id': { summary: 'Delete a certification', status: [204, 400, 404] },
-
-  'GET /api/job-postings': { summary: 'List job postings, newest first', status: [200] },
-  'GET /api/job-postings/:id': { summary: 'Read one job posting', status: [200, 400, 404] },
-  'POST /api/job-postings': {
-    summary: 'Add a job posting; a posting link already stored answers 409',
-    body: ['JobPosting', jobPostingInput],
-    status: [201, 400, 409],
-  },
-  'PUT /api/job-postings/:id': {
-    summary: 'Replace a job posting',
-    body: ['JobPosting', jobPostingInput],
-    status: [200, 400, 404, 409],
-  },
-  'DELETE /api/job-postings/:id': { summary: 'Delete a job posting', status: [204, 400, 404] },
 
   'GET /api/applications': {
     summary: 'List job applications by status and deadline',
@@ -313,6 +304,34 @@ export const operations: Record<string, Operation> = {
       'Public, no sign-in: the items a share link names, read-only. 404 for an unknown, malformed or revoked token',
     status: [200, 404],
     public: true,
+  },
+  'GET /api/search-notes': {
+    summary: 'List the search notes, newest first, each with its follow-ups',
+    response: ['SearchNoteList', searchNoteListResponse],
+    status: [200],
+  },
+  'POST /api/search-notes': {
+    summary: 'Add a search note with its follow-ups',
+    body: ['SearchNote', searchNoteInput],
+    response: ['SearchNoteResult', searchNoteResponse],
+    status: [201, 400],
+  },
+  'PUT /api/search-notes/:id': {
+    summary:
+      'Replace a search note; follow-ups left out are deleted, ones with an id are updated, ones without are added',
+    body: ['SearchNote', searchNoteInput],
+    response: ['SearchNoteResult', searchNoteResponse],
+    status: [200, 400, 404, 409],
+  },
+  'PATCH /api/search-notes/:id/follow-ups/:followUpId': {
+    summary: 'Tick or untick one follow-up of a search note',
+    body: ['SearchNoteFollowUpDone', followUpDoneInput],
+    response: ['SearchNoteResult', searchNoteResponse],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/search-notes/:id': {
+    summary: 'Delete a search note and its follow-ups',
+    status: [204, 400, 404],
   },
   'GET /api/share-links': { summary: 'List the share links (never the tokens)', status: [200] },
   'POST /api/share-links': {

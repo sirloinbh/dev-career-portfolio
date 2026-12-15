@@ -26,7 +26,8 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
     "application_forms": [],
     "resume_drafts": [],
     "branding_links": [],
-    "job_postings": []
+    "search_notes": [],
+    "search_note_follow_ups": []
   }
 }
 ```
@@ -38,9 +39,9 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 - Application forms (#301): the `application_forms` table (uploaded form file, its extracted or pasted text, optional `application_id`) is exported like attachments: `data` is base64 text and must be valid base64 on import. A form's `application_id` stays as it is, so the link survives the round trip.
 - Branding links (#298): `branding_links` is exported like any other table (`platform`, `label`, `url`, `sort_order`).
 - Cert Manager import (#297): `certifications` has a nullable `cert_manager_id` (the key of the Cert Manager record a row was copied from). It is exported like any column, and a file exported before migration 024 (no such column) still imports: the missing column becomes `null` (#419).
+- Search notes (#442): `search_notes` (`note_date`, `title`, `body`) and `search_note_follow_ups` (`search_note_id`, `position`, `text`, `done`) are exported like any other table; the follow-ups come after their notes.
 - Resume drafts (#304): `resume_drafts` holds the saved AI draft of a form, one row per question (`application_form_id`, `position`, `question`, `answer`, `ai_written`, `feedback`). `feedback` (#368) is `useful`, `not_useful` or `null`. It is exported like any other table and comes after `application_forms`; a file exported before migration 028 lacks `feedback` and still imports: the missing column becomes `null` (#419).
 - Dropped columns (#332): an export made before `projects.technologies` was dropped still has that key in its `projects` rows. The import ignores it (it is removed before the column check), so such a file still restores. A newer file never has it.
-- Job postings (#440): `job_postings` is exported like any other table. `technologies` is a list of text, and `deadline_at` is an ISO 8601 moment (the API shows it as a Seoul day and time). It is the one table whose key may be missing from a file: a file exported before migration 030 still imports, and the replace leaves the table empty.
 - Text is UTF-8 JSON, so Korean text survives unchanged.
 
 ## What is not in the file

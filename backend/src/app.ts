@@ -18,10 +18,10 @@ import { registerDashboardRoutes } from './routes/dashboard.js';
 import { importPath, registerDataTransferRoutes } from './routes/data.js';
 import { registerEducationRoutes } from './routes/educations.js';
 import { registerInterviewRoutes } from './routes/interviews.js';
-import { registerJobPostingRoutes } from './routes/job-postings.js';
 import { registerProjectRoutes } from './routes/projects.js';
 import { registerResumeDraftRoutes } from './routes/resume-drafts.js';
 import { registerSearchRoutes } from './routes/search.js';
+import { registerSearchNoteRoutes } from './routes/search-notes.js';
 import { registerPublicShareRoutes, registerShareLinkRoutes } from './routes/share.js';
 import { registerSkillRoutes } from './routes/skills.js';
 import { setInt8Parser } from './standard/db.js';
@@ -81,7 +81,6 @@ export function createApp(
   registerSkillRoutes(app, pool);
   registerSearchRoutes(app, pool);
   registerCertificationRoutes(app, pool, options.certManager);
-  registerJobPostingRoutes(app, pool);
   registerApplicationRoutes(app, pool, today);
   registerCoverLetterQuestionRoutes(app, pool);
   registerInterviewRoutes(app, pool);
@@ -92,6 +91,7 @@ export function createApp(
   registerAiDraftRoutes(app, options.aiService);
   registerShareLinkRoutes(app, pool);
   registerBrandingLinkRoutes(app, pool);
+  registerSearchNoteRoutes(app, pool);
   registerDashboardRoutes(app, pool, today);
   registerDataTransferRoutes(app, pool);
   // #343: the Level menu (central module, project-standards#1268).
