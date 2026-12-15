@@ -11,6 +11,7 @@ import { certificationInput } from './routes/certifications.js';
 import { questionsInput } from './routes/cover-letter-questions.js';
 import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
+import { homeInput, homeResponse } from './routes/home.js';
 import { interviewInput } from './routes/interviews.js';
 import { projectInput } from './routes/projects.js';
 import { resumeDraftInput } from './routes/resume-drafts.js';
@@ -304,6 +305,19 @@ export const operations: Record<string, Operation> = {
       'Public, no sign-in: the items a share link names, read-only. 404 for an unknown, malformed or revoked token',
     status: [200, 404],
     public: true,
+  },
+  'GET /api/home': {
+    summary:
+      'Public, no sign-in: the Home page texts (one-line introduction, introduction, resume) in Markdown',
+    status: [200],
+    public: true,
+    response: ['Home', homeResponse],
+  },
+  'PUT /api/home': {
+    summary: 'Replace the Home page texts; a blank text clears it',
+    body: ['HomeInput', homeInput],
+    status: [200, 400],
+    response: ['Home', homeResponse],
   },
   'GET /api/search-notes': {
     summary: 'List the search notes, newest first, each with its follow-ups',

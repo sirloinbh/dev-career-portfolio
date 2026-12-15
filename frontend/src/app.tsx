@@ -1,3 +1,4 @@
+import { signInUrl } from '@sirloinbh/auth-client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   CalendarCheck,
@@ -10,9 +11,10 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, generatePath, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, generatePath, Navigate, Route, Routes, useLocation } from 'react-router';
 
 import type { ApplicationPaths } from './application-data';
+import { authOrigin } from './auth-origin';
 import { BottomNav } from './bottom-nav';
 import type { CareerPaths } from './career-data';
 import type { CertificationPaths } from './certification-data';
@@ -22,7 +24,9 @@ import { Toaster } from './components/ui/sonner';
 import { type DashboardPaths } from './dashboard';
 import type { EducationPaths } from './education-data';
 import type { Health } from './health';
-import { DashboardIcon, SettingsIcon } from './lib/icons';
+import { EditHome, HomeScreen, PublicHomePage } from './home';
+import { ROOT_DOMAIN } from './lib/auth-config';
+import { DashboardIcon, HomeIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import {
   ApplicationList,
@@ -65,10 +69,13 @@ import type { SkillPaths } from './skill-data';
 import { type TimelinePaths } from './timeline';
 import { TodayPage } from './today';
 import type { TabItem } from './ui-local/tab-state';
+import { useVisitor } from './visitor';
 
 // Every page URL lives here (central docs/directory-rules.md).
 const pages = {
-  today: '/',
+  home: '/',
+  editHome: '/home/edit',
+  today: '/today',
   dashboard: '/dashboard',
   educations: '/educations',
   newEducation: '/educations/new',
@@ -156,6 +163,8 @@ const timelinePaths: TimelinePaths = {
 
 // Main menu (LNB) items, in display order.
 const nav: NavItem[] = [
+  // #452: Home (introduction and resume) is the first menu, and Today the second.
+  { to: pages.home, label: 'Home', icon: HomeIcon, activePaths: [pages.editHome] },
   { to: pages.today, label: 'Today', icon: CalendarCheck },
   // One item for the five profile tabs: it opens the first tab and is marked on all five areas (#293).
   {
@@ -174,8 +183,8 @@ const nav: NavItem[] = [
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
-// Phone bottom bar (#363): the first four menu items as tabs, the rest behind More. Both lists come from `nav`.
-const tabPaths: string[] = [pages.today, pages.educations, pages.applications, pages.resume];
+// Phone bottom bar (#363): four menu items as tabs, the rest behind More. Both lists come from `nav`.
+const tabPaths: string[] = [pages.home, pages.today, pages.educations, pages.applications];
 const toTab = (item: NavItem): TabItem | null =>
   item.icon
     ? { to: item.to, label: item.label, icon: item.icon, activePaths: item.activePaths }
@@ -219,11 +228,37 @@ function AppRoutes() {
         <Routes>
           {/* #236: the public shared page sits outside the sign-in gate; everything else is behind it. */}
           <Route path={pages.sharedPage} element={<SharedPortfolioPage />} />
-          <Route path="*" element={<PrivateApp />} />
+          <Route path="*" element={<AppEntry />} />
         </Routes>
       </Suspense>
     </BrowserRouter>
   );
+}
+
+/**
+ * #452: `/` is public. A visitor without a session sees the Home page without the app shell; a signed-in owner gets the
+ * app, where Home is the first menu. Every other address stays behind the sign-in gate. Without a sign-in origin (a
+ * local run) there is no gate, so the app opens as before.
+ */
+function AppEntry() {
+  const origin = authOrigin(window.location, ROOT_DOMAIN);
+  return origin ? <SignedAppEntry origin={origin} /> : <PrivateApp />;
+}
+
+function SignedAppEntry({ origin }: { origin: string }) {
+  const { pathname } = useLocation();
+  const visitor = useVisitor();
+  if (pathname === pages.home && visitor.status !== 'signed-in') {
+    if (visitor.status === 'loading')
+      return (
+        <div role="status" aria-label="Loading the page">
+          <Skeleton className="h-40 w-full" />
+        </div>
+      );
+    // Signed out, or the sign-in check failed: the public page still works without it.
+    return <PublicHomePage signInHref={signInUrl(origin, window.location.href)} />;
+  }
+  return <PrivateApp />;
 }
 
 function PrivateApp() {
@@ -250,6 +285,8 @@ function PrivateApp() {
             }
           >
             <Routes>
+              <Route path={pages.home} element={<HomeScreen editPath={pages.editHome} />} />
+              <Route path={pages.editHome} element={<EditHome homePath={pages.home} />} />
               <Route path={pages.today} element={<TodayPage paths={applicationPaths} />} />
               <Route
                 path={pages.dashboard}
@@ -314,7 +351,7 @@ function PrivateApp() {
               <Route path={pages.searchNotes} element={<SearchNotesScreen />} />
               <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
               <Route path={pages.settings} element={<SettingsScreen health={health} />} />
-              <Route path="*" element={<Navigate to={pages.today} replace />} />
+              <Route path="*" element={<Navigate to={pages.home} replace />} />
             </Routes>
           </Suspense>
           <BottomNav tabs={bottomTabs} more={moreTabs} />

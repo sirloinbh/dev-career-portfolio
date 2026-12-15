@@ -5,6 +5,8 @@ import { expect, test } from './support/overflow';
 // screen, once features.mobileE2e is on) runs this file too; the desktop project keeps it honest.
 const pages = [
   '/',
+  '/today',
+  '/home/edit',
   '/educations',
   '/timeline',
   '/applications',
