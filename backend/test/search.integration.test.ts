@@ -24,9 +24,15 @@ test(
     const application = await pool.query<{ id: string }>(
       "INSERT INTO applications (company_name, position, status) VALUES ('Zq311 Labs', 'Backend', 'submitted') RETURNING id",
     );
+    // A posting being considered (#444): found by its technology and location too, and it opens on the Postings screen.
+    const posting = await pool.query<{ id: string }>(
+      `INSERT INTO applications (company_name, position, status, location, technologies)
+       VALUES ('Zq444 Posting', 'Frontend', 'considering', 'Pangyo', ARRAY['Vue', 'Zq444tag']) RETURNING id`,
+    );
     t.after(async () => {
       await pool.query('DELETE FROM skills WHERE id = $1', [skill.rows[0]?.id]);
       await pool.query('DELETE FROM applications WHERE id = $1', [application.rows[0]?.id]);
+      await pool.query('DELETE FROM applications WHERE id = $1', [posting.rows[0]?.id]);
       await pool.end();
     });
     await withApi(pool, async (call) => {
@@ -45,6 +51,13 @@ test(
         ['Zq311 Rust'],
       );
       assert.deepEqual((await call('/api/search?q=%25')).data['results'], []);
+      for (const q of ['zq444tag', 'pangyo%20zq444']) {
+        const hit = (await call(`/api/search?q=${q}`)).data['results'] as Result[];
+        assert.deepEqual(
+          hit.map((r) => [r.href, r.snippet]),
+          [[`/postings/${posting.rows[0]?.id}/edit`, 'Posting · Frontend · considering']],
+        );
+      }
     });
   },
 );
