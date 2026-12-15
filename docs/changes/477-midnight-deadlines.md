@@ -14,3 +14,7 @@ What the import does, now pinned by tests:
 | `backend/test/job-posting-import.integration.test.ts` | A DB test: a workbook row `2026-12-31 00:00` is stored as that date and time, is on the closing-soon list on 12/30 and is not on it on 12/31 (00:00 and 10:00) |
 
 DB integration tests skip locally (no PostgreSQL) and run in CI.
+
+## Decision (2026-12-16)
+
+The user chose option A on #477: merge as is. In the real workbook only one deadline cell has a date-time format at 00:00 (BGF 12/31 00:00); the other 70 are date-only. The user fixes that one row by hand after the import, so no parser change is needed.
