@@ -25,6 +25,7 @@ import {
 } from './routes/search-notes.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
+import { webPageReadInput, webPageReadResponse } from './routes/web-page.js';
 import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
@@ -257,6 +258,13 @@ export const operations: Record<string, Operation> = {
     body: ['AiDraft', aiDraftInput],
     status: [200, 400, 429, 502, 503],
     produces: 'text/event-stream',
+  },
+  'POST /api/web-page/read': {
+    summary:
+      'Read a public web page for a job posting or a company homepage: readable text and title, plus the theme color and stylesheets for a homepage. Refuses private and internal addresses; needsPastedText is true when the page has too little text (JavaScript-only or blocked). 422 for a page that cannot be read, 504 on a time limit',
+    body: ['WebPageRead', webPageReadInput],
+    response: ['WebPageReadResult', webPageReadResponse],
+    status: [200, 400, 422, 429, 502, 504],
   },
   'GET /api/application-forms': {
     summary: 'List the uploaded application forms with their extracted text (not the file bytes)',
