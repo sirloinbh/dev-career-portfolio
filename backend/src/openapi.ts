@@ -25,6 +25,12 @@ import {
 } from './routes/search-notes.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
+import {
+  tailoringInput,
+  tailoringReadInput,
+  tailoringReadResponse,
+  tailoringResponse,
+} from './routes/tailor.js';
 import { webPageReadInput, webPageReadResponse } from './routes/web-page.js';
 import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
@@ -265,6 +271,25 @@ export const operations: Record<string, Operation> = {
     body: ['WebPageRead', webPageReadInput],
     response: ['WebPageReadResult', webPageReadResponse],
     status: [200, 400, 422, 429, 502, 504],
+  },
+  'GET /api/applications/:id/tailoring': {
+    summary:
+      "The saved posting requirements of an application (tailoring is null before the first save) and the application's posting link",
+    response: ['Tailoring', tailoringResponse],
+    status: [200, 400, 404],
+  },
+  'POST /api/applications/:id/tailoring/read': {
+    summary:
+      "Read the application's posting link (or take pasted text) and ask the AI for requirements, preferred qualifications and duties. Nothing is saved. 400 without a link or text, 422 when the page cannot be read, 502 when the AI answer is not usable, 503 without the AI service",
+    body: ['TailoringRead', tailoringReadInput],
+    response: ['TailoringReadResult', tailoringReadResponse],
+    status: [200, 400, 404, 422, 429, 502, 503],
+  },
+  'PUT /api/applications/:id/tailoring': {
+    summary: 'Save the edited posting requirements of an application (replaces the earlier ones)',
+    body: ['TailoringSave', tailoringInput],
+    response: ['Tailoring', tailoringResponse],
+    status: [200, 400, 404],
   },
   'GET /api/application-forms': {
     summary: 'List the uploaded application forms with their extracted text (not the file bytes)',

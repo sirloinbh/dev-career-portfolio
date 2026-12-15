@@ -58,7 +58,12 @@ test('a table this app does not know, a table that is not a list, or a row that 
 
 test('a file with no search note tables, as made before #442, passes validation (#448)', async () => {
   // Without the optional keys the file gets past the shape check and is only stopped later by the (refusing) pool.
-  const { search_notes: _notes, search_note_follow_ups: _followUps, ...older } = emptyTables();
+  const {
+    search_notes: _notes,
+    search_note_follow_ups: _followUps,
+    application_tailoring: _tailoring,
+    ...older
+  } = emptyTables();
   await withApi(refusingPool, async (call) => {
     const { status, data } = await call('/api/data/import', {
       method: 'POST',
