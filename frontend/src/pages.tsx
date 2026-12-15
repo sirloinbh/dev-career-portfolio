@@ -10,6 +10,9 @@ export const EditApplication = lazyPage(() =>
 export const NewApplication = lazyPage(() =>
   import('./applications').then((m) => m.NewApplication),
 );
+export const SearchNotesScreen = lazyPage(() =>
+  import('./search-note').then((m) => m.SearchNotesScreen),
+);
 export const BrandingScreen = lazyPage(() => import('./branding').then((m) => m.BrandingScreen));
 export const CareerList = lazyPage(() => import('./careers').then((m) => m.CareerList));
 export const EditCareer = lazyPage(() => import('./careers').then((m) => m.EditCareer));
@@ -72,6 +75,7 @@ const all = [
   NewProject,
   ProjectList,
   ResumeScreen,
+  SearchNotesScreen,
   SettingsScreen,
   ShareScreen,
   SharedPortfolioPage,
