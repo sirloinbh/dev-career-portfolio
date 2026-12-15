@@ -125,6 +125,8 @@ export function parseDeadline(value: Cell): Deadline {
   const none: Deadline = { deadlineKind: 'date', deadline: null, deadlineTime: null };
   if (value instanceof Date) {
     const [y, m, d] = [value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate()];
+    // A workbook stores a date-only cell and a cell at exactly 00:00 as the same number, so midnight here means "no time"
+    // (open all day). A deadline at 00:00 is kept when it is written as text ("2026-12-31 00:00"), see below (#477).
     const hasTime = value.getUTCHours() !== 0 || value.getUTCMinutes() !== 0;
     return {
       deadlineKind: 'date',
