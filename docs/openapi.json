@@ -4964,6 +4964,60 @@
         }
       }
     },
+    "/api/job-posting-import": {
+      "post": {
+        "summary": "Read the job posting workbook (multipart form with one \"file\" field, .xlsx, at most 5 MB). Every posting sheet becomes `considering` applications; a link that is already saved or is in two sheets counts once as a duplicate. Without commit it only reports; with commit=true it saves every valid row in one transaction and leaves out the rows with errors",
+        "parameters": [
+          {
+            "name": "commit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Input validation failed or the ID is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/level/links": {
       "post": {
         "summary": "Link a level to a level of this or another app → 201",
