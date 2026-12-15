@@ -25,7 +25,9 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
     "attachments": [],
     "application_forms": [],
     "resume_drafts": [],
-    "branding_links": []
+    "branding_links": [],
+    "search_notes": [],
+    "search_note_follow_ups": []
   }
 }
 ```
@@ -38,6 +40,7 @@ Settings can download every record as one JSON file (`GET /api/data/export`) and
 - Home page (#452): the one-line introduction, introduction and resume are rows of `app_settings` with the keys `home.headline`, `home.introduction` and `home.resume` (Markdown text), so they travel with the other settings. Each value is 1 to 200, 5000 and 50000 characters (migration 029); a row that breaks this is refused on import.
 - Branding links (#298): `branding_links` is exported like any other table (`platform`, `label`, `url`, `sort_order`).
 - Cert Manager import (#297): `certifications` has a nullable `cert_manager_id` (the key of the Cert Manager record a row was copied from). It is exported like any column, and a file exported before migration 024 (no such column) still imports: the missing column becomes `null` (#419).
+- Search notes (#442): `search_notes` (`note_date`, `title`, `body`) and `search_note_follow_ups` (`search_note_id`, `position`, `text`, `done`) are exported like any other table; the follow-ups come after their notes.
 - Resume drafts (#304): `resume_drafts` holds the saved AI draft of a form, one row per question (`application_form_id`, `position`, `question`, `answer`, `ai_written`, `feedback`). `feedback` (#368) is `useful`, `not_useful` or `null`. It is exported like any other table and comes after `application_forms`; a file exported before migration 028 lacks `feedback` and still imports: the missing column becomes `null` (#419).
 - Dropped columns (#332): an export made before `projects.technologies` was dropped still has that key in its `projects` rows. The import ignores it (it is removed before the column check), so such a file still restores. A newer file never has it.
 - Text is UTF-8 JSON, so Korean text survives unchanged.

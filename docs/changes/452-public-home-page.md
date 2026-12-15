@@ -84,3 +84,7 @@ CI (Linux, with `career_test`) failed the new `home.integration.test.ts` with "C
 ### Commit "chore: keep the home keys and limits private to their module (#452)"
 
 CI `verify` failed only at `npm run knip`: `homeKeys` and `homeLimits` in `backend/src/routes/home.ts` were exported but used only inside that file. They are module constants now. Locally: `npm run knip` reports no unused exports, `npm run typecheck` passes. All tests had passed in that CI run (backend and frontend `fail 0`, e2e pass).
+
+### Merge commit "Merge origin/main into feat/452-public-home-page"
+
+`main` gained the search notes (#442, PR #454) while this PR was open, and GitHub stopped running CI on the conflicting PR. Conflicts were only in append-only lists: route registration in `backend/src/app.ts` and the operation table in `backend/src/openapi.ts` (both sides kept). `docs/openapi.json` took main's version and was regenerated (55 paths). Locally: Prettier check, `npm run typecheck`, `npm run lint`, `npm run knip` (no unused exports), backend `home`, `openapi`, `search-notes`, `sign-in` tests (20 pass), frontend `app`, `home`, `search-note` tests (27 pass).

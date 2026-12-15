@@ -54,6 +54,7 @@ import {
   ProfileLayout,
   ProjectList,
   ResumeScreen,
+  SearchNotesScreen,
   SettingsScreen,
   SharedPortfolioPage,
   ShareScreen,
@@ -100,6 +101,7 @@ const pages = {
   resume: '/resume',
   share: '/share',
   branding: '/branding',
+  searchNotes: '/search-notes',
   sharedPage: '/share/:token',
   level: '/level',
   settings: '/settings',
@@ -346,6 +348,7 @@ function PrivateApp() {
               <Route path={pages.resume} element={<ResumeScreen />} />
               <Route path={pages.share} element={<ShareScreen />} />
               <Route path={pages.branding} element={<BrandingScreen />} />
+              <Route path={pages.searchNotes} element={<SearchNotesScreen />} />
               <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
               <Route path={pages.settings} element={<SettingsScreen health={health} />} />
               <Route path="*" element={<Navigate to={pages.home} replace />} />
