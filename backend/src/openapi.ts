@@ -9,6 +9,8 @@ import { brandingLinkInput } from './routes/branding-links.js';
 import { careerInput } from './routes/careers.js';
 import { certificationInput } from './routes/certifications.js';
 import {
+  companyThemeExtractInput,
+  companyThemeExtractResponse,
   companyThemeInput,
   companyThemeListResponse,
   companyThemeReadResponse,
@@ -31,6 +33,7 @@ import {
 } from './routes/search-notes.js';
 import { shareLinkInput } from './routes/share.js';
 import { skillInput } from './routes/skills.js';
+import { webPageReadInput, webPageReadResponse } from './routes/web-page.js';
 import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
@@ -264,6 +267,13 @@ export const operations: Record<string, Operation> = {
     status: [200, 400, 429, 502, 503],
     produces: 'text/event-stream',
   },
+  'POST /api/web-page/read': {
+    summary:
+      'Read a public web page for a job posting or a company homepage: readable text and title, plus the theme color and stylesheets for a homepage. Refuses private and internal addresses; needsPastedText is true when the page has too little text (JavaScript-only or blocked). 422 for a page that cannot be read, 504 on a time limit',
+    body: ['WebPageRead', webPageReadInput],
+    response: ['WebPageReadResult', webPageReadResponse],
+    status: [200, 400, 422, 429, 502, 504],
+  },
   'GET /api/application-forms': {
     summary: 'List the uploaded application forms with their extracted text (not the file bytes)',
     status: [200],
@@ -367,6 +377,13 @@ export const operations: Record<string, Operation> = {
       "List the company themes, newest first; ?applicationId= keeps one application's themes",
     response: ['CompanyThemeList', companyThemeListResponse],
     status: [200, 400],
+  },
+  'POST /api/company-themes/extract': {
+    summary:
+      'Read a company homepage, take its colours, font, radius and density, and save them as a theme; a page with no usable colour saves nothing',
+    body: ['CompanyThemeExtract', companyThemeExtractInput],
+    response: ['CompanyThemeExtractResult', companyThemeExtractResponse],
+    status: [200, 400, 404, 422, 429, 502, 504],
   },
   'GET /api/company-themes/:id': {
     summary: 'Read one company theme',

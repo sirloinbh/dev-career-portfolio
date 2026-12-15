@@ -45,6 +45,7 @@ export function ItemListPage<Row extends { id: number | string }>({
   deleteName,
   removeRow,
   tools,
+  extraActions,
   renderRows,
 }: {
   /** The list's path and rows (a module-level constant from the entity's `*-data.ts`). */
@@ -61,6 +62,8 @@ export function ItemListPage<Row extends { id: number | string }>({
   removeRow: (row: Row) => Promise<unknown>;
   /** What the toolbar above the list can search, filter, and sort by; without it the list has no toolbar. */
   tools?: ListTools<Row>;
+  /** More buttons beside the add button (the Postings screen links to its import and notes). */
+  extraActions?: ReactNode;
   /** The rows (at least one) with the delete handler for each row's dialog. */
   renderRows: (
     rows: Row[],
@@ -99,12 +102,15 @@ export function ItemListPage<Row extends { id: number | string }>({
         {firstLoad ? `Loading ${noun}` : ''}
         {hasRows ? entryCount(rows.length) : ''}
       </p>
-      <Button asChild className="w-fit">
-        <Link to={addTo}>
-          <AddIcon aria-hidden />
-          {addLabel}
-        </Link>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild className="w-fit">
+          <Link to={addTo}>
+            <AddIcon aria-hidden />
+            {addLabel}
+          </Link>
+        </Button>
+        {extraActions}
+      </div>
       {tools && allRows.length > 0 ? (
         <ListToolbar
           tools={tools}

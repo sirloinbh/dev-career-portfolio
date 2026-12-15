@@ -1,6 +1,7 @@
 import { signInUrl } from '@sirloinbh/auth-client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
+  Briefcase,
   CalendarCheck,
   FileText,
   FileUser,
@@ -51,6 +52,7 @@ import {
   NewEducation,
   NewProject,
   NewSkill,
+  PostingList,
   preloadPages,
   ProfileLayout,
   ProjectList,
@@ -98,6 +100,9 @@ const pages = {
   applicationQuestions: '/applications/:id',
   editQuestions: '/applications/:id/questions/edit',
   editApplication: '/applications/:id/edit',
+  postings: '/postings',
+  newPosting: '/postings/new',
+  editPosting: '/postings/:id/edit',
   timeline: '/timeline',
   resume: '/resume',
   share: '/share',
@@ -141,6 +146,15 @@ const applicationPaths: ApplicationPaths = {
   editQuestions: (id) => generatePath(pages.editQuestions, { id: String(id) }),
 };
 
+// A posting is an application in the Considering stage (#441): its screens are the application ones, with the
+// postings list as the way back. The cover letter screens stay under /applications.
+const postingPaths: ApplicationPaths = {
+  ...applicationPaths,
+  list: pages.postings,
+  create: pages.newPosting,
+  edit: (id) => generatePath(pages.editPosting, { id: String(id) }),
+};
+
 const dashboardPaths: DashboardPaths = {
   educations: pages.educations,
   careers: pages.careers,
@@ -176,6 +190,7 @@ const nav: NavItem[] = [
     activePaths: profileAreas.map((area) => area.to),
   },
   { to: pages.timeline, label: 'Timeline', icon: History },
+  { to: pages.postings, label: 'Postings', icon: Briefcase },
   { to: pages.applications, label: 'Cover letters', icon: FileText },
   { to: pages.resume, label: 'Resume', icon: FileUser },
   { to: pages.share, label: 'Share', icon: Share2 },
@@ -330,6 +345,23 @@ function PrivateApp() {
               <Route
                 path={pages.applications}
                 element={<ApplicationList paths={applicationPaths} />}
+              />
+              <Route
+                path={pages.postings}
+                element={
+                  <PostingList
+                    paths={postingPaths}
+                    links={{ importTo: pages.jobPostingImport, notesTo: pages.searchNotes }}
+                  />
+                }
+              />
+              <Route
+                path={pages.newPosting}
+                element={<NewApplication paths={postingPaths} posting />}
+              />
+              <Route
+                path={pages.editPosting}
+                element={<EditApplication paths={postingPaths} posting />}
               />
               <Route
                 path={pages.newApplication}

@@ -1,9 +1,17 @@
 import type { Express } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { HttpError, parseId } from '../standard/http.js';
-import { repairTheme, type ThemeTokens, themeTokensSchema } from '../theme-tokens.js';
+import { extractTheme, repairTheme, type ThemeTokens, themeTokensSchema } from '../theme-tokens.js';
+import {
+  readWebPage,
+  type WebPageDeps,
+  WebPageError,
+  type WebPageErrorCode,
+  type WebPageResult,
+} from '../web-page.js';
 import { objectBodyError, optionalLink } from './shared.js';
 
 // Company themes (#464): tokens taken from a company homepage, kept and edited here. Whatever is saved is repaired to
@@ -60,6 +68,15 @@ export const companyThemeResponse = z.object({
   companyTheme: themeOutput,
   adjustments: z.array(adjustmentOutput),
 });
+export const companyThemeExtractInput = z.object(
+  { homepageUrl, applicationId: companyThemeInput.shape.applicationId },
+  objectBodyError,
+);
+export const companyThemeExtractResponse = z.object({
+  companyTheme: themeOutput.nullable(),
+  adjustments: z.array(adjustmentOutput),
+  notes: z.array(z.string()),
+});
 export const companyThemeReadResponse = z.object({ companyTheme: themeOutput });
 export const companyThemeListResponse = z.object({ companyThemes: z.array(themeOutput) });
 
@@ -80,7 +97,33 @@ function linkError(error: unknown): never {
   throw error;
 }
 
-export function registerCompanyThemeRoutes(app: Express, pool: Pool) {
+// The same mapping as POST /api/web-page/read (routes/web-page.ts, #458).
+const readStatus: Record<WebPageErrorCode, number> = {
+  invalid_url: 400,
+  blocked_address: 400,
+  unresolved: 422,
+  timeout: 504,
+  too_large: 422,
+  not_html: 422,
+  refused: 422,
+  too_many_redirects: 422,
+  unreachable: 502,
+};
+
+export function registerCompanyThemeRoutes(
+  app: Express,
+  pool: Pool,
+  options: { deps?: WebPageDeps | undefined; readsPerMinute?: number | undefined } = {},
+) {
+  // Each extraction opens connections to another site, so it has its own, lower limit like the page reader.
+  const limiter = rateLimit({
+    windowMs: 60_000,
+    limit: options.readsPerMinute ?? 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many page reads. Try again in a minute.' },
+  });
+
   app.get('/api/company-themes', async (req, res) => {
     const applicationId =
       typeof req.query['applicationId'] === 'string'
@@ -92,6 +135,42 @@ export function registerCompanyThemeRoutes(app: Express, pool: Pool) {
       [applicationId],
     );
     res.json({ companyThemes: rows });
+  });
+
+  // Reads the homepage (never its text or images into the theme), takes the tokens and saves the theme. A page with no
+  // usable colour saves nothing and answers with `companyTheme: null` and the reason in `notes`.
+  app.post('/api/company-themes/extract', limiter, async (req, res) => {
+    const input = companyThemeExtractInput.parse(req.body);
+    if (input.applicationId !== null) {
+      const { rowCount } = await pool.query('SELECT 1 FROM applications WHERE id = $1', [
+        input.applicationId,
+      ]);
+      if (rowCount === 0) throw new HttpError(404, 'Application not found');
+    }
+    let page: WebPageResult;
+    try {
+      page = await readWebPage(input.homepageUrl, 'homepage', options.deps);
+    } catch (error) {
+      if (error instanceof WebPageError) throw new HttpError(readStatus[error.code], error.message);
+      throw error;
+    }
+    const found = extractTheme({
+      html: '',
+      css: (page.stylesheets ?? []).map((sheet) => sheet.css),
+      themeColor: page.themeColor,
+    });
+    if (found.tokens === null) {
+      res.json({ companyTheme: null, adjustments: [], notes: found.notes });
+      return;
+    }
+    const { rows } = await pool
+      .query(
+        `INSERT INTO company_themes (application_id, homepage_url, tokens, source_notes)
+         VALUES ($1, $2, $3, $4) RETURNING ${columns}`,
+        [input.applicationId, input.homepageUrl, JSON.stringify(found.tokens), found.notes],
+      )
+      .catch(linkError);
+    res.json({ companyTheme: rows[0], adjustments: found.adjustments, notes: found.notes });
   });
 
   app.get('/api/company-themes/:id', async (req, res) => {

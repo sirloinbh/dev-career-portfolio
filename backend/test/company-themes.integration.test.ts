@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { operations } from '../src/openapi.js';
 import { buildTheme, contrastFailures, type ThemeTokens } from '../src/theme-tokens.js';
+import type { WebPageDeps } from '../src/web-page.js';
 import { testDatabaseUrl, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
@@ -102,3 +103,54 @@ test(
     });
   },
 );
+
+test('extracting a homepage saves a theme from its colours', { skip: !url }, async (t) => {
+  const pool = new Pool({ connectionString: url });
+  t.after(() => pool.end());
+  await pool.query('DELETE FROM company_themes');
+  const pages: Record<string, string> = {
+    'https://acme.test/':
+      '<html><head><meta name="theme-color" content="#0a66ff"><link rel="stylesheet" href="/s.css"></head><body>Acme</body></html>',
+    'https://acme.test/s.css':
+      'body{background:#fff;color:#1a1a1a} .btn{border-radius:6px;background:#0a66ff}',
+  };
+  const deps: WebPageDeps = {
+    resolve: () => Promise.resolve(['93.184.216.34']),
+    request: ({ url: target }) => {
+      const body = pages[target.href];
+      if (body === undefined) return Promise.reject(new Error('no such page'));
+      return Promise.resolve({
+        status: 200,
+        headers: { 'content-type': target.pathname.endsWith('.css') ? 'text/css' : 'text/html' },
+        body: (async function* () {
+          yield new TextEncoder().encode(body);
+        })(),
+        destroy: () => undefined,
+      });
+    },
+  };
+  await withApi(
+    pool,
+    async (call) => {
+      const done = await call('/api/company-themes/extract', {
+        method: 'POST',
+        body: { homepageUrl: 'https://acme.test/' },
+      });
+      expectResponse(operations, 'POST /api/company-themes/extract', done);
+      assert.equal(done.status, 200);
+      const theme = done.data['companyTheme'] as Theme;
+      assert.equal(theme.homepageUrl, 'https://acme.test/');
+      assert.equal(theme.tokens.light.primary, '#0a66ff');
+      assert.equal(theme.tokens.radius, 6);
+      assert.deepEqual(contrastFailures(theme.tokens), []);
+      assert.ok(theme.sourceNotes.includes('Brand colour from the theme-color meta tag'));
+      const missing = await call('/api/company-themes/extract', {
+        method: 'POST',
+        body: { homepageUrl: 'https://acme.test/', applicationId: 999_999_999 },
+      });
+      assert.equal(missing.status, 404);
+      assert.equal((await pool.query('SELECT 1 FROM company_themes')).rowCount, 1);
+    },
+    { webPage: { deps } },
+  );
+});

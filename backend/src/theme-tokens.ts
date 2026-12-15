@@ -375,7 +375,8 @@ export function buildTheme(input: ThemeInput): { tokens: ThemeTokens; adjustment
 
 // ---------------------------------------------------------------- reading a page
 
-export type PageSource = { html: string; css: string[] };
+/** `themeColor` is the page's theme-color meta value when the HTML itself is not at hand. */
+export type PageSource = { html: string; css: string[]; themeColor?: string | undefined };
 export type Extraction = { tokens: ThemeTokens | null; adjustments: Adjustment[]; notes: string[] };
 
 type Rule = { selector: string; declarations: Map<string, string> };
@@ -580,7 +581,9 @@ export function extractTheme(source: PageSource): Extraction {
 
   // Brand colour: the theme-color meta, a brand-like custom property, the commonest saturated colour of buttons and
   // links, then the commonest saturated colour anywhere.
-  let brand = themeColourMeta(source.html);
+  let brand =
+    themeColourMeta(source.html) ??
+    (source.themeColor === undefined ? null : parseColour(source.themeColor));
   if (brand !== null) notes.push('Brand colour from the theme-color meta tag');
   if (brand === null) {
     brand = fromVar(/^--(?:[\w-]*-)?(?:primary|brand)(?:-(?:color|colour|500|600))?$/i);
