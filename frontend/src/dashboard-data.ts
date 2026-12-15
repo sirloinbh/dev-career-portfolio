@@ -23,13 +23,22 @@ export type DashboardSection = (typeof dashboardSections)[number];
 
 export type Dashboard = {
   today: string;
-  windows: { deadlineDays: number; interviewDays: number; expiryDays: number };
+  windows: { deadlineDays: number; interviewDays: number; expiryDays: number; postingDays: number };
   counts: Record<DashboardSection, number>;
   upcomingDeadlines: {
     id: number;
     companyName: string;
     position: string | null;
     deadline: string;
+  }[];
+  /** Postings that close from today to the day after tomorrow, soonest first (#443). */
+  closingPostings: {
+    id: number;
+    companyName: string;
+    position: string | null;
+    deadline: string;
+    /** HH:MM in the service time zone, or null for a day without a time. */
+    deadlineTime: string | null;
   }[];
   upcomingInterviews: {
     id: number;

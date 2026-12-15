@@ -47,6 +47,7 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
         deadlineDays: 14,
         interviewDays: 14,
         expiryDays: 90,
+        postingDays: 2,
       });
       assert.deepEqual(none.data['upcomingDeadlines'], []);
       assert.deepEqual(none.data['expiringCertifications'], []);
@@ -173,3 +174,74 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
     { today: () => today },
   );
 });
+
+test(
+  'postings closing soon: the exact deadline time decides, rolling ones never count (#443)',
+  { skip: !url },
+  async (t) => {
+    await lockApplications(t);
+    const client = new Client({ connectionString: url });
+    await client.connect();
+    t.after(async () => {
+      await client.query('ROLLBACK');
+      await client.end();
+    });
+    await client.query('BEGIN');
+    await client.query('LOCK TABLE applications IN ACCESS EXCLUSIVE MODE');
+    await client.query('DELETE FROM applications');
+    const shim = {
+      query: (...args: unknown[]) =>
+        (client.query as (...a: unknown[]) => unknown).apply(client, args),
+    } as unknown as Pool;
+
+    const posting = (
+      company: string,
+      options: { status?: string; kind?: string; deadline?: string | null; time?: string | null },
+    ) =>
+      client.query(
+        `INSERT INTO applications (company_name, status, deadline_kind, deadline, deadline_time)
+       VALUES ($1, $2, $3, $4, $5)`,
+        [
+          company,
+          options.status ?? 'considering',
+          options.kind ?? 'date',
+          options.deadline ?? null,
+          options.time ?? null,
+        ],
+      );
+    // Today is 2026-11-16 and it is 10:00 in Seoul.
+    await posting('Yesterday', { deadline: '2026-11-15' });
+    await posting('Midnight today', { deadline: '2026-11-16', time: '00:00' });
+    await posting('Today earlier', { deadline: '2026-11-16', time: '09:00' });
+    await posting('Today now', { deadline: '2026-11-16', time: '10:00' });
+    await posting('Today later', { deadline: '2026-11-16', time: '18:00' });
+    await posting('Today no time', { deadline: '2026-11-16' });
+    await posting('Tomorrow midnight', { deadline: '2026-11-17', time: '00:00' });
+    await posting('Day after tomorrow', { deadline: '2026-11-18', time: '12:00' });
+    await posting('Third midnight', { deadline: '2026-11-19', time: '00:00' });
+    await posting('Three days', { deadline: '2026-11-19', time: '09:00' });
+    await posting('Rolling', { kind: 'rolling' });
+    await posting('Check', { kind: 'check_posting' });
+    await posting('Applied', { status: 'drafting', deadline: '2026-11-17' });
+
+    await withApi(
+      shim,
+      async (call) => {
+        const { data } = await call('/api/dashboard');
+        assert.deepEqual(
+          (data['closingPostings'] as { companyName: string }[]).map((row) => row.companyName),
+          [
+            'Today later',
+            'Today no time',
+            'Tomorrow midnight',
+            'Day after tomorrow',
+            'Third midnight',
+          ],
+        );
+        const first = (data['closingPostings'] as { deadlineTime: string | null }[])[0];
+        assert.equal(first?.deadlineTime, '18:00');
+      },
+      { today: () => '2026-11-16', time: () => '10:00' },
+    );
+  },
+);

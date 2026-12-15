@@ -16,6 +16,7 @@ const emptySummary = {
   windows: { deadlineDays: 14, interviewDays: 14, expiryDays: 90 },
   counts: { educations: 0, careers: 0, projects: 0, skills: 0, certifications: 0, applications: 0 },
   upcomingDeadlines: [],
+  closingPostings: [],
   upcomingInterviews: [],
   expiringCertifications: [],
   recentlyChanged: [],

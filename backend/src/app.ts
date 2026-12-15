@@ -44,6 +44,8 @@ export function createApp(
   pool: Pool,
   options: {
     today?: () => string;
+    /** The time of day in Asia/Seoul as HH:MM; tests pin it (#443). */
+    time?: () => string;
     requestsPerMinute?: number | undefined;
     auth?: express.RequestHandler | undefined;
     toolsPublicKey?: string | undefined;
@@ -105,7 +107,7 @@ export function createApp(
   registerHomeRoutes(app, pool);
   registerSearchNoteRoutes(app, pool);
   registerCompanyThemeRoutes(app, pool, options.webPage);
-  registerDashboardRoutes(app, pool, today);
+  registerDashboardRoutes(app, pool, today, options.time);
   registerDataTransferRoutes(app, pool);
   // #343: the Level menu (central module, project-standards#1268).
   registerLevelRoutes(app, pool);
