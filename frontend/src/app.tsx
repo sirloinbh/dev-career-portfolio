@@ -43,6 +43,7 @@ import {
   EditQuestions,
   EditSkill,
   EducationList,
+  JobPostingImportScreen,
   LevelPage,
   NewApplication,
   NewCareer,
@@ -102,6 +103,7 @@ const pages = {
   share: '/share',
   branding: '/branding',
   searchNotes: '/search-notes',
+  jobPostingImport: '/job-posting-import',
   sharedPage: '/share/:token',
   level: '/level',
   settings: '/settings',
@@ -349,6 +351,7 @@ function PrivateApp() {
               <Route path={pages.share} element={<ShareScreen />} />
               <Route path={pages.branding} element={<BrandingScreen />} />
               <Route path={pages.searchNotes} element={<SearchNotesScreen />} />
+              <Route path={pages.jobPostingImport} element={<JobPostingImportScreen />} />
               <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
               <Route path={pages.settings} element={<SettingsScreen health={health} />} />
               <Route path="*" element={<Navigate to={pages.home} replace />} />

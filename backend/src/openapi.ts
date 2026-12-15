@@ -13,6 +13,7 @@ import { importFile } from './routes/data.js';
 import { educationInput } from './routes/educations.js';
 import { homeInput, homeResponse } from './routes/home.js';
 import { interviewInput } from './routes/interviews.js';
+import { importQuery } from './routes/job-posting-import.js';
 import { projectInput } from './routes/projects.js';
 import { resumeDraftInput } from './routes/resume-drafts.js';
 import { searchQuery } from './routes/search.js';
@@ -210,6 +211,12 @@ export const operations: Record<string, Operation> = {
     status: [204, 400, 404],
   },
 
+  'POST /api/job-posting-import': {
+    summary:
+      'Read the job posting workbook (multipart form with one "file" field, .xlsx, at most 5 MB). Every posting sheet becomes `considering` applications; a link that is already saved or is in two sheets counts once as a duplicate. Without commit it only reports; with commit=true it saves every valid row in one transaction and leaves out the rows with errors',
+    query: importQuery,
+    status: [200, 400],
+  },
   'GET /api/certifications/:id/attachments': {
     summary: 'List the files attached to a certification (names and sizes, not the bytes)',
     status: [200, 400, 404],
