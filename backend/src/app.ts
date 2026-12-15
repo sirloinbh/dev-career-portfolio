@@ -13,6 +13,7 @@ import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerBrandingLinkRoutes } from './routes/branding-links.js';
 import { registerCareerRoutes } from './routes/careers.js';
 import { registerCertificationRoutes } from './routes/certifications.js';
+import { registerCompanyThemeRoutes } from './routes/company-themes.js';
 import { registerCoverLetterQuestionRoutes } from './routes/cover-letter-questions.js';
 import { registerDashboardRoutes } from './routes/dashboard.js';
 import { importPath, registerDataTransferRoutes } from './routes/data.js';
@@ -98,6 +99,7 @@ export function createApp(
   registerBrandingLinkRoutes(app, pool);
   registerHomeRoutes(app, pool);
   registerSearchNoteRoutes(app, pool);
+  registerCompanyThemeRoutes(app, pool);
   registerDashboardRoutes(app, pool, today);
   registerDataTransferRoutes(app, pool);
   // #343: the Level menu (central module, project-standards#1268).

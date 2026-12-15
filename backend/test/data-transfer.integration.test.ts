@@ -114,6 +114,10 @@ async function seed(pool: Pool) {
     `INSERT INTO search_note_follow_ups (search_note_id, position, text, done)
      VALUES ((SELECT id FROM search_notes LIMIT 1), 0, 'LG 공고 다시 확인', false)`,
   );
+  await pool.query(
+    `INSERT INTO company_themes (application_id, homepage_url, tokens, source_notes)
+     VALUES ((SELECT id FROM applications LIMIT 1), 'https://example.com', '{"version":1,"radius":8}', ARRAY['Brand colour from the theme-color meta tag'])`,
+  );
 }
 
 const exportAll = async (call: Call) => {
