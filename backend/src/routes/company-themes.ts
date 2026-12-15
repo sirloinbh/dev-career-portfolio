@@ -60,6 +60,8 @@ const themeOutput = z.object({
   applicationId: z.int().nullable(),
   homepageUrl: z.string(),
   tokens: themeTokensSchema,
+  // The tokens as first read from the homepage; null for a theme made by hand. The editor resets to them.
+  extractedTokens: themeTokensSchema.nullable(),
   sourceNotes: z.array(z.string()),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -81,6 +83,7 @@ export const companyThemeReadResponse = z.object({ companyTheme: themeOutput });
 export const companyThemeListResponse = z.object({ companyThemes: z.array(themeOutput) });
 
 const columns = `id, application_id AS "applicationId", homepage_url AS "homepageUrl", tokens::jsonb AS tokens,
+  extracted_tokens::jsonb AS "extractedTokens",
   source_notes AS "sourceNotes", created_at AS "createdAt", updated_at AS "updatedAt"`;
 
 const notFound = () => new HttpError(404, 'Company theme not found');
@@ -165,8 +168,8 @@ export function registerCompanyThemeRoutes(
     }
     const { rows } = await pool
       .query(
-        `INSERT INTO company_themes (application_id, homepage_url, tokens, source_notes)
-         VALUES ($1, $2, $3, $4) RETURNING ${columns}`,
+        `INSERT INTO company_themes (application_id, homepage_url, tokens, extracted_tokens, source_notes)
+         VALUES ($1, $2, $3, $3, $4) RETURNING ${columns}`,
         [input.applicationId, input.homepageUrl, JSON.stringify(found.tokens), found.notes],
       )
       .catch(linkError);
