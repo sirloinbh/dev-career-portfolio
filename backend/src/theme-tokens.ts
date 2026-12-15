@@ -3,7 +3,7 @@
 // Only colours, a font family name, one radius and a density are ever taken. Never text, images, logos or layout.
 import { z } from 'zod/v4';
 
-export const colourKeys = [
+const colourKeys = [
   'background',
   'foreground',
   'card',
@@ -22,15 +22,15 @@ export const colourKeys = [
   'input',
   'ring',
 ] as const;
-export type ColourKey = (typeof colourKeys)[number];
-export type ColourSet = Record<ColourKey, string>;
-export type Mode = 'light' | 'dark';
+type ColourKey = (typeof colourKeys)[number];
+type ColourSet = Record<ColourKey, string>;
+type Mode = 'light' | 'dark';
 
-export const densities = ['tight', 'normal', 'loose'] as const;
-export const fontGenerics = ['sans', 'serif', 'mono'] as const;
+const densities = ['tight', 'normal', 'loose'] as const;
+const fontGenerics = ['sans', 'serif', 'mono'] as const;
 
 // Freely licensed families (Google Fonts). A font name outside this list is never stored.
-export const freeFonts = [
+const freeFonts = [
   'Inter',
   'Roboto',
   'Open Sans',
@@ -94,7 +94,7 @@ const closestFreeFont: Record<string, (typeof freeFonts)[number]> = {
   'courier new': 'Space Mono',
 };
 
-export const defaultRadius = 10;
+const defaultRadius = 10;
 const maxRadius = 24;
 
 const hexColour = z
@@ -141,12 +141,12 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const fromLinear = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 
-export function hexToRgb(hex: string): Rgb {
+function hexToRgb(hex: string): Rgb {
   const n = Number.parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-export function rgbToHex([r, g, b]: Rgb): string {
+function rgbToHex([r, g, b]: Rgb): string {
   const part = (c: number) =>
     Math.round(clamp01(c) * 255)
       .toString(16)
@@ -154,7 +154,7 @@ export function rgbToHex([r, g, b]: Rgb): string {
   return `#${part(r)}${part(g)}${part(b)}`;
 }
 
-export function luminance(hex: string): number {
+function luminance(hex: string): number {
   const [r, g, b] = hexToRgb(hex).map(toLinear) as Rgb;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
@@ -253,7 +253,7 @@ function repairColour(colour: string, backgrounds: string[], min: number): strin
 }
 
 /** Repairs every text and background pair of one colour set; returns the new set and what was changed. */
-export function repairColourSet(
+function repairColourSet(
   set: ColourSet,
   mode: Mode,
 ): { set: ColourSet; adjustments: Adjustment[] } {
@@ -316,7 +316,7 @@ export function repairTheme(tokens: ThemeTokens): {
 // ---------------------------------------------------------------- building a theme
 
 /** The 17 colours of one mode from three inputs; the rest is computed from them. Not yet repaired. */
-export function colourSetFrom(background: string, foreground: string, brand: string): ColourSet {
+function colourSetFrom(background: string, foreground: string, brand: string): ColourSet {
   const muted = mix(background, foreground, 0.06);
   const accent = mix(background, brand, 0.12);
   const primaryForeground =
