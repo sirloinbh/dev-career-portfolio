@@ -26,11 +26,13 @@ import { registerSearchRoutes } from './routes/search.js';
 import { registerSearchNoteRoutes } from './routes/search-notes.js';
 import { registerPublicShareRoutes, registerShareLinkRoutes } from './routes/share.js';
 import { registerSkillRoutes } from './routes/skills.js';
+import { registerWebPageRoutes } from './routes/web-page.js';
 import { setInt8Parser } from './standard/db.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import type { WebPageDeps } from './web-page.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -47,6 +49,8 @@ export function createApp(
     /** Where the Cert Manager import reads from (#297); tests pass a stub. */
     certManager?: CertManagerClient | undefined;
     aiService?: AiService | undefined;
+    /** How the web page reader reaches other sites (#458); tests pass a fake. */
+    webPage?: { deps?: WebPageDeps | undefined; readsPerMinute?: number | undefined } | undefined;
   } = {},
 ) {
   const today = options.today ?? (() => serviceDate());
@@ -94,6 +98,7 @@ export function createApp(
   registerApplicationFormRoutes(app, pool);
   registerResumeDraftRoutes(app, pool);
   registerAiDraftRoutes(app, options.aiService);
+  registerWebPageRoutes(app, options.webPage);
   registerShareLinkRoutes(app, pool);
   registerBrandingLinkRoutes(app, pool);
   registerHomeRoutes(app, pool);

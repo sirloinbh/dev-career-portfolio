@@ -5489,6 +5489,103 @@
         }
       }
     },
+    "/api/web-page/read": {
+      "post": {
+        "summary": "Read a public web page for a job posting or a company homepage: readable text and title, plus the theme color and stylesheets for a homepage. Refuses private and internal addresses; needsPastedText is true when the page has too little text (JavaScript-only or blocked). 422 for a page that cannot be read, 504 on a time limit",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebPageRead"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebPageReadResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Input validation failed or the ID is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "504",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/level/setup": {
       "put": {
         "summary": "Save the Lv0 setup (dates and metrics) while the plan is not fixed",
@@ -7633,6 +7730,74 @@
           "category",
           "proficiency"
         ]
+      },
+      "WebPageRead": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "posting",
+              "homepage"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "kind"
+        ]
+      },
+      "WebPageReadResult": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "needsPastedText": {
+            "type": "boolean"
+          },
+          "themeColor": {
+            "type": "string"
+          },
+          "stylesheets": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "css": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url",
+                "css"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "url",
+          "title",
+          "text",
+          "needsPastedText"
+        ],
+        "additionalProperties": false
       },
       "ApplicationFormText": {
         "type": "object",
