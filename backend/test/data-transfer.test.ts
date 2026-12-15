@@ -61,6 +61,7 @@ test('a file with no search note tables, as made before #442, passes validation 
   const {
     search_notes: _notes,
     search_note_follow_ups: _followUps,
+    company_themes: _themes,
     application_tailoring: _tailoring,
     ...older
   } = emptyTables();
