@@ -26,6 +26,7 @@ import { registerSearchRoutes } from './routes/search.js';
 import { registerSearchNoteRoutes } from './routes/search-notes.js';
 import { registerPublicShareRoutes, registerShareLinkRoutes } from './routes/share.js';
 import { registerSkillRoutes } from './routes/skills.js';
+import { registerTailorRoutes } from './routes/tailor.js';
 import { registerWebPageRoutes } from './routes/web-page.js';
 import { setInt8Parser } from './standard/db.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
@@ -101,6 +102,7 @@ export function createApp(
   registerResumeDraftRoutes(app, pool);
   registerAiDraftRoutes(app, options.aiService);
   registerWebPageRoutes(app, options.webPage);
+  registerTailorRoutes(app, pool, { aiService: options.aiService, webPage: options.webPage?.deps });
   registerShareLinkRoutes(app, pool);
   registerBrandingLinkRoutes(app, pool);
   registerHomeRoutes(app, pool);
