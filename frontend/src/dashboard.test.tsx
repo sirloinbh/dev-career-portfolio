@@ -15,11 +15,21 @@ beforeAll(async () => {
 
 const summary: Dashboard = {
   today: '2026-11-16',
-  windows: { deadlineDays: 14, interviewDays: 14, expiryDays: 90 },
+  windows: { deadlineDays: 14, interviewDays: 14, expiryDays: 90, postingDays: 2 },
   counts: { educations: 1, careers: 2, projects: 3, skills: 4, certifications: 5, applications: 6 },
   upcomingDeadlines: [
     { id: 1, companyName: '구름데이터', position: '백엔드 개발', deadline: '2026-11-16' },
     { id: 2, companyName: '바다물류', position: null, deadline: '2026-11-20' },
+  ],
+  closingPostings: [
+    {
+      id: 9,
+      companyName: '새벽물류',
+      position: '프론트엔드',
+      deadline: '2026-11-17',
+      deadlineTime: '00:00',
+    },
+    { id: 10, companyName: '낮회사', position: null, deadline: '2026-11-18', deadlineTime: null },
   ],
   upcomingInterviews: [
     {
@@ -161,11 +171,13 @@ test('a card with nothing to show says so', async () => {
       applications: 0,
     },
     upcomingDeadlines: [],
+    closingPostings: [],
     upcomingInterviews: [],
     expiringCertifications: [],
     recentlyChanged: [],
   });
   expect(await screen.findByText('No deadlines in the next 14 days')).toBeInTheDocument();
+  expect(screen.getByText('No postings close in the next 2 days')).toBeInTheDocument();
   expect(screen.getByText('No interviews in the next 14 days')).toBeInTheDocument();
   expect(screen.getByText('No certifications expire in the next 90 days')).toBeInTheDocument();
   expect(screen.getByText('Nothing has been added yet')).toBeInTheDocument();
@@ -202,4 +214,14 @@ test('KPI cards, the status donut and the skill charts summarize the other lists
   fireEvent.click(screen.getByRole('radio', { name: 'Top skills' }));
   const radar = screen.getByRole('figure', { name: 'Proficiency of the top skills' });
   expect(within(radar).getByRole('row', { name: /TypeScript\s*5/ })).toBeInTheDocument();
+});
+
+test('postings closing soon are listed with the closing day counted, and link to the postings', async () => {
+  serve(summary);
+  await screen.findByRole('heading', { name: 'Postings closing soon' });
+  // A 00:00 deadline on 11-17 closes at the end of 11-16, so it is "Today" on 11-16.
+  const midnight = await screen.findByRole('link', { name: /새벽물류/ });
+  expect(midnight).toHaveTextContent('Nov 17, 2026 · Today · 00:00');
+  expect(midnight).toHaveAttribute('href', '/postings');
+  expect(screen.getByRole('link', { name: /낮회사/ })).toHaveTextContent('Nov 18, 2026 · D-2');
 });
