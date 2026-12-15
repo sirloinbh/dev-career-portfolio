@@ -216,7 +216,7 @@ test('the list is searched by company or position and filtered by stage, then cl
 
   // The stage filter offers every stage; the rows keep the API order.
   const stage = screen.getByLabelText('Stage');
-  expect(within(stage).getAllByRole('option')).toHaveLength(9);
+  expect(within(stage).getAllByRole('option')).toHaveLength(10);
   fireEvent.change(stage, { target: { value: 'drafting' } });
   expect(names()).toEqual(['구름데이터', '한빛소프트', '새벽커머스']);
   fireEvent.change(stage, { target: { value: 'rejected' } });

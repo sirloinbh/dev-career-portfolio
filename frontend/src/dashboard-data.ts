@@ -72,9 +72,12 @@ export function itemCountText(count: number) {
 
 // Dashboard cards and charts (#366): worked out from the applications, skills and careers lists.
 
-/** Applications still in play: everything except Rejected and Withdrawn. */
+/** Applications still in play: everything except Considering (not applied yet), Rejected and Withdrawn. */
 export function activeApplications(rows: readonly Application[]) {
-  return rows.filter((row) => row.status !== 'rejected' && row.status !== 'withdrawn');
+  return rows.filter(
+    (row) =>
+      row.status !== 'considering' && row.status !== 'rejected' && row.status !== 'withdrawn',
+  );
 }
 
 /** Drafts whose deadline falls from today to `days` days ahead (overdue ones are not counted). */
@@ -87,6 +90,7 @@ export function deadlinesWithin(rows: readonly Application[], today: string, day
 }
 
 const statusTone: Record<ApplicationStatus, DonutTone> = {
+  considering: 'muted',
   drafting: 'primary',
   submitted: 'muted',
   document_passed: 'muted',

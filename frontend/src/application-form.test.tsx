@@ -178,6 +178,7 @@ test('every field is sent as typed, and the status comes from the list', async (
       .getAllByRole('option')
       .map((option) => option.textContent),
   ).toEqual([
+    'Considering',
     'Drafting',
     'Submitted',
     'Document passed',

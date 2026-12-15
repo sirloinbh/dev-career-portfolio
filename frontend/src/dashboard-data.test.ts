@@ -40,7 +40,7 @@ test('deadlines within the window count only drafts from today on', () => {
 
 test('every status gets a slice, empty ones with 0', () => {
   const slices = statusSlices(apps);
-  expect(slices).toHaveLength(8);
+  expect(slices).toHaveLength(9);
   expect(slices.find((s) => s.label === 'Drafting')?.value).toBe(3);
   expect(slices.find((s) => s.label === 'Second interview')?.value).toBe(0);
 });

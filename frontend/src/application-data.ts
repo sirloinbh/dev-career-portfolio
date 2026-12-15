@@ -8,8 +8,9 @@ import { daysUntil } from './service-date';
 // Applications, shown as "Application" under the Cover letters menu (#36 API, #48 list, #49 form): API
 // calls and display rules. The screens are in applications.tsx. One row is one job applied for at one company.
 
-// The same eight hiring stages as backend/src/routes/applications.ts, in the order the form offers them (#229).
+// The same nine stages as backend/src/routes/applications.ts, in the order the form offers them (#229, #440).
 export const applicationStatuses = [
+  'considering',
   'drafting',
   'submitted',
   'document_passed',
@@ -33,6 +34,7 @@ export type Application = {
 };
 
 export const applicationStatusLabels: Record<ApplicationStatus, string> = {
+  considering: 'Considering',
   drafting: 'Drafting',
   submitted: 'Submitted',
   document_passed: 'Document passed',
@@ -46,6 +48,7 @@ export const applicationStatusLabels: Record<ApplicationStatus, string> = {
 // The badge style per status. The word carries the status; the fill only helps tell the groups apart:
 // writing, sent, interviewing, good news, and ended.
 export const applicationStatusVariant = {
+  considering: 'outline',
   drafting: 'default',
   submitted: 'secondary',
   document_passed: 'secondary',
@@ -57,10 +60,11 @@ export const applicationStatusVariant = {
 } as const satisfies Record<ApplicationStatus, string>;
 
 /**
- * The pipeline columns (#364): five groups of the eight statuses. Dropping a card on a group sets the group's first
+ * The pipeline columns (#364): six groups of the nine statuses. Dropping a card on a group sets the group's first
  * status (`dropStatus`); the Move to menu offers every status for the exact one.
  */
 export const applicationGroups = [
+  { id: 'considering', label: 'Considering', statuses: ['considering'] },
   { id: 'drafting', label: 'Drafting', statuses: ['drafting'] },
   { id: 'submitted', label: 'Submitted', statuses: ['submitted', 'document_passed'] },
   { id: 'interviewing', label: 'Interviewing', statuses: ['first_interview', 'second_interview'] },
