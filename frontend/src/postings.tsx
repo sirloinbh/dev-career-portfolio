@@ -1,8 +1,7 @@
 import { Briefcase } from 'lucide-react';
-import { useSearchParams } from 'react-router';
-import { Link } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
-import { type Application, applicationApi, fitLabels } from './application-data';
+import { type Application, applicationApi, applicationList, fitLabels } from './application-data';
 import { DeleteApplication } from './applications';
 import { ExternalLink } from './components/external-link/external-link';
 import { safeWebUrl } from './components/external-link/web-link';
@@ -19,9 +18,12 @@ import { ToggleChips } from './components/toggle-chips/toggle-chips';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { EmptyState } from './components/ui/empty-state';
+import { toast } from './components/ui/sonner';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { EditIcon } from './lib/icons';
+import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
+import { useRefreshList } from './list-query';
 import {
   closingState,
   inTab,
@@ -81,6 +83,25 @@ function Technologies({ row }: { row: Application }) {
   );
 }
 
+/**
+ * Starts the application (#446): the posting moves from `considering` to `drafting` (the server writes the history row),
+ * the Postings list loses it, and the cover letter screen of that application opens.
+ */
+function useStartApplication(paths: PostingPaths) {
+  const refresh = useRefreshList(applicationList.path);
+  const navigate = useNavigate();
+  return async (row: Application) => {
+    try {
+      await applicationApi.move(row, 'drafting');
+    } catch (error) {
+      toast.error(errorText(error, 'Could not start the application'));
+      return;
+    }
+    await refresh();
+    void navigate(paths.questions(row.id));
+  };
+}
+
 function RowActions({
   row,
   paths,
@@ -90,8 +111,17 @@ function RowActions({
   paths: PostingPaths;
   onDelete: Remove;
 }) {
+  const start = useStartApplication(paths);
   return (
     <div className="flex flex-wrap gap-2">
+      <Button
+        type="button"
+        size="sm"
+        aria-label={`Start application for ${row.companyName}`}
+        onClick={() => void start(row)}
+      >
+        Start application
+      </Button>
       <Button asChild variant="outline" size="sm">
         <Link to={paths.edit(row.id)} aria-label={`Edit ${row.companyName}`}>
           <EditIcon aria-hidden />
