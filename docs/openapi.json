@@ -6524,7 +6524,7 @@
     },
     "/api/web-page/read": {
       "post": {
-        "summary": "Read a public web page for a job posting or a company homepage: readable text and title, plus the theme color and stylesheets for a homepage. Refuses private and internal addresses; needsPastedText is true when the page has too little text (JavaScript-only or blocked). 422 for a page that cannot be read, 504 on a time limit",
+        "summary": "Read a public web page for a job posting or a company homepage: readable text and title, plus the theme color, stylesheets and inline style blocks for a homepage. Refuses private and internal addresses; needsPastedText is true when the page has too little text (JavaScript-only or blocked). 422 for a page that cannot be read, 504 on a time limit",
         "requestBody": {
           "required": true,
           "content": {
@@ -12253,6 +12253,13 @@
                 "css"
               ],
               "additionalProperties": false
+            }
+          },
+          "inlineStyles": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         },

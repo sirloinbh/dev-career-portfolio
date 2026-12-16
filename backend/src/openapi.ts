@@ -280,7 +280,7 @@ export const operations: Record<string, Operation> = {
   },
   'POST /api/web-page/read': {
     summary:
-      'Read a public web page for a job posting or a company homepage: readable text and title, plus the theme color and stylesheets for a homepage. Refuses private and internal addresses; needsPastedText is true when the page has too little text (JavaScript-only or blocked). 422 for a page that cannot be read, 504 on a time limit',
+      'Read a public web page for a job posting or a company homepage: readable text and title, plus the theme color, stylesheets and inline style blocks for a homepage. Refuses private and internal addresses; needsPastedText is true when the page has too little text (JavaScript-only or blocked). 422 for a page that cannot be read, 504 on a time limit',
     body: ['WebPageRead', webPageReadInput],
     response: ['WebPageReadResult', webPageReadResponse],
     status: [200, 400, 422, 429, 502, 504],
