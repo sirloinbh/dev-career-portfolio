@@ -173,7 +173,7 @@ test('a signed-out visitor on any other page sees the checking state, then is se
   expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument();
 });
 
-test('a signed-in visitor gets the app with the account name and a sign-out link', async () => {
+test('a signed-in visitor gets the app with an account menu for their name', async () => {
   deployedPage(() => json({ user: { id: 'u1', email: 'me@example.com', name: 'Demo Person' } }));
   render(<App />);
   // #452: the owner at / gets Home inside the app, with an Edit button.
@@ -182,11 +182,9 @@ test('a signed-in visitor gets the app with the account name and a sign-out link
   ).toBeInTheDocument();
   expect(screen.getByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/home/edit');
-  expect(screen.getByText('Demo Person')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute(
-    'href',
-    `https://auth.daysofme.com/sign-out?returnTo=${encodeURIComponent('https://career.daysofme.com')}`,
-  );
+  // The synced top bar shows an account menu (project-standards#1597); its name, My account and Sign out items are
+  // covered by components/account-menu/account-menu.test.tsx.
+  expect(screen.getByRole('button', { name: 'Account menu for Demo Person' })).toBeInTheDocument();
 });
 
 test('a failed session check shows a retry instead of the app', async () => {
