@@ -132,3 +132,12 @@ test("dropping a card on another column sets that group's first status; the same
   await waitFor(() => expect(puts).toHaveLength(1));
   expect(must(puts[0]).body).toMatchObject({ status: 'rejected' });
 });
+
+test("a card's Tailor link opens that application's tailoring screen", async () => {
+  serve([row(7, '구름데이터', 'drafting')]);
+  open();
+  await screen.findByRole('group', { name: 'Application pipeline' });
+  expect(
+    within(cardOf('구름데이터')).getByRole('link', { name: 'Tailor resume for 구름데이터' }),
+  ).toHaveAttribute('href', '/applications/7/tailor');
+});

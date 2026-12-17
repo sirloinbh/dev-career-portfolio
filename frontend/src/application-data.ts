@@ -202,6 +202,8 @@ export type ApplicationPaths = {
   questions: (id: number | string) => string;
   /** The form for them (#51). */
   editQuestions: (id: number | string) => string;
+  /** The screen that tailors the resume to one application's posting (#456). */
+  tailor: (id: number | string) => string;
 };
 
 // A number the person typed goes as the number, or as the text when it is not one, so the server refuses it with a

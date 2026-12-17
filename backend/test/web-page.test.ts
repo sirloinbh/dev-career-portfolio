@@ -394,3 +394,23 @@ test('page reads have their own rate limit', async () => {
     server.close();
   }
 });
+
+test('a homepage read returns the inline style blocks, within the stylesheet limits (#483)', async () => {
+  const oversize = `a{content:"${'x'.repeat(1024 * 1024)}"}`;
+  const many = Array.from({ length: 12 }, (_, i) => `<style>.c${String(i)}{color:#123}</style>`);
+  const html = `<html><head><style media="all">:root{--primary:#0a66ff}</style><style></style><style>${oversize}</style>${many.join('')}</head><body>Acme</body></html>`;
+  const home = await readWebPage(
+    'https://example.com/',
+    'homepage',
+    deps({ 'https://example.com/': () => response(html) }),
+  );
+  assert.equal(home.inlineStyles?.length, 10);
+  assert.equal(home.inlineStyles?.[0], ':root{--primary:#0a66ff}');
+  assert.equal(home.inlineStyles?.[1], '.c0{color:#123}');
+  const posting = await readWebPage(
+    'https://example.com/',
+    'posting',
+    deps({ 'https://example.com/': () => response(html) }),
+  );
+  assert.equal(posting.inlineStyles, undefined);
+});

@@ -159,7 +159,7 @@ export function registerCompanyThemeRoutes(
     }
     const found = extractTheme({
       html: '',
-      css: (page.stylesheets ?? []).map((sheet) => sheet.css),
+      css: [...(page.stylesheets ?? []).map((sheet) => sheet.css), ...(page.inlineStyles ?? [])],
       themeColor: page.themeColor,
     });
     if (found.tokens === null) {

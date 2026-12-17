@@ -58,7 +58,17 @@ test('with a session the API answers and /api/me returns the user', async () => 
   await withApi(async (base) => {
     const me = await fetch(`${base}/me`, signedIn);
     assert.equal(me.status, 200);
-    assert.deepEqual(await me.json(), { user });
+    // auth-client 1.2.0 fills the fields the auth service leaves out with the least-privileged defaults.
+    assert.deepEqual(await me.json(), {
+      user: {
+        ...user,
+        role: 'user',
+        plan: 'free',
+        timeZone: 'Asia/Seoul',
+        locale: 'ko',
+        consentVersion: null,
+      },
+    });
     assert.equal((await fetch(`${base}/educations`, signedIn)).status, 200);
   });
 });

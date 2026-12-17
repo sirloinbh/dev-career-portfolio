@@ -30,6 +30,7 @@ export const webPageReadResponse = z.object({
     .array(z.object({ url: z.string(), css: z.string() }))
     .max(10)
     .optional(),
+  inlineStyles: z.array(z.string()).max(10).optional(),
 });
 
 const STATUS: Record<WebPageErrorCode, number> = {
