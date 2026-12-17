@@ -434,6 +434,19 @@ function stylesheetUrls(html: string, base: URL): URL[] {
   return found;
 }
 
+/** The text of each `<style>` block, with the same size limit per block and the same count limit as linked stylesheets. */
+function inlineStyles(html: string): string[] {
+  const found: string[] = [];
+  for (const match of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)) {
+    const css = (match[1] ?? '').trim();
+    // A block over the limit is skipped, like a linked stylesheet that is too large.
+    if (!css || Buffer.byteLength(css) > MAX_CSS_BYTES) continue;
+    found.push(css);
+    if (found.length >= MAX_STYLESHEETS) break;
+  }
+  return found;
+}
+
 // --- entry point -------------------------------------------------------------------------------------------------
 
 export type WebPageKind = 'posting' | 'homepage';
@@ -446,6 +459,8 @@ export type WebPageResult = {
   needsPastedText: boolean;
   themeColor?: string;
   stylesheets?: { url: string; css: string }[];
+  /** The contents of the page's own `<style>` blocks (homepage reads only). */
+  inlineStyles?: string[];
 };
 
 /** Below this many characters of text the page is treated as unreadable (a JavaScript shell or a block page). */
@@ -485,6 +500,7 @@ export async function readWebPage(
         }
       }
       result.stylesheets = stylesheets;
+      result.inlineStyles = inlineStyles(page.text);
     }
     return result;
   } finally {
