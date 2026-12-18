@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { HttpError, parseId } from '../standard/http.js';
+import { themeTokensSchema } from '../theme-tokens.js';
 import { objectBodyError, requiredText } from './shared.js';
 
 // Share links (#236). A link opens a read-only page with only the items it names. The decision is in
@@ -21,6 +22,13 @@ const shareKinds = [
 type ShareKind = (typeof shareKinds)[number];
 
 const idsError = 'Item ids must be a list of ids';
+const linkedId = (name: string) =>
+  z
+    .int({ error: `Invalid ${name} ID` })
+    .min(1, `Invalid ${name} ID`)
+    .max(999_999_999_999_999, `Invalid ${name} ID`)
+    .nullable()
+    .default(null);
 const idList = z
   .array(
     z.number({ error: idsError }).int(idsError).min(1, idsError).max(999_999_999_999_999, idsError),
@@ -39,13 +47,19 @@ export const shareLinkInput = z
       certifications: idList,
       // The owner's SNS and web links (#300); a link created before they existed has none.
       brandingLinks: idList,
+      // #466: a company theme (applied to the shared page only) and a tailored resume variant (shown as text).
+      companyThemeId: linkedId('company theme'),
+      resumeVariantId: linkedId('resume variant'),
     },
     objectBodyError,
   )
-  .refine((input) => shareKinds.some((kind) => input[kind].length > 0), {
-    error: 'Choose at least one item to share',
-    path: ['careers'],
-  });
+  .refine(
+    (input) => input.resumeVariantId !== null || shareKinds.some((kind) => input[kind].length > 0),
+    {
+      error: 'Choose at least one item to share',
+      path: ['careers'],
+    },
+  );
 
 // 32 random bytes as base64url: always 43 characters of this alphabet. Anything else cannot be a token, so it is
 // refused before a query runs.
@@ -57,17 +71,21 @@ type LinkRow = {
   id: number;
   label: string;
   items: Partial<Record<ShareKind, number[]>>;
+  companyThemeId?: number | null;
+  resumeVariantId?: number | null;
   createdAt: string;
   revokedAt: string | null;
 };
 
-const linkColumns = `id, label, items, created_at AS "createdAt", revoked_at AS "revokedAt"`;
+const linkColumns = `id, label, items, company_theme_id AS "companyThemeId", resume_variant_id AS "resumeVariantId", created_at AS "createdAt", revoked_at AS "revokedAt"`;
 
 function present(row: LinkRow) {
   return {
     id: row.id,
     label: row.label,
     counts: Object.fromEntries(shareKinds.map((kind) => [kind, row.items[kind]?.length ?? 0])),
+    companyThemeId: row.companyThemeId ?? null,
+    resumeVariantId: row.resumeVariantId ?? null,
     createdAt: row.createdAt,
     revokedAt: row.revokedAt,
   };
@@ -115,6 +133,26 @@ export function registerPublicShareRoutes(app: Express, pool: Pool) {
       body[kind] = ids.length === 0 ? [] : (await pool.query(publicQueries[kind], [ids])).rows;
     }
     // A shared page is for the people holding the link: keep it out of caches, search engines and referrers.
+    // The named theme: its tokens only, read back through the same schema that guards a save, so nothing but colours,
+    // one listed font, a radius and a density can reach the page. A theme that no longer parses is left out.
+    body['companyTheme'] = null;
+    if (link.companyThemeId != null) {
+      const { rows: themes } = await pool.query<{ tokens: unknown }>(
+        'SELECT tokens::jsonb AS tokens FROM company_themes WHERE id = $1',
+        [link.companyThemeId],
+      );
+      const parsed = themeTokensSchema.safeParse(themes[0]?.tokens);
+      if (parsed.success) body['companyTheme'] = { tokens: parsed.data };
+    }
+    // The named resume variant: its text only, never the coverage report.
+    body['resumeVariant'] = null;
+    if (link.resumeVariantId != null) {
+      const { rows: variants } = await pool.query<{ id: number; body: string }>(
+        'SELECT id, body FROM application_resume_variants WHERE id = $1',
+        [link.resumeVariantId],
+      );
+      if (variants[0]) body['resumeVariant'] = variants[0];
+    }
     res.set({
       'Cache-Control': 'no-store',
       'X-Robots-Tag': 'noindex, nofollow',
@@ -135,12 +173,27 @@ export function registerShareLinkRoutes(app: Express, pool: Pool) {
 
   app.post('/api/share-links', async (req, res) => {
     const input = shareLinkInput.parse(req.body);
+    // The named theme and variant must exist now; a missing one is a 404 with its own message.
+    for (const [id, table, message] of [
+      [input.companyThemeId, 'company_themes', 'Company theme not found'],
+      [input.resumeVariantId, 'application_resume_variants', 'Resume variant not found'],
+    ] as const) {
+      if (id === null) continue;
+      const { rowCount } = await pool.query(`SELECT 1 FROM ${table} WHERE id = $1`, [id]);
+      if (rowCount === 0) throw new HttpError(404, message);
+    }
     const token = randomBytes(32).toString('base64url');
     const items = Object.fromEntries(shareKinds.map((kind) => [kind, [...new Set(input[kind])]]));
     const { rows } = await pool.query<LinkRow>(
-      `INSERT INTO share_links (label, token_hash, items) VALUES ($1, $2, $3)
-       RETURNING ${linkColumns}`,
-      [input.label, hashToken(token), JSON.stringify(items)],
+      `INSERT INTO share_links (label, token_hash, items, company_theme_id, resume_variant_id)
+       VALUES ($1, $2, $3, $4, $5) RETURNING ${linkColumns}`,
+      [
+        input.label,
+        hashToken(token),
+        JSON.stringify(items),
+        input.companyThemeId,
+        input.resumeVariantId,
+      ],
     );
     const [row] = rows;
     if (!row) throw new Error('INSERT INTO share_links returned no row');

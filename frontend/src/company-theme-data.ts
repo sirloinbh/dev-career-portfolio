@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useEffect } from 'react';
 
 import { requestJson } from './lib/api';
 import { listQuery } from './list-query';
@@ -219,6 +219,19 @@ export function fontHref(tokens: ThemeTokens): string | null {
   const name = tokens.font.name;
   if (name === null) return null;
   return `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replaceAll('%20', '+')}:wght@400;600;700&display=swap`;
+}
+
+/** Loads the theme's one Google Fonts family while the component is mounted. */
+export function useThemeFont(tokens: ThemeTokens | null) {
+  const href = tokens === null ? null : fontHref(tokens);
+  useEffect(() => {
+    if (href === null) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.append(link);
+    return () => link.remove();
+  }, [href]);
 }
 
 /** A short name for a theme in a list: the host of its homepage. */

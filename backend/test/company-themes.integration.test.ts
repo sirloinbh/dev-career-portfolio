@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { operations } from '../src/openapi.js';
 import { buildTheme, contrastFailures, type ThemeTokens } from '../src/theme-tokens.js';
 import type { WebPageDeps } from '../src/web-page.js';
-import { testDatabaseUrl, withApi } from './helpers.js';
+import { lockPortfolio, testDatabaseUrl, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
 const url = testDatabaseUrl();
@@ -25,6 +25,8 @@ test(
   'company themes are saved repaired, read, listed by application, updated and deleted',
   { skip: !url },
   async (t) => {
+    // This test empties company_themes, so it takes the same lock as the share-link tests that read a theme (#466).
+    await lockPortfolio(t);
     const pool = new Pool({ connectionString: url });
     t.after(() => pool.end());
     await pool.query('DELETE FROM company_themes');

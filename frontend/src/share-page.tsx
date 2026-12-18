@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
 
 import { platformNames } from './branding-data';
 import { careerPeriodText } from './career-data';
+import { themeStyle, useThemeFont } from './company-theme-data';
 import { ExternalLink } from './components/external-link/external-link';
+import { Markdown } from './components/markdown/markdown';
 import { Spinner } from './components/ui/spinner';
 import { degreeLabels, statusLabels } from './education-data';
 import { formatDate } from './lib/format';
@@ -45,6 +47,14 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 const Text = ({ value }: { value: string | null }) =>
   value ? <p className="text-body-sm wrap-anywhere whitespace-pre-line">{value}</p> : null;
 
+const darkQuery = '(prefers-color-scheme: dark)';
+const subscribeScheme = (notify: () => void) => {
+  const query = window.matchMedia(darkQuery);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+};
+const prefersDark = () => window.matchMedia(darkQuery).matches;
+
 function Portfolio({ data }: { data: SharedPortfolio }) {
   return (
     <div className="flex flex-col gap-8">
@@ -52,6 +62,14 @@ function Portfolio({ data }: { data: SharedPortfolio }) {
         <h1 id="page-title">{data.label}</h1>
         <p className="text-body-sm text-muted-foreground">Shared portfolio, read only.</p>
       </header>
+      {data.resumeVariant ? (
+        <section aria-labelledby="share-resume" className="flex flex-col gap-3">
+          <h2 id="share-resume">Resume</h2>
+          <div className="rounded-xl border p-4">
+            <Markdown headingStart={3}>{data.resumeVariant.body}</Markdown>
+          </div>
+        </section>
+      ) : null}
       {data.careers.length > 0 ? (
         <Section title={shareKindTitles.careers}>
           {data.careers.map((c) => (
@@ -159,9 +177,20 @@ export function SharedPortfolioPage() {
         </p>
       </div>
     );
+  // A company theme (#466) applies to this page only: scoped variables on this wrapper, in the visitor's light or dark
+  // mode. The rest of the app, and the public Home page, keep the normal look.
+  const tokens = state.status === 'ok' ? (state.data.companyTheme?.tokens ?? null) : null;
+  const dark = useSyncExternalStore(subscribeScheme, prefersDark, () => false);
+  useThemeFont(tokens);
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-3xl p-4 sm:p-8" aria-labelledby="page-title">
-      {body}
-    </main>
+    <div
+      data-company-theme={tokens ? (dark ? 'dark' : 'light') : undefined}
+      style={tokens ? themeStyle(tokens, dark ? 'dark' : 'light') : undefined}
+      className={`min-h-dvh bg-background font-sans text-foreground${tokens ? (dark ? ' dark' : ' light') : ''}`}
+    >
+      <main className="mx-auto min-h-dvh w-full max-w-3xl p-4 sm:p-8" aria-labelledby="page-title">
+        {body}
+      </main>
+    </div>
   );
 }

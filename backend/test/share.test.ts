@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
+import { buildTheme } from '../src/theme-tokens.js';
 import { withApi } from './helpers.js';
 
 // Share links (#236) with a scripted pool: the route logic, the public/private split and the refusals need no database.
@@ -72,6 +73,8 @@ test('the public route works without a session and returns only the chosen items
         educations: [],
         certifications: [],
         brandingLinks: [],
+        companyTheme: null,
+        resumeVariant: null,
       });
       assert.equal(shared.headers.get('cache-control'), 'no-store');
       assert.equal(shared.headers.get('referrer-policy'), 'no-referrer');
@@ -196,6 +199,8 @@ test('creating a link returns the token once and stores only its hash', async ()
       id: 3,
       label: 'Resume',
       counts: { careers: 0, projects: 2, educations: 0, certifications: 0, brandingLinks: 0 },
+      companyThemeId: null,
+      resumeVariantId: null,
       createdAt: 't',
       revokedAt: null,
     });
@@ -203,4 +208,114 @@ test('creating a link returns the token once and stores only its hash', async ()
     assert.equal(insert?.params[1], createHash('sha256').update(token).digest('hex'));
     assert.ok(!JSON.stringify(insert?.params).includes(token));
   });
+});
+
+const themeTokens = buildTheme({
+  background: '#ffffff',
+  foreground: '#111111',
+  brand: '#0a5cff',
+  radius: 8,
+  density: 'normal',
+  font: { name: 'Inter', generic: 'sans' },
+}).tokens;
+
+test('a link returns only the theme tokens and the variant text it names, never the coverage report', async () => {
+  const { pool, calls } = scriptedPool(({ sql }) => {
+    if (sql.includes('FROM share_links'))
+      return [
+        {
+          id: 1,
+          label: 'For Acme',
+          items: { projects: [7] },
+          companyThemeId: 5,
+          resumeVariantId: 9,
+          createdAt: 'x',
+          revokedAt: null,
+        },
+      ];
+    if (sql.includes('FROM company_themes')) return [{ tokens: themeTokens }];
+    if (sql.includes('FROM application_resume_variants')) return [{ id: 9, body: '# Tailored' }];
+    return [];
+  });
+  await withApi(
+    pool,
+    async (call) => {
+      const shared = await call(`/api/share/${validToken}`);
+      assert.equal(shared.status, 200);
+      assert.deepEqual(shared.data['companyTheme'], { tokens: themeTokens });
+      assert.deepEqual(shared.data['resumeVariant'], { id: 9, body: '# Tailored' });
+      assert.deepEqual(calls.find((c) => c.sql.includes('FROM company_themes'))?.params, [5]);
+      const variant = calls.find((c) => c.sql.includes('FROM application_resume_variants'));
+      assert.deepEqual(variant?.params, [9]);
+      assert.doesNotMatch(variant?.sql ?? '', /coverage/);
+      assert.match(shared.headers.get('x-robots-tag') ?? '', /noindex/);
+    },
+    { auth: refuseAll },
+  );
+});
+
+test('a theme whose stored tokens no longer pass the schema is left out of the public answer', async () => {
+  const { pool } = scriptedPool(({ sql }) => {
+    if (sql.includes('FROM share_links'))
+      return [{ id: 1, label: 'x', items: { projects: [7] }, companyThemeId: 5, createdAt: 'x' }];
+    if (sql.includes('FROM company_themes'))
+      return [{ tokens: { ...themeTokens, radius: 'url(https://evil.example)' } }];
+    return [];
+  });
+  await withApi(
+    pool,
+    async (call) => {
+      const shared = await call(`/api/share/${validToken}`);
+      assert.equal(shared.status, 200);
+      assert.equal(shared.data['companyTheme'], null);
+      assert.doesNotMatch(JSON.stringify(shared.data), /evil/);
+    },
+    { auth: refuseAll },
+  );
+});
+
+test('a link can share only a resume variant, and the ids must be valid', async () => {
+  const { pool, calls } = scriptedPool(({ sql, params }) =>
+    !sql.includes('INSERT')
+      ? [{ ok: 1 }]
+      : [
+          {
+            id: 3,
+            label: params[0],
+            items: JSON.parse(params[2] as string),
+            companyThemeId: params[3],
+            resumeVariantId: params[4],
+            createdAt: 't',
+            revokedAt: null,
+          },
+        ],
+  );
+  await withApi(pool, async (call) => {
+    const post = (body: unknown) => call('/api/share-links', { method: 'POST', body });
+    assert.equal((await post({ label: 'x', companyThemeId: 4 })).status, 400);
+    assert.equal((await post({ label: 'x', resumeVariantId: 0 })).status, 400);
+    assert.equal((await post({ label: 'x', resumeVariantId: 'a' })).status, 400);
+    assert.equal(calls.length, 0);
+    const created = await post({ label: 'x', resumeVariantId: 9, companyThemeId: 4 });
+    assert.equal(created.status, 201);
+    assert.deepEqual(calls.find((c) => c.sql.includes('INSERT'))?.params.slice(3), [4, 9]);
+    const link = created.data['shareLink'] as Record<string, unknown>;
+    assert.equal(link['companyThemeId'], 4);
+    assert.equal(link['resumeVariantId'], 9);
+  });
+});
+
+test('a theme or variant that does not exist is a 404 and no link is made', async () => {
+  const { pool, calls } = scriptedPool(({ sql }) =>
+    sql.includes('application_resume_variants') ? [] : [{ '?column?': 1 }],
+  );
+  await withApi(pool, async (call) => {
+    const { status, data } = await call('/api/share-links', {
+      method: 'POST',
+      body: { label: 'x', projects: [1], companyThemeId: 4, resumeVariantId: 99 },
+    });
+    assert.equal(status, 404);
+    assert.equal(data['error'], 'Resume variant not found');
+  });
+  assert.equal(calls.filter((c) => c.sql.includes('INSERT')).length, 0);
 });

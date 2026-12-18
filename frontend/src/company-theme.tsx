@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   type Adjustment,
@@ -10,12 +10,12 @@ import {
   contrastWarnings,
   densities,
   fontGenerics,
-  fontHref,
   freeFonts,
   type Mode,
   themeName,
   themeStyle,
   type ThemeTokens,
+  useThemeFont,
   warningText,
 } from './company-theme-data';
 import { RetryButton } from './components/load-state/load-state';
@@ -43,19 +43,6 @@ const modes = [
   { value: 'dark', label: 'Dark' },
 ] as const;
 const sameTokens = (a: ThemeTokens, b: ThemeTokens) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Loads the theme's one Google Fonts family while the screen is open, so the preview shows the real font. */
-function useThemeFont(tokens: ThemeTokens) {
-  const href = fontHref(tokens);
-  useEffect(() => {
-    if (href === null) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    document.head.append(link);
-    return () => link.remove();
-  }, [href]);
-}
 
 const sampleProjects = [
   { name: 'Sample project', note: 'A short line about what it does and the result.' },

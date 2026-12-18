@@ -379,7 +379,7 @@ export const operations: Record<string, Operation> = {
 
   'GET /api/share/:token': {
     summary:
-      'Public, no sign-in: the items a share link names, read-only. 404 for an unknown, malformed or revoked token',
+      'Public, no sign-in: the items a share link names, read-only, with the one company theme (tokens only) and the one tailored resume variant (text only) it names, or null. 404 for an unknown, malformed or revoked token',
     status: [200, 404],
     public: true,
   },
@@ -461,9 +461,10 @@ export const operations: Record<string, Operation> = {
   },
   'GET /api/share-links': { summary: 'List the share links (never the tokens)', status: [200] },
   'POST /api/share-links': {
-    summary: 'Create a share link for chosen items; the answer holds the token once',
+    summary:
+      'Create a share link for chosen items, optionally with a company theme and a tailored resume variant; the answer holds the token once',
     body: ['ShareLink', shareLinkInput],
-    status: [201, 400],
+    status: [201, 400, 404],
   },
   'POST /api/share-links/:id/revoke': {
     summary: 'Revoke a share link so it opens nothing',
