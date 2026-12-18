@@ -262,6 +262,9 @@ test('a failed answer offers a retry, and the saved versions list newest first w
   expect(await screen.findByText('Could not write the resume. Try again.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 
+  expect(screen.getByRole('link', { name: 'Review version 1' }).getAttribute('href')).toBe(
+    '/applications/7/tailor/review/2',
+  );
   await user.click(screen.getByRole('button', { name: 'Edit version 1' }));
   const editor = await screen.findByLabelText<HTMLTextAreaElement>('Saved version');
   expect(editor.value).toBe('# Older');

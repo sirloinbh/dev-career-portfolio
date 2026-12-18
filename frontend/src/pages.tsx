@@ -10,6 +10,9 @@ export const EditApplication = lazyPage(() =>
 export const NewApplication = lazyPage(() =>
   import('./applications').then((m) => m.NewApplication),
 );
+export const TailorReviewScreen = lazyPage(() =>
+  import('./tailor-review').then((m) => m.TailorReviewScreen),
+);
 export const TailorResumeScreen = lazyPage(() =>
   import('./tailor-resume').then((m) => m.TailorResumeScreen),
 );
@@ -93,6 +96,7 @@ const all = [
   SettingsScreen,
   ShareScreen,
   TailorResumeScreen,
+  TailorReviewScreen,
   TailorScreen,
   SharedPortfolioPage,
   EditSkill,

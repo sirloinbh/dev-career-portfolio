@@ -65,6 +65,7 @@ import {
   ShareScreen,
   SkillList,
   TailorResumeScreen,
+  TailorReviewScreen,
   TailorScreen,
   TimelinePage,
 } from './pages';
@@ -106,6 +107,7 @@ const pages = {
   editApplication: '/applications/:id/edit',
   tailor: '/applications/:id/tailor',
   tailorResume: '/applications/:id/tailor/resume',
+  tailorReview: '/applications/:id/tailor/review/:variantId',
   postings: '/postings',
   newPosting: '/postings/new',
   editPosting: '/postings/:id/edit',
@@ -391,6 +393,7 @@ function PrivateApp() {
               />
               <Route path={pages.tailor} element={<TailorScreen />} />
               <Route path={pages.tailorResume} element={<TailorResumeScreen />} />
+              <Route path={pages.tailorReview} element={<TailorReviewScreen />} />
               <Route path={pages.resume} element={<ResumeScreen />} />
               <Route path={pages.share} element={<ShareScreen />} />
               <Route path={pages.branding} element={<BrandingScreen />} />
