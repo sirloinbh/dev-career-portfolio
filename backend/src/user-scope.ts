@@ -166,7 +166,7 @@ export function userPool(pool: Pool, userId: string | undefined): Pool {
 }
 
 /** Runs `fn` as `userId`: every query of a `scopedPool` inside it uses that user. For the AI tool calls. */
-export function runAsUser<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+function runAsUser<T>(userId: string, fn: () => Promise<T>): Promise<T> {
   return current.run({ userId, owner: true }, fn);
 }
 
