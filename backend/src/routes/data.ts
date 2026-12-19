@@ -341,7 +341,7 @@ async function replaceAll(
         );
         await client.query(
           `SELECT setval($1::regclass, m) FROM (SELECT max(id) AS m FROM ${table.name}) top
-           WHERE m IS NOT NULL AND m > (SELECT last_value FROM pg_sequences WHERE quote_ident(schemaname) || '.' || quote_ident(sequencename) = $2::text)`,
+           WHERE m IS NOT NULL AND m >= coalesce((SELECT last_value FROM pg_sequences WHERE quote_ident(schemaname) || '.' || quote_ident(sequencename) = $2::text), 0)`,
           [named[0]?.name, named[0]?.name],
         );
       }
