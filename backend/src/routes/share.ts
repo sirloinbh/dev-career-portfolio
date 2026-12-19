@@ -6,6 +6,7 @@ import { z } from 'zod/v4';
 
 import { HttpError, parseId } from '../standard/http.js';
 import { themeTokensSchema } from '../theme-tokens.js';
+import { userPool } from '../user-scope.js';
 import { objectBodyError, requiredText } from './shared.js';
 
 // Share links (#236). A link opens a read-only page with only the items it names. The decision is in
@@ -117,27 +118,50 @@ const linkNotFound = () => new HttpError(404, 'Share link not found');
  * The public read-only route. app.ts registers it BEFORE the sign-in guard; it is the only route that is. It answers
  * GET only, and the same 404 for a malformed, unknown or revoked token, so a token cannot be probed.
  */
+/**
+ * The unrevoked link behind a token, with the user who made it. A visitor has no user, so the policy
+ * `share_links_public_lookup` lets this one read through `app.share_token_hash`, set for this transaction only: it opens
+ * one link whose token the visitor already holds, nothing else.
+ */
+async function findPublicLink(pool: Pool, tokenHash: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.share_token_hash', $1, true)", [tokenHash]);
+    const { rows } = await client.query<LinkRow & { userId: string }>(
+      `SELECT ${linkColumns}, user_id AS "userId" FROM share_links WHERE token_hash = $1 AND revoked_at IS NULL`,
+      [tokenHash],
+    );
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export function registerPublicShareRoutes(app: Express, pool: Pool) {
   app.get('/api/share/:token', async (req, res) => {
     const { token } = req.params;
     if (!TOKEN_PATTERN.test(token)) throw linkNotFound();
-    const { rows } = await pool.query<LinkRow>(
-      `SELECT ${linkColumns} FROM share_links WHERE token_hash = $1 AND revoked_at IS NULL`,
-      [hashToken(token)],
-    );
-    const link = rows[0];
-    if (!link) throw linkNotFound();
+    const found = await findPublicLink(pool, hashToken(token));
+    if (!found) throw linkNotFound();
+    const { userId, ...link } = found;
+    // Everything the page shows is read as the person who made the link, never as a visitor (#353).
+    const db = userPool(pool, userId);
     const body: Record<string, unknown> = { label: link.label };
     for (const kind of shareKinds) {
       const ids = link.items[kind] ?? [];
-      body[kind] = ids.length === 0 ? [] : (await pool.query(publicQueries[kind], [ids])).rows;
+      body[kind] = ids.length === 0 ? [] : (await db.query(publicQueries[kind], [ids])).rows;
     }
     // A shared page is for the people holding the link: keep it out of caches, search engines and referrers.
     // The named theme: its tokens only, read back through the same schema that guards a save, so nothing but colours,
     // one listed font, a radius and a density can reach the page. A theme that no longer parses is left out.
     body['companyTheme'] = null;
     if (link.companyThemeId != null) {
-      const { rows: themes } = await pool.query<{ tokens: unknown }>(
+      const { rows: themes } = await db.query<{ tokens: unknown }>(
         'SELECT tokens::jsonb AS tokens FROM company_themes WHERE id = $1',
         [link.companyThemeId],
       );
@@ -147,7 +171,7 @@ export function registerPublicShareRoutes(app: Express, pool: Pool) {
     // The named resume variant: its text only, never the coverage report.
     body['resumeVariant'] = null;
     if (link.resumeVariantId != null) {
-      const { rows: variants } = await pool.query<{ id: number; body: string }>(
+      const { rows: variants } = await db.query<{ id: number; body: string }>(
         'SELECT id, body FROM application_resume_variants WHERE id = $1',
         [link.resumeVariantId],
       );

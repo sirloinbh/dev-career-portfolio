@@ -7,12 +7,18 @@ import { z } from 'zod/v4';
 
 import { HttpError } from '../standard/http.js';
 import { exportLevel, levelBackup, restoreLevel } from '../standard/level.js';
+import { currentIsOwner } from '../user-scope.js';
 
 // Export and import of every record as one JSON file (#222). The format is in docs/data-format.md.
 
 export const exportFormat = 'dev-career-portfolio-export';
 export const exportVersion = 1;
 export const importPath = '/api/data/import';
+
+// The signed-in user of this connection: the id the request's pool set (app.user_id), or 'local' like the default of
+// every user_id column (#353). The export and the import name it themselves, so they never depend on row-level
+// security alone.
+const currentUser = "coalesce(nullif(current_setting('app.user_id', true), ''), 'local')";
 
 // Every table that holds the user's records, in an order where a table comes after the tables it points
 // to (projects.career_id -> careers, project_skills -> projects and skills, cover_letter_questions, interviews, application_status_history and application_projects -> applications and projects). A new
@@ -112,8 +118,12 @@ export const importFile = z.object(
 type Rows = Record<string, unknown>[];
 
 // Columns that no longer exist. An export made before they were dropped still carries them; the import ignores them
-// instead of refusing the whole file (projects.technologies, dropped in #332).
-const retiredColumns: Record<string, readonly string[]> = { projects: ['technologies'] };
+// instead of refusing the whole file (projects.technologies, dropped in #332). Every row belongs to the user who imports
+// it, so a file's own user_id is ignored too (#353).
+const retiredColumns: Record<string, readonly string[]> = Object.fromEntries([
+  ...dataTables.map((table) => [table.name, ['user_id']] as const),
+  ['projects', ['technologies', 'user_id']] as const,
+]);
 
 /** The tables without the retired columns, so an older export file imports. The input is not changed. */
 export function withoutRetiredColumns(
@@ -177,11 +187,11 @@ async function streamExport(pool: Pool, res: Response) {
     for (const table of dataTables) {
       const binary = binaryColumns[table.name];
       const record = binary
-        ? `to_jsonb(t) || jsonb_build_object('${binary}', translate(encode(t.${binary}, 'base64'), E'\\n', ''))`
-        : 'to_jsonb(t)';
+        ? `(to_jsonb(t) - 'user_id') || jsonb_build_object('${binary}', translate(encode(t.${binary}, 'base64'), E'\\n', ''))`
+        : "to_jsonb(t) - 'user_id'";
       await client.query(
         `DECLARE export_cursor NO SCROLL CURSOR FOR
-         SELECT ${record} AS record FROM ${table.name} t ORDER BY ${table.order}`,
+         SELECT ${record} AS record FROM ${table.name} t WHERE t.user_id = ${currentUser} ORDER BY ${table.order}`,
       );
       await write(res, `${firstTable ? '' : ','}${JSON.stringify(table.name)}:[`);
       firstTable = false;
@@ -200,9 +210,10 @@ async function streamExport(pool: Pool, res: Response) {
       await client.query('CLOSE export_cursor');
       await write(res, ']');
     }
-    const level = await exportLevel(client);
+    // The Level menu tables are the owner's alone (#353); another user's file has no Level section.
+    const level = currentIsOwner() ? await exportLevel(client) : undefined;
     await client.query('COMMIT');
-    await write(res, `},"level":${JSON.stringify(level)}}`);
+    await write(res, level ? `},"level":${JSON.stringify(level)}}` : '}}');
     res.end();
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
@@ -297,10 +308,11 @@ async function replaceAll(
   let current = '';
   try {
     await client.query('BEGIN');
-    // Replace, never merge: the tables are emptied first, and the ids restart from the file's own.
-    await client.query(
-      `TRUNCATE ${dataTables.map((table) => table.name).join(', ')} RESTART IDENTITY`,
-    );
+    // Replace, never merge: this user's rows are removed first (children before the tables they point to), and the ids
+    // come from the file. Other users' rows stay (#353).
+    for (const table of [...dataTables].reverse()) {
+      await client.query(`DELETE FROM ${table.name} WHERE user_id = ${currentUser}`);
+    }
     const imported: Record<string, number> = {};
     for (const table of dataTables) {
       current = table.name;
@@ -322,9 +334,15 @@ async function replaceAll(
         );
       }
       if (table.identity) {
+        // Raise the sequence to the file's highest id, never lower it: another user's rows may hold higher ids that
+        // this user cannot see (#353).
+        const { rows: named } = await client.query<{ name: string }>(
+          `SELECT pg_get_serial_sequence('${table.name}', 'id') AS name`,
+        );
         await client.query(
-          `SELECT setval(pg_get_serial_sequence('${table.name}', 'id'),
-                         coalesce(max(id), 1), max(id) IS NOT NULL) FROM ${table.name}`,
+          `SELECT setval($1::regclass, m) FROM (SELECT max(id) AS m FROM ${table.name}) top
+           WHERE m IS NOT NULL AND m > (SELECT last_value FROM pg_sequences WHERE quote_ident(schemaname) || '.' || quote_ident(sequencename) = $2::text)`,
+          [named[0]?.name, named[0]?.name],
         );
       }
     }
