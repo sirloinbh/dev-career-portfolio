@@ -1,5 +1,5 @@
 {
-  "centralSha": "d2977a4a5e926add3a4f1364eba81937745bf834",
+  "centralSha": "d68020020ac79b2f6f018f971a2ceaa740d2efcd",
   "profile": "app",
   "project": "dev-career-portfolio",
   "files": {
@@ -319,6 +319,11 @@
       "sha256": "14c9830c0d4fa071016c5e2ac134f331bad410f31e109e607a57ad8814e55a51",
       "source": "templates/app/backend/src/standard/db.ts"
     },
+    "backend/src/standard/health.ts": {
+      "mode": "full",
+      "sha256": "033b913bc09cad18d90dffc2e86055490075b2e41d71cc7de564ed87919c9544",
+      "source": "templates/app/backend/src/standard/health.ts"
+    },
     "backend/src/standard/http.ts": {
       "mode": "full",
       "sha256": "b8c8c92d71ccec8b14bdb61746dd834b253dfe8f6603d864f95381ea046d36ab",
@@ -363,6 +368,11 @@
       "mode": "full",
       "sha256": "4da3c0a447a5daee2b66e502a75d908b6f8f831d4199a0a6705033bb28f5011a",
       "source": "templates/app/backend/src/standard/tools.ts"
+    },
+    "backend/src/standard/user-data.ts": {
+      "mode": "full",
+      "sha256": "e9263c5d581e3ce0c2bb68d0efac6a369b34520f1425f60521902dc1cd9b27cd",
+      "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
@@ -2433,7 +2443,7 @@
         "devDependencies.eslint": "10.15.0",
         "devDependencies.eslint-config-prettier": "10.1.8",
         "devDependencies.eslint-plugin-react-hooks": "7.1.1",
-        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.0",
+        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.1",
         "devDependencies.eslint-plugin-react-refresh": "0.5.7",
         "devDependencies.eslint-plugin-simple-import-sort": "14.0.0",
         "devDependencies.globals": "16.5.0",
