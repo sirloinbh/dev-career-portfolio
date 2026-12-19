@@ -5,6 +5,7 @@ import { certManagerClientFromEnv } from './cert-manager-client.js';
 import { aiServiceFromEnv } from './routes/ai-draft.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
+import { accessFromEnv } from './user-scope.js';
 
 if (!process.env['DATABASE_URL']) {
   console.error(
@@ -28,8 +29,11 @@ const pool = createPool(
 // The sign-in is on in compose (AUTH_INTERNAL_URL), so the server listens on every interface behind the proxy; a local run
 // without it listens on 127.0.0.1 only (#898).
 const auth = sharedAuth();
+// With the sign-in on, who may use the API depends on whether the database role keeps users apart (#353).
+const access = auth ? await accessFromEnv(pool) : undefined;
 const server = createApp(pool, {
   auth,
+  access,
   toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
   certManager: certManagerClientFromEnv(process.env),
   aiService: aiServiceFromEnv(process.env),
