@@ -21,7 +21,12 @@ async function withApi(run: (base: string, sessionChecks: () => number) => Promi
       return { ok: true, status: 200, json: async () => (ok ? { user } : null) };
     },
   });
-  const pool = { query: async () => ({ rows: [] }) } as unknown as Pool;
+  // The scoped pool (#353) checks a connection out for every query, so the fake has one.
+  const query = async () => ({ rows: [] });
+  const pool = {
+    query,
+    connect: async () => ({ query, release: () => undefined }),
+  } as unknown as Pool;
   const server = createApp(pool, { auth }).listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const address = server.address();

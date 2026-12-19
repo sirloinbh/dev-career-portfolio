@@ -35,6 +35,7 @@ import { createErrorHandler, notFound, requestLog, serviceDate } from './standar
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { scopedPool, userScope } from './user-scope.js';
 import type { WebPageDeps } from './web-page.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
@@ -43,7 +44,7 @@ types.setTypeParser(1082, (value) => value);
 setInt8Parser(types);
 
 export function createApp(
-  pool: Pool,
+  basePool: Pool,
   options: {
     today?: () => string;
     /** The time of day in Asia/Seoul as HH:MM; tests pin it (#443). */
@@ -58,6 +59,9 @@ export function createApp(
     webPage?: { deps?: WebPageDeps | undefined; readsPerMinute?: number | undefined } | undefined;
   } = {},
 ) {
+  // With the sign-in on, every request's queries run as the signed-in user (#353). The public routes (they run before
+  // the sign-in) and a local run without sign-in use the plain pool.
+  const pool = options.auth ? scopedPool(basePool) : basePool;
   const today = options.today ?? (() => serviceDate());
   const app = express();
   app.disable('x-powered-by');
@@ -76,7 +80,10 @@ export function createApp(
   // #452: the Home page is public too (docs/decisions/0002-public-home-page.md); saving it stays behind the guard.
   registerPublicHomeRoutes(app, pool);
   // #106: the shared sign-in guards every /api route except /api/health, before any route registers.
-  if (options.auth) app.use('/api', options.auth);
+  if (options.auth) {
+    app.use('/api', options.auth);
+    app.use('/api', userScope());
+  }
   app.get('/api/me', meHandler);
   app.get('/api/health', async (_req, res) => {
     try {
