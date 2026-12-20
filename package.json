@@ -46,15 +46,6 @@
     "typescript-eslint": "8.73.0"
   },
   "overrides": {
-    "eslint": {
-      "minimatch": "11.0.4"
-    },
-    "typescript-eslint": {
-      "minimatch": "11.0.4"
-    },
-    "eslint-plugin-jsx-a11y-x": {
-      "minimatch": "11.0.4"
-    },
     "playwright-core": "1.63.0"
   },
   "allowScripts": {
