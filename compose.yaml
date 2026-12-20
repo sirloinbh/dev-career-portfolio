@@ -24,6 +24,8 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-career}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-career}
       PORT: 3108
+      # The deployed commit, shown by /api/health (project-standards#1693).
+      APP_COMMIT: ${IMAGE_TAG:-}
       # Bind every interface inside the container; the host publishes the port on 127.0.0.1 only.
       HOST: 0.0.0.0
       TZ: Asia/Seoul
