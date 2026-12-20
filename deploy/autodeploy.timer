@@ -7,6 +7,8 @@ Description=Check origin/main of dev-career-portfolio for a new CI-passed commit
 OnBootSec=3min 80s
 OnUnitActiveSec=2min
 AccuracySec=15s
+# A random delay of up to 30 seconds keeps the apps' timers from all calling GitHub in the same second (#1704).
+RandomizedDelaySec=30s
 
 [Install]
 WantedBy=timers.target
