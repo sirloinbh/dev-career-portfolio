@@ -74,6 +74,8 @@ export const skippedTables = [
   'plan_revisions',
   'sub_goals',
   'goal_links',
+  // #493: each person's own time zone and currency; a preference, not a record, so it stays out of the file.
+  'user_settings',
 ] as const;
 
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
