@@ -35,6 +35,12 @@ function serve(initial: BrandingLink[], options: { failList?: boolean } = {}) {
       const json = (data: object, status = 200) =>
         Promise.resolve(new Response(JSON.stringify(data), { status }));
       if (url === '/api/health') return json({ today: '2026-11-05' });
+      // #493: a user with saved settings goes straight to the app.
+      if (url === '/api/settings')
+        return json({
+          settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+          saved: true,
+        });
       if (url === '/api/branding-links' && method === 'GET') {
         if (options.failList) return json({ error: 'down' }, 500);
         return json({ brandingLinks: [...links].sort((a, b) => a.sortOrder - b.sortOrder) });
