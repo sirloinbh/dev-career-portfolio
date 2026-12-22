@@ -106,11 +106,18 @@ test('an older export that still has projects.technologies is read without that 
     { id: 1, name: 'A' },
     { id: 2, name: 'B' },
   ]);
-  assert.equal(cleaned['skills'], tables.skills);
+  assert.deepEqual(cleaned['skills'], tables.skills);
   // The input is not changed, and a file without the key comes back equal.
   assert.deepEqual(tables.projects[0], { id: 1, name: 'A', technologies: ['TypeScript'] });
   assert.deepEqual(withoutRetiredColumns({ projects: [{ id: 2, name: 'B' }] }), {
     projects: [{ id: 2, name: 'B' }],
+  });
+});
+
+// A file's own user_id is ignored: every row belongs to the user who imports it (#353).
+test('the import ignores the user_id of a file', () => {
+  assert.deepEqual(withoutRetiredColumns({ skills: [{ id: 1, name: 'x', user_id: 'someone' }] }), {
+    skills: [{ id: 1, name: 'x' }],
   });
 });
 
@@ -122,7 +129,7 @@ test('the export streams table by table in small batches and is one valid versio
   const client = {
     release: () => undefined,
     query: async (sql: string) => {
-      const declare = /FROM (\w+) t ORDER BY/.exec(sql);
+      const declare = /FROM (\w+) t WHERE/.exec(sql);
       if (sql.includes('DECLARE')) {
         table = declare?.[1] ?? '';
         // 12 rows in every table that holds files, 450 in the others.

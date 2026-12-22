@@ -12,12 +12,19 @@ type Call = { sql: string; params: unknown[] };
 
 function scriptedPool(answer: (call: Call) => unknown[]) {
   const calls: Call[] = [];
+  const query = async (sql: string, params: unknown[] = []) => {
+    calls.push({ sql, params });
+    const rows = answer({ sql, params });
+    return { rows, rowCount: rows.length };
+  };
+  // The public lookup reads the link in a short transaction (#353); the transaction statements are not recorded.
   const pool = {
-    query: async (sql: string, params: unknown[] = []) => {
-      calls.push({ sql, params });
-      const rows = answer({ sql, params });
-      return { rows, rowCount: rows.length };
-    },
+    query,
+    connect: async () => ({
+      query: async (sql: string, params: unknown[] = []) =>
+        /^(BEGIN|COMMIT|ROLLBACK|SELECT set_config)/.test(sql) ? { rows: [] } : query(sql, params),
+      release: () => undefined,
+    }),
   } as unknown as Pool;
   return { pool, calls };
 }

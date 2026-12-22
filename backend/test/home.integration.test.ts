@@ -65,7 +65,7 @@ test(
     // The database refuses a home text the API would refuse too.
     await assert.rejects(
       pool.query(`INSERT INTO app_settings (key, value) VALUES ('home.headline', '')
-                  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`),
+                  ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value`),
       /app_settings_home_text/,
     );
   },

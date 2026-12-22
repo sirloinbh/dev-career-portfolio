@@ -2,6 +2,7 @@ import type { Express } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { userPool } from '../user-scope.js';
 import { objectBodyError } from './shared.js';
 
 // The Home page (#452): the owner's one-line introduction, self-introduction and resume, written in Markdown. The page
@@ -75,9 +76,11 @@ async function readHome(pool: Pick<Pool, 'query'>): Promise<Home> {
  * The public read. app.ts registers it BEFORE the sign-in guard, next to the share route. It answers GET only, so a
  * visitor can never write. Unlike a share page it may be indexed by search engines (user decision 2026-12-16).
  */
-export function registerPublicHomeRoutes(app: Express, pool: Pool) {
+export function registerPublicHomeRoutes(app: Express, pool: Pool, ownerUserId?: string) {
+  // A visitor has no user: the page shows the owner's Home, so it is read as the owner (#353).
+  const owner = userPool(pool, ownerUserId);
   app.get('/api/home', async (_req, res) => {
-    const home = await readHome(pool);
+    const home = await readHome(owner);
     // Revalidate on every visit, so an edit shows at once; no-referrer like the share page.
     res.set({ 'Cache-Control': 'no-cache', 'Referrer-Policy': 'no-referrer' });
     res.json(home);
@@ -99,7 +102,7 @@ export function registerHomeRoutes(app: Express, pool: Pool) {
         } else {
           await client.query(
             `INSERT INTO app_settings (key, value) VALUES ($1, $2)
-             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+             ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
              WHERE app_settings.value IS DISTINCT FROM EXCLUDED.value`,
             [homeKeys[field], value],
           );

@@ -107,7 +107,7 @@ export function registerCertificationRoutes(
         const { rows } = await client.query<{ inserted: boolean }>(
           `INSERT INTO certifications (name, issuer, acquired_date, expiry_date, score, cert_manager_id)
            VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (cert_manager_id) DO UPDATE
+           ON CONFLICT (user_id, cert_manager_id) DO UPDATE
              SET name = EXCLUDED.name, issuer = EXCLUDED.issuer, acquired_date = EXCLUDED.acquired_date,
                  expiry_date = EXCLUDED.expiry_date, score = EXCLUDED.score, updated_at = now()
              WHERE (certifications.name, certifications.issuer, certifications.acquired_date,

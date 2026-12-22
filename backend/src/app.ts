@@ -36,7 +36,7 @@ import { createErrorHandler, notFound, requestLog, serviceDate } from './standar
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
-import { scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 import type { WebPageDeps } from './web-page.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
@@ -52,6 +52,8 @@ export function createApp(
     time?: () => string;
     requestsPerMinute?: number | undefined;
     auth?: express.RequestHandler | undefined;
+    /** Who may use the API while the database does not keep users apart (#353); see user-scope.ts. Unset: everyone. */
+    access?: Access | undefined;
     toolsPublicKey?: string | undefined;
     /** Where the Cert Manager import reads from (#297); tests pass a stub. */
     certManager?: CertManagerClient | undefined;
@@ -79,11 +81,11 @@ export function createApp(
   // #236: the public read-only routes, registered before the sign-in guard on purpose.
   registerPublicShareRoutes(app, pool);
   // #452: the Home page is public too (docs/decisions/0002-public-home-page.md); saving it stays behind the guard.
-  registerPublicHomeRoutes(app, pool);
+  registerPublicHomeRoutes(app, pool, options.access?.ownerUserId);
   // #106: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {
     app.use('/api', options.auth);
-    app.use('/api', userScope());
+    app.use('/api', userScope(options.access));
   }
   app.get('/api/me', meHandler);
   app.get('/api/health', async (_req, res) => {
@@ -126,7 +128,7 @@ export function createApp(
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'dev-career-portfolio',
-    tools,
+    tools: options.auth ? toolsAsCaller(tools) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,
