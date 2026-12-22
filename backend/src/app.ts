@@ -36,6 +36,7 @@ import { createErrorHandler, notFound, requestLog, serviceDate } from './standar
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 import type { WebPageDeps } from './web-page.js';
 
@@ -88,6 +89,10 @@ export function createApp(
     app.use('/api', userScope(options.access));
   }
   app.get('/api/me', meHandler);
+  // #1327, #493: per-user time zone, weight unit and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   app.get('/api/health', async (_req, res) => {
     try {
       await pool.query('SELECT 1');

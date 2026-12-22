@@ -57,6 +57,15 @@ export const operations: Record<string, Operation> = {
     public: true,
   },
   'GET /api/me': { summary: 'Get the signed-in user', status: [200, 401, 503] },
+  'GET /api/settings': {
+    summary:
+      "Read the signed-in user's time zone, weight unit and currency (saved: false until they save)",
+    status: [200],
+  },
+  'PUT /api/settings': {
+    summary: "Save the signed-in user's time zone, weight unit and currency",
+    status: [200, 400],
+  },
   'GET /api/data/export': { summary: 'Export every record as one JSON file', status: [200] },
   'POST /api/data/import': {
     summary: 'Replace all records with the ones in an export file, or change nothing',

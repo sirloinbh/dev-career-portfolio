@@ -25,6 +25,7 @@ import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { type DashboardPaths } from './dashboard';
 import type { EducationPaths } from './education-data';
+import { FirstRunGuide } from './first-run-guide';
 import type { Health } from './health';
 import { EditHome, HomeScreen, PublicHomePage } from './home';
 import { ROOT_DOMAIN } from './lib/auth-config';
@@ -300,114 +301,119 @@ function PrivateApp() {
   return (
     <>
       <SignInGate>
-        <AppShell
-          appName="Dev Career Portfolio"
-          nav={nav}
-          actions={<AccountActions />}
-          searchContent={searchContent}
-        >
-          <Suspense
-            fallback={
-              <div role="status" aria-label="Loading the page">
-                <Skeleton className="h-40 w-full" />
-              </div>
-            }
+        <FirstRunGuide>
+          <AppShell
+            appName="Dev Career Portfolio"
+            nav={nav}
+            actions={<AccountActions />}
+            searchContent={searchContent}
           >
-            <Routes>
-              <Route path={pages.home} element={<HomeScreen editPath={pages.editHome} />} />
-              <Route path={pages.editHome} element={<EditHome homePath={pages.home} />} />
-              <Route path={pages.today} element={<TodayPage paths={applicationPaths} />} />
-              <Route
-                path={pages.dashboard}
-                element={<DashboardScreen paths={dashboardPaths} health={health} />}
-              />
-              <Route path={pages.timeline} element={<TimelinePage paths={timelinePaths} />} />
-              <Route element={<ProfileLayout />}>
-                <Route path={pages.educations} element={<EducationList paths={educationPaths} />} />
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Loading the page">
+                  <Skeleton className="h-40 w-full" />
+                </div>
+              }
+            >
+              <Routes>
+                <Route path={pages.home} element={<HomeScreen editPath={pages.editHome} />} />
+                <Route path={pages.editHome} element={<EditHome homePath={pages.home} />} />
+                <Route path={pages.today} element={<TodayPage paths={applicationPaths} />} />
                 <Route
-                  path={pages.newEducation}
-                  element={<NewEducation paths={educationPaths} />}
+                  path={pages.dashboard}
+                  element={<DashboardScreen paths={dashboardPaths} health={health} />}
                 />
-                <Route
-                  path={pages.editEducation}
-                  element={<EditEducation paths={educationPaths} />}
-                />
-                <Route path={pages.careers} element={<CareerList paths={careerPaths} />} />
-                <Route path={pages.newCareer} element={<NewCareer paths={careerPaths} />} />
-                <Route path={pages.editCareer} element={<EditCareer paths={careerPaths} />} />
-                <Route path={pages.projects} element={<ProjectList paths={projectPaths} />} />
-                <Route path={pages.newProject} element={<NewProject paths={projectPaths} />} />
-                <Route path={pages.editProject} element={<EditProject paths={projectPaths} />} />
-                <Route path={pages.skills} element={<SkillList paths={skillPaths} />} />
-                <Route path={pages.newSkill} element={<NewSkill paths={skillPaths} />} />
-                <Route path={pages.editSkill} element={<EditSkill paths={skillPaths} />} />
-                <Route
-                  path={pages.certifications}
-                  element={<CertificationList paths={certificationPaths} />}
-                />
-                <Route
-                  path={pages.newCertification}
-                  element={<NewCertification paths={certificationPaths} />}
-                />
-                <Route
-                  path={pages.editCertification}
-                  element={<EditCertification paths={certificationPaths} />}
-                />
-              </Route>
-              <Route
-                path={pages.applications}
-                element={<ApplicationList paths={applicationPaths} />}
-              />
-              <Route
-                path={pages.postings}
-                element={
-                  <PostingList
-                    paths={postingPaths}
-                    links={{ importTo: pages.jobPostingImport, notesTo: pages.searchNotes }}
+                <Route path={pages.timeline} element={<TimelinePage paths={timelinePaths} />} />
+                <Route element={<ProfileLayout />}>
+                  <Route
+                    path={pages.educations}
+                    element={<EducationList paths={educationPaths} />}
                   />
-                }
-              />
-              <Route
-                path={pages.newPosting}
-                element={<NewApplication paths={postingPaths} posting />}
-              />
-              <Route
-                path={pages.editPosting}
-                element={<EditApplication paths={postingPaths} posting />}
-              />
-              <Route
-                path={pages.newApplication}
-                element={<NewApplication paths={applicationPaths} />}
-              />
-              <Route
-                path={pages.editApplication}
-                element={<EditApplication paths={applicationPaths} />}
-              />
-              <Route
-                path={pages.applicationQuestions}
-                element={<ApplicationQuestions paths={applicationPaths} />}
-              />
-              <Route
-                path={pages.editQuestions}
-                element={<EditQuestions paths={applicationPaths} />}
-              />
-              <Route path={pages.tailor} element={<TailorScreen />} />
-              <Route path={pages.tailorResume} element={<TailorResumeScreen />} />
-              <Route path={pages.tailorReview} element={<TailorReviewScreen />} />
-              <Route path={pages.resume} element={<ResumeScreen />} />
-              <Route path={pages.share} element={<ShareScreen />} />
-              <Route path={pages.branding} element={<BrandingScreen />} />
-              <Route path={pages.searchNotes} element={<SearchNotesScreen />} />
-              <Route path={pages.companyThemes} element={<CompanyThemesScreen />} />
-              <Route path={pages.jobPostingImport} element={<JobPostingImportScreen />} />
-              <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
-              <Route path={pages.settings} element={<SettingsScreen health={health} />} />
-              <Route path="*" element={<Navigate to={pages.home} replace />} />
-            </Routes>
-          </Suspense>
-          <BottomNav tabs={bottomTabs} more={moreTabs} />
-        </AppShell>
-        <Toaster />
+                  <Route
+                    path={pages.newEducation}
+                    element={<NewEducation paths={educationPaths} />}
+                  />
+                  <Route
+                    path={pages.editEducation}
+                    element={<EditEducation paths={educationPaths} />}
+                  />
+                  <Route path={pages.careers} element={<CareerList paths={careerPaths} />} />
+                  <Route path={pages.newCareer} element={<NewCareer paths={careerPaths} />} />
+                  <Route path={pages.editCareer} element={<EditCareer paths={careerPaths} />} />
+                  <Route path={pages.projects} element={<ProjectList paths={projectPaths} />} />
+                  <Route path={pages.newProject} element={<NewProject paths={projectPaths} />} />
+                  <Route path={pages.editProject} element={<EditProject paths={projectPaths} />} />
+                  <Route path={pages.skills} element={<SkillList paths={skillPaths} />} />
+                  <Route path={pages.newSkill} element={<NewSkill paths={skillPaths} />} />
+                  <Route path={pages.editSkill} element={<EditSkill paths={skillPaths} />} />
+                  <Route
+                    path={pages.certifications}
+                    element={<CertificationList paths={certificationPaths} />}
+                  />
+                  <Route
+                    path={pages.newCertification}
+                    element={<NewCertification paths={certificationPaths} />}
+                  />
+                  <Route
+                    path={pages.editCertification}
+                    element={<EditCertification paths={certificationPaths} />}
+                  />
+                </Route>
+                <Route
+                  path={pages.applications}
+                  element={<ApplicationList paths={applicationPaths} />}
+                />
+                <Route
+                  path={pages.postings}
+                  element={
+                    <PostingList
+                      paths={postingPaths}
+                      links={{ importTo: pages.jobPostingImport, notesTo: pages.searchNotes }}
+                    />
+                  }
+                />
+                <Route
+                  path={pages.newPosting}
+                  element={<NewApplication paths={postingPaths} posting />}
+                />
+                <Route
+                  path={pages.editPosting}
+                  element={<EditApplication paths={postingPaths} posting />}
+                />
+                <Route
+                  path={pages.newApplication}
+                  element={<NewApplication paths={applicationPaths} />}
+                />
+                <Route
+                  path={pages.editApplication}
+                  element={<EditApplication paths={applicationPaths} />}
+                />
+                <Route
+                  path={pages.applicationQuestions}
+                  element={<ApplicationQuestions paths={applicationPaths} />}
+                />
+                <Route
+                  path={pages.editQuestions}
+                  element={<EditQuestions paths={applicationPaths} />}
+                />
+                <Route path={pages.tailor} element={<TailorScreen />} />
+                <Route path={pages.tailorResume} element={<TailorResumeScreen />} />
+                <Route path={pages.tailorReview} element={<TailorReviewScreen />} />
+                <Route path={pages.resume} element={<ResumeScreen />} />
+                <Route path={pages.share} element={<ShareScreen />} />
+                <Route path={pages.branding} element={<BrandingScreen />} />
+                <Route path={pages.searchNotes} element={<SearchNotesScreen />} />
+                <Route path={pages.companyThemes} element={<CompanyThemesScreen />} />
+                <Route path={pages.jobPostingImport} element={<JobPostingImportScreen />} />
+                <Route path={pages.level} element={<LevelPage goal="Developer career" />} />
+                <Route path={pages.settings} element={<SettingsScreen health={health} />} />
+                <Route path="*" element={<Navigate to={pages.home} replace />} />
+              </Routes>
+            </Suspense>
+            <BottomNav tabs={bottomTabs} more={moreTabs} />
+          </AppShell>
+          <Toaster />
+        </FirstRunGuide>
       </SignInGate>
     </>
   );

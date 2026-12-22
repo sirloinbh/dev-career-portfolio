@@ -92,6 +92,12 @@ function serve(
       const json = (data: object, status = 200) =>
         Promise.resolve(new Response(JSON.stringify(data), { status }));
       if (url === '/api/health') return json({ today: '2026-12-16' });
+      // #493: a user with saved settings goes straight to the app.
+      if (url === '/api/settings')
+        return json({
+          settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+          saved: true,
+        });
       if (url === '/api/company-themes' && method === 'GET') return json({ companyThemes: themes });
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
       writes.push({ method, url, body });

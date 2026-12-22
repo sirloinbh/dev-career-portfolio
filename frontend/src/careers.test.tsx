@@ -51,6 +51,17 @@ function serve(careers: { status: number; body: object } | 'offline') {
       if (url === '/api/health') {
         return Promise.resolve(new Response(JSON.stringify({ today: '2026-11-05' })));
       }
+      // #493: a user with saved settings goes straight to the app.
+      if (url === '/api/settings') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+              saved: true,
+            }),
+          ),
+        );
+      }
       if (url === '/api/projects') {
         return Promise.resolve(new Response(JSON.stringify({ projects: linkedProjects })));
       }
@@ -202,6 +213,16 @@ function serveReloads(...gets: Array<{ status: number; body: object }>) {
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input) === '/api/health') {
         return Promise.resolve(new Response(JSON.stringify({ today: '2026-11-05' })));
+      }
+      if (String(input) === '/api/settings') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+              saved: true,
+            }),
+          ),
+        );
       }
       if (init?.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }));
       if (String(input) === '/api/projects') {
