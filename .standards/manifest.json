@@ -1,5 +1,5 @@
 {
-  "centralSha": "d2977a4a5e926add3a4f1364eba81937745bf834",
+  "centralSha": "1045131e47cb9f5e20c4115c113d2f18b06fc3ac",
   "profile": "app",
   "project": "dev-career-portfolio",
   "files": {
@@ -319,6 +319,11 @@
       "sha256": "14c9830c0d4fa071016c5e2ac134f331bad410f31e109e607a57ad8814e55a51",
       "source": "templates/app/backend/src/standard/db.ts"
     },
+    "backend/src/standard/health.ts": {
+      "mode": "full",
+      "sha256": "033b913bc09cad18d90dffc2e86055490075b2e41d71cc7de564ed87919c9544",
+      "source": "templates/app/backend/src/standard/health.ts"
+    },
     "backend/src/standard/http.ts": {
       "mode": "full",
       "sha256": "b8c8c92d71ccec8b14bdb61746dd834b253dfe8f6603d864f95381ea046d36ab",
@@ -363,6 +368,11 @@
       "mode": "full",
       "sha256": "4da3c0a447a5daee2b66e502a75d908b6f8f831d4199a0a6705033bb28f5011a",
       "source": "templates/app/backend/src/standard/tools.ts"
+    },
+    "backend/src/standard/user-data.ts": {
+      "mode": "full",
+      "sha256": "e9263c5d581e3ce0c2bb68d0efac6a369b34520f1425f60521902dc1cd9b27cd",
+      "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
@@ -421,12 +431,12 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "665a6f6d6742597a1bee9ca739d168fc47a3682ab52f4b7f1f524c8d33765c22",
+      "sha256": "44c79ebb6ea4456d8b58b57786218be79d1953dd79881952e9fd6947a21520ed",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
       "mode": "full",
-      "sha256": "3392c339f5024e61f3dca277b830f42f353372fc57b7d074c01362ba97b42d2a",
+      "sha256": "40b5235cd1aa47792933289415f13f610a4b52f0640ca13015f58120071dbec0",
       "source": "templates/deploy/deploy/autodeploy.timer.tmpl"
     },
     "deploy/backup.service": {
@@ -546,7 +556,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "a9413531f7a67f28665a05d5ee972dbff944d6f2bd2c9ae702bc58a62034fc60",
+      "sha256": "539c2eb4fc7c34ee016f6fa2c212916910071c44be017a53ac97fb3776aa2ade",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -581,7 +591,7 @@
         "devDependencies.jsdom": "30.1.2",
         "devDependencies.tailwindcss": "4.3.3",
         "devDependencies.typescript": "5.9.3",
-        "devDependencies.vite": "6.4.5",
+        "devDependencies.vite": "6.4.6",
         "devDependencies.vitest": "5.0.3",
         "dependencies.@tanstack/react-query": "5.104.1",
         "devDependencies.@vitest/coverage-v8": "5.0.3"
@@ -620,12 +630,12 @@
     },
     "frontend/src/components/account-menu/account-menu.test.tsx": {
       "mode": "full",
-      "sha256": "2fb4c4c5ee67891e9e562e5c37c1407cef39fec638cd969032e062f4a0d6db17",
+      "sha256": "019c1d75389744f5ad7960c8f0bc00874e1b7593c6f09b8fdfe0241379f2a6cb",
       "source": "design-system/delivery/ui/frontend/src/components/account-menu/account-menu.test.tsx"
     },
     "frontend/src/components/account-menu/account-menu.tsx": {
       "mode": "full",
-      "sha256": "e3facf2c5b5307448978199c46853e327ba9ab6a8789416a031cc725aa0ad4c8",
+      "sha256": "3b68775549f12be9caca3a134ab809a99afea800227b5f75ecf65c76b4e195da",
       "source": "design-system/delivery/ui/frontend/src/components/account-menu/account-menu.tsx"
     },
     "frontend/src/components/account-menu/initials.ts": {
@@ -1665,12 +1675,12 @@
     },
     "frontend/src/components/touch-actions/swipe-to-delete.tsx": {
       "mode": "full",
-      "sha256": "763242fb6a4a44da65c466a2a7951ca987d7d9eeaba6b5ba48a642ba07727f22",
+      "sha256": "45acd153ad55c14b80d209e894fa9cf396de8aee1edb2861b5445cc388b0ad35",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/swipe-to-delete.tsx"
     },
     "frontend/src/components/touch-actions/touch-actions.test.tsx": {
       "mode": "full",
-      "sha256": "652a595892b7b86390f8f3716ead03a2cd73114714d21755c5e1bd3b6b20d99c",
+      "sha256": "ee8cc357b8933a9240afcbdfefd61dba4bb35b335b5ab213fc6e072a1734d457",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/touch-actions.test.tsx"
     },
     "frontend/src/components/touch-actions/use-long-press.ts": {
@@ -2433,7 +2443,7 @@
         "devDependencies.eslint": "10.15.0",
         "devDependencies.eslint-config-prettier": "10.1.8",
         "devDependencies.eslint-plugin-react-hooks": "7.1.1",
-        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.0",
+        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.1",
         "devDependencies.eslint-plugin-react-refresh": "0.5.7",
         "devDependencies.eslint-plugin-simple-import-sort": "14.0.0",
         "devDependencies.globals": "16.5.0",

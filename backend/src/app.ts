@@ -31,6 +31,7 @@ import { registerTailorRoutes } from './routes/tailor.js';
 import { registerTailorVariantRoutes } from './routes/tailor-variants.js';
 import { registerWebPageRoutes } from './routes/web-page.js';
 import { setInt8Parser } from './standard/db.js';
+import { appCommit } from './standard/health.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
@@ -95,7 +96,7 @@ export function createApp(
       res.status(503).json({ ok: false });
       return;
     }
-    res.json({ ok: true, service: 'dev-career-portfolio', today: today() });
+    res.json({ ok: true, service: 'dev-career-portfolio', today: today(), commit: appCommit() });
   });
   registerEducationRoutes(app, pool);
   registerCareerRoutes(app, pool);
