@@ -1,5 +1,5 @@
 {
-  "centralSha": "5c025fedb2b6f934540311f31f8a9fc1312f1423",
+  "centralSha": "1045131e47cb9f5e20c4115c113d2f18b06fc3ac",
   "profile": "app",
   "project": "dev-career-portfolio",
   "files": {
@@ -556,7 +556,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "a9413531f7a67f28665a05d5ee972dbff944d6f2bd2c9ae702bc58a62034fc60",
+      "sha256": "539c2eb4fc7c34ee016f6fa2c212916910071c44be017a53ac97fb3776aa2ade",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
