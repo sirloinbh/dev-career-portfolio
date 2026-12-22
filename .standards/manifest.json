@@ -1,5 +1,5 @@
 {
-  "centralSha": "1045131e47cb9f5e20c4115c113d2f18b06fc3ac",
+  "centralSha": "33663bb7bc81cec636414ca462cbff3d03c58f5c",
   "profile": "app",
   "project": "dev-career-portfolio",
   "files": {
@@ -130,7 +130,7 @@
     },
     ".github/dependabot.yml": {
       "mode": "full",
-      "sha256": "2f0727942c37c1e62ac3900734354a479510ea7ef3ca16231aef9b2ab4701c9c",
+      "sha256": "48e27a53380589ad09d8aa10c92b3c0028b9e34487daa7779c4f7ed6d86c83bc",
       "source": "templates/app/.github/dependabot.yml"
     },
     ".github/ISSUE_TEMPLATE/task.md": {
@@ -486,7 +486,7 @@
     },
     "deploy/remote-deploy.sh": {
       "mode": "full",
-      "sha256": "c5c8aad05d560a5de10dd8c54d7c3e346ce094d4f1428ce8684d7fa3e59be6eb",
+      "sha256": "cf8260e90afb08e299b155c2c49aeb176a960a30dd49467f50b36e4f1497d2d2",
       "source": "templates/deploy/deploy/remote-deploy.sh.tmpl"
     },
     "deploy/report.service": {
@@ -516,7 +516,7 @@
     },
     "deploy/ssm-get.sh": {
       "mode": "full",
-      "sha256": "ada61d391eb6298480bfb62c0a3de0a2a44e4ca5e083715b312cef82e24e9c88",
+      "sha256": "0bcb85b9157de8d153a62a0800ee1d845dba142187436c084e00f4be32e6f5dd",
       "source": "templates/deploy/deploy/ssm-get.sh.tmpl"
     },
     "e2e/support/jev.ts": {
@@ -556,7 +556,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "539c2eb4fc7c34ee016f6fa2c212916910071c44be017a53ac97fb3776aa2ade",
+      "sha256": "45299e1bbb235068cf042d9356acd83307d2a2969e65fa029972f33ca25de0b2",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -2453,7 +2453,7 @@
         "devDependencies.typescript-eslint": "8.73.0",
         "devDependencies.@playwright/test": "1.63.0",
         "devDependencies.@axe-core/playwright": "4.13.0",
-        "devDependencies.@lhci/cli": "0.16.1",
+        "devDependencies.@lhci/cli": "0.18.0",
         "devDependencies.concurrently": "9.2.5"
       },
       "source": "templates/index.json"
