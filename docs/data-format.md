@@ -2,6 +2,8 @@
 
 Settings can download every record as one JSON file (`GET /api/data/export`) and restore the app from such a file (`POST /api/data/import`). User decision 2026-11-27 (#222): an import **replaces all data in one transaction after a confirmation step**; any error leaves the data unchanged; there is no merging.
 
+Each user's import replaces that user's rows only (#509). A row may point only at a row that the file carries. The owner's rows keep the ids of the file; another user's rows get new ids, so they never collide with anyone else's. The `level` section is read for the owner only.
+
 ## Shape
 
 ```json

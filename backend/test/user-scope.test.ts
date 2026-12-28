@@ -129,8 +129,6 @@ test('while the role skips row-level security only the owner is let in; the Leve
   for (const path of [
     '/level',
     '/Level/setup',
-    '/data/import',
-    '/DATA/import',
     '/certifications/import-cert-manager',
     '/certifications/Import-Cert-Manager',
     '/ai-draft',
@@ -141,6 +139,8 @@ test('while the role skips row-level security only the owner is let in; the Leve
     assert.equal(await ask('other', path, closed), 403, path);
     assert.equal(await ask('owner', path, closed), undefined, path);
   }
+  // #509: the data import is each person's own.
+  assert.equal(await ask('other', '/data/import', closed), undefined);
   // The saved tailoring is the person's own data, not an AI call.
   assert.equal(await ask('other', '/applications/7/tailoring', closed), undefined);
 });

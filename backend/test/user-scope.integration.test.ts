@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import type express from 'express';
 import { Client, Pool } from 'pg';
 
+import { references } from '../src/data-ids.js';
+import { dataTables } from '../src/routes/data.js';
 import { dbIsolated } from '../src/user-scope.js';
 import { lockPortfolio, testDatabaseUrl, withApi } from './helpers.js';
 
@@ -88,6 +90,17 @@ test(
         );
     }
 
+    // #509: the import checks and renumbers every column that a foreign key covers.
+    const { rows: keys } = await ownerPool.query<{ table: string; column: string; target: string }>(
+      `SELECT c.conrelid::regclass::text AS table, a.attname AS column, c.confrelid::regclass::text AS target
+         FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)
+        WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace`,
+    );
+    for (const key of keys) {
+      if (!dataTables.some((table) => table.name === key.table)) continue;
+      assert.equal(references[key.table]?.[key.column], key.target, `${key.table}.${key.column}`);
+    }
+
     // Rows of user A, written as user A. The share link is A's, and names A's project.
     const client = await rolePool.connect();
     let projectId = 0;
@@ -146,10 +159,46 @@ test(
           JSON.stringify((await call('/api/data/export', { headers: as('user-a') })).data),
           /A-only-skill/,
         );
-        // The Level menu, the whole-file import and the Cert Manager import are the owner's alone.
+        // #509: B imports a copy of A's file, ids and all. B gets the rows under new ids; A keeps theirs.
+        const fileOfA = (await call('/api/data/export', { headers: as('user-a') })).data as {
+          tables: Record<string, Record<string, unknown>[]>;
+        };
+        const before = JSON.stringify(fileOfA.tables);
+        const importAsB = (body: unknown) =>
+          call('/api/data/import', { method: 'POST', headers: as('user-b'), body });
+        const skillId = fileOfA.tables['skills']?.[0]?.['id'];
+        const linked = {
+          ...fileOfA,
+          tables: {
+            ...fileOfA.tables,
+            project_skills: [{ project_id: projectId, skill_id: skillId }],
+          },
+        };
+        const imported = await importAsB(linked);
+        assert.equal(imported.status, 200, JSON.stringify(imported.data));
+        assert.equal(imported.data['revokedShareLinks'], 0, 'A’s link is not B’s to turn off');
+        const fileOfB = (await call('/api/data/export', { headers: as('user-b') })).data as {
+          tables: Record<string, Record<string, unknown>[]>;
+        };
+        const projectOfB = fileOfB.tables['projects']?.[0];
+        assert.equal(projectOfB?.['name'], 'A-only-project');
+        assert.notEqual(projectOfB?.['id'], projectId);
+        assert.deepEqual(fileOfB.tables['project_skills'], [
+          { project_id: projectOfB?.['id'], skill_id: fileOfB.tables['skills']?.[0]?.['id'] },
+        ]);
+        const after = (await call('/api/data/export', { headers: as('user-a') })).data as {
+          tables: Record<string, unknown>;
+        };
+        assert.equal(JSON.stringify(after.tables), before, 'A’s rows are unchanged');
+        // A file cannot point at a row it does not carry, such as A's project.
+        const pointing = await importAsB({
+          ...linked,
+          tables: { ...linked.tables, projects: [] },
+        });
+        assert.equal(pointing.status, 400);
+        // The Level menu and the Cert Manager import are the owner's alone.
         for (const [path, method] of [
           ['/api/level', 'GET'],
-          ['/api/data/import', 'POST'],
           ['/api/certifications/import-cert-manager', 'POST'],
         ] as const) {
           assert.equal((await call(path, { method, headers: as('user-b') })).status, 403, path);

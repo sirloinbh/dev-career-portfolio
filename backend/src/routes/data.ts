@@ -2,9 +2,10 @@ import { once } from 'node:events';
 
 import type { Express, Response } from 'express';
 import express from 'express';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
+import { checkReferences, remapIds } from '../data-ids.js';
 import { HttpError } from '../standard/http.js';
 import { exportLevel, levelBackup, restoreLevel } from '../standard/level.js';
 import { currentIsOwner } from '../user-scope.js';
@@ -300,9 +301,24 @@ function fromBase64(table: string, records: Rows, offset = 0): Rows {
   });
 }
 
+/** A new id from the table's own sequence for every row in the file (#509). */
+async function allocateIds(client: PoolClient, tables: Record<string, Rows>) {
+  const newIds = new Map<string, Map<string, number>>();
+  for (const table of dataTables) {
+    if (!table.identity) continue;
+    const old = [...new Set((tables[table.name] ?? []).map((record) => String(record['id'])))];
+    const { rows: fresh } = await client.query<{ id: string }>(
+      `SELECT nextval(pg_get_serial_sequence('${table.name}', 'id')) AS id FROM generate_series(1, $1::int)`,
+      [old.length],
+    );
+    newIds.set(table.name, new Map(old.map((id, index) => [id, Number(fresh[index]?.id)])));
+  }
+  return newIds;
+}
+
 async function replaceAll(
   pool: Pool,
-  tables: Record<string, Rows>,
+  fileTables: Record<string, Rows>,
   insertColumns: Map<string, string[]>,
   level: z.output<typeof levelBackup> | undefined,
 ) {
@@ -315,8 +331,10 @@ async function replaceAll(
     const { rowCount: revoked } = await client.query(
       `UPDATE share_links SET revoked_at = now() WHERE user_id = ${currentUser} AND revoked_at IS NULL`,
     );
-    // Replace, never merge: this user's rows are removed first (children before the tables they point to), and the ids
-    // come from the file. Other users' rows stay (#353).
+    // Replace, never merge: this user's rows are removed first (children before the tables they point to). Other users'
+    // rows stay (#353). The owner's rows keep the ids of the file; another user's get new ones (#509).
+    const owner = currentIsOwner();
+    const tables = owner ? fileTables : remapIds(fileTables, await allocateIds(client, fileTables));
     for (const table of [...dataTables].reverse()) {
       await client.query(`DELETE FROM ${table.name} WHERE user_id = ${currentUser}`);
     }
@@ -340,7 +358,8 @@ async function replaceAll(
           [JSON.stringify(records)],
         );
       }
-      if (table.identity) {
+      // New ids came from the sequence itself, so only the owner's kept ids can be ahead of it.
+      if (table.identity && owner) {
         // Raise the sequence to the file's highest id, never lower it: another user's rows may hold higher ids that
         // this user cannot see (#353).
         const { rows: named } = await client.query<{ name: string }>(
@@ -353,7 +372,8 @@ async function replaceAll(
         );
       }
     }
-    if (level) {
+    // The Level tables are the owner's alone (#353): another user's file leaves them as they are.
+    if (level && owner) {
       // Inside the same transaction, so a refused Level row rolls back the data tables too. replace: the file's Level
       // data takes the place of the current one (#345).
       current = 'level';
@@ -386,6 +406,7 @@ export function registerDataTransferRoutes(app: Express, pool: Pool) {
     const file = importFile.parse(req.body);
     const tables = withoutRetiredColumns(file.tables);
     const insertColumns = await checkColumns(pool, tables);
+    checkReferences(tables);
     res.json(await replaceAll(pool, tables, insertColumns, file.level));
   });
 }
