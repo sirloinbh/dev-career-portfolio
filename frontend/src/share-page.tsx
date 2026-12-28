@@ -10,7 +10,7 @@ import { Spinner } from './components/ui/spinner';
 import { degreeLabels, statusLabels } from './education-data';
 import { formatDate } from './lib/format';
 import { projectLinks, projectPeriodText } from './project-data';
-import { shareApi, type SharedPortfolio, sharedPageHeading, shareKindTitles } from './share-data';
+import { shareApi, sharedPageHeading, type SharedPortfolio, shareKindTitles } from './share-data';
 
 // The public read-only page (#236). It sits outside the sign-in gate and calls only GET /api/share/:token.
 
