@@ -40,6 +40,9 @@ services:
       AI_TOOLS_PUBLIC_KEY: ${AI_TOOLS_PUBLIC_KEY:-}
       # The shared-auth user id of the owner (#353): while the database role skips row-level security, only this user may use the API.
       OWNER_USER_ID: ${OWNER_USER_ID:-}
+      # shared-ai's service-token routes (AI drafts, posting analysis, Cert Manager import); empty means not connected.
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
     networks:
       default: {}
       shared-auth: {}

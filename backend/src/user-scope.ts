@@ -23,7 +23,7 @@ export type Access = { ownerUserId: string | undefined; isolated: boolean };
 
 // Paths that stay the owner's alone: the Level module (a central module with its own single-owner tables), the whole-file
 // data import (it replaces every record), the Cert Manager import (one shared Cert Manager account) and the two AI
-// calls (they use one shared-ai service token that names no user, #516).
+// calls (the owner pays for them; shared-ai is told the user with `actingUser`, #546).
 const ownerOnlyPaths = [
   '/level',
   '/data/import',
@@ -71,6 +71,15 @@ export async function accessFromEnv(
 /** The signed-in user of the running request, or undefined outside a request. */
 export function currentUserId(): string | undefined {
   return current.getStore()?.userId;
+}
+
+/**
+ * The `actingUser` field of a shared-ai service call (#546): the signed-in user the call is for. A local run without
+ * sign-in has no user and sends no field. No scheduled job calls shared-ai; one that does sends `system`.
+ */
+export function actingUser(): { actingUser?: string } {
+  const userId = currentUserId();
+  return userId === undefined ? {} : { actingUser: userId };
 }
 
 /** The id of the signed-in user (`req.user.id`), or undefined when there is no sign-in or the id is empty. */
