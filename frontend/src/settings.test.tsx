@@ -88,7 +88,9 @@ test('Export downloads the JSON file and says how much it saved', async () => {
 
 test('Import asks for confirmation, then replaces the data', async () => {
   const user = userEvent.setup();
-  const calls = serve();
+  const calls = serve({
+    importResult: { status: 200, body: { imported: {}, revokedShareLinks: 2 } },
+  });
   await screen.findByRole('heading', { level: 1, name: 'Settings' });
   await user.upload(
     screen.getByLabelText('Export file (.json)'),
@@ -103,13 +105,16 @@ test('Import asks for confirmation, then replaces the data', async () => {
   expect(
     within(dialog).getByText(/will be deleted and replaced by the 2 records in backup\.json/),
   ).toBeInTheDocument();
+  expect(within(dialog).getByText(/Share links that are on are turned off/)).toBeInTheDocument();
   // Nothing is sent before the confirmation.
   expect(calls.some((call) => call.path === '/api/data/import')).toBe(false);
 
   await user.click(within(dialog).getByRole('button', { name: 'Replace all data' }));
   await waitFor(() => expect(calls.some((call) => call.path === '/api/data/import')).toBe(true));
   expect(calls.find((call) => call.path === '/api/data/import')?.body).toEqual(exportFile);
-  expect(await screen.findByText('Imported 2 records from backup.json')).toBeInTheDocument();
+  expect(
+    await screen.findByText('Imported 2 records from backup.json. 2 share links were turned off'),
+  ).toBeInTheDocument();
 });
 
 test('Cancelling the confirmation sends nothing', async () => {
