@@ -153,6 +153,7 @@ test('the shared page cannot reach any other API: every other route still needs 
         ['/api/share-links', 'GET'],
         ['/api/share-links', 'POST'],
         ['/api/share-links/1/revoke', 'POST'],
+        ['/api/share-links/1/restore', 'POST'],
         [`/api/share/${validToken}`, 'POST'],
         [`/api/share/${validToken}`, 'DELETE'],
         ['/api/data/export', 'GET'],
