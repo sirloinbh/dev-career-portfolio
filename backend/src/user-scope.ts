@@ -24,7 +24,12 @@ export type Access = { ownerUserId: string | undefined; isolated: boolean };
 // Paths that stay the owner's alone: the Level module (a central module with its own single-owner tables), the whole-file
 // data import (it replaces every record), the Cert Manager import (one shared Cert Manager account) and the two AI
 // calls (they use one shared-ai service token that names no user, #516).
-const ownerOnlyPaths = ['/level', '/data/import', '/certifications/import-cert-manager', '/ai-draft'];
+const ownerOnlyPaths = [
+  '/level',
+  '/data/import',
+  '/certifications/import-cert-manager',
+  '/ai-draft',
+];
 const ownerOnlyPatterns = [/^\/applications\/[^/]+\/tailoring\/read/];
 // Express matches routes without regard to letter case, so the comparison does too.
 const isOwnerOnlyPath = (requestPath: string) => {
