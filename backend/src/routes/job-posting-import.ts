@@ -4,9 +4,10 @@ import readXlsxFile from 'read-excel-file/node';
 import { z } from 'zod/v4';
 
 import { withTransaction } from '../standard/db.js';
+import { checkUpload } from '../standard/files.js';
 import { HttpError } from '../standard/http.js';
 import { applicationInput, insertApplication } from './applications.js';
-import { receiveFile } from './attachments.js';
+import { maxAttachmentBytes, receiveFile } from './attachments.js';
 import { type ParsedRow, parseSheet } from './job-posting-import-parse.js';
 
 // Import the job posting workbook (#445, epic #439): every posting sheet becomes `considering` applications. The same
@@ -61,8 +62,9 @@ function fillGaps(kept: Record<string, unknown>, other: Record<string, unknown>)
   }
 }
 
+// The type comes from the bytes (#503). A zip the helper does not see as a workbook is left to the reader to refuse.
 const isXlsx = (bytes: Buffer) =>
-  bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  checkUpload(bytes, { maxBytes: maxAttachmentBytes, allow: ['xlsx', 'zip'] }).ok;
 
 async function readWorkbook(bytes: Buffer) {
   try {

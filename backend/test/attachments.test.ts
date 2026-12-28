@@ -3,7 +3,8 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { cleanFilename, maxAttachmentBytes, sniffType } from '../src/routes/attachments.js';
+import { maxAttachmentBytes, sniffType } from '../src/routes/attachments.js';
+import { cleanFileName } from '../src/standard/files.js';
 import { jpeg, pdf, png, upload, webp } from './attachment-upload.js';
 
 // A pool whose owner exists and whose insert echoes the stored values.
@@ -35,11 +36,21 @@ test('the type comes from the first bytes: PDF, PNG, JPEG and WebP only', () => 
   assert.equal(sniffType(Buffer.alloc(0)), undefined);
 });
 
-test('a file name loses folders and control characters and is capped', () => {
-  assert.equal(cleanFilename('..\\..\\etc/passwd'), 'passwd');
-  assert.equal(cleanFilename('a\u0000b\n.pdf'), 'ab.pdf');
-  assert.equal(cleanFilename('   '), 'file');
-  assert.equal(Array.from(cleanFilename('가'.repeat(300))).length, 200);
+test('a file name loses folders, control and header characters and is capped (#503)', () => {
+  assert.equal(cleanFileName('..\\..\\etc/passwd'), 'passwd');
+  assert.equal(cleanFileName('a\u0000b\n.pdf'), 'ab.pdf');
+  assert.equal(cleanFileName('   '), 'file');
+  assert.equal(Array.from(cleanFileName('가'.repeat(300))).length, 100);
+});
+
+test('an uploaded name is stored without header characters (#503)', async () => {
+  const inserts: unknown[][] = [];
+  const { status } = await upload(fakePool(inserts), '/api/certifications/3/attachments', {
+    name: ".my 'cert';.PDF",
+    bytes: pdf,
+  });
+  assert.equal(status, 201);
+  assert.equal(inserts[0]?.[1], 'my cert.pdf');
 });
 
 test('an upload is stored with the sniffed type and a Korean name intact', async () => {
