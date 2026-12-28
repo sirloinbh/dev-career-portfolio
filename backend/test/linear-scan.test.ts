@@ -20,10 +20,14 @@ function within(name: string, run: () => unknown) {
 }
 
 for (const part of ['<!--', '<script>', '<style>a', '<', '<h1 ', '<li ', '<nav ']) {
-  test(`htmlToText reads a 2 MB page of unclosed "${part}" in one pass`, { timeout: 60_000 }, () => {
-    const html = fill(part, HTML_SIZE);
-    within(part, () => htmlToText(html));
-  });
+  test(
+    `htmlToText reads a 2 MB page of unclosed "${part}" in one pass`,
+    { timeout: 60_000 },
+    () => {
+      const html = fill(part, HTML_SIZE);
+      within(part, () => htmlToText(html));
+    },
+  );
 }
 
 const sheets = {
@@ -43,13 +47,17 @@ for (const [name, css] of Object.entries(sheets)) {
   });
 }
 
-test('a page of unclosed tags and a long colour value are read in one pass', { timeout: 60_000 }, () => {
-  for (const part of ['<style>', '<meta ']) {
-    const html = fill(part, HTML_SIZE);
-    within(part, () => extractTheme({ html, css: [] }));
-  }
-  within('rgb(', () => parseColour(`rgb(${fill(' ', CSS_SIZE)}`));
-});
+test(
+  'a page of unclosed tags and a long colour value are read in one pass',
+  { timeout: 60_000 },
+  () => {
+    for (const part of ['<style>', '<meta ']) {
+      const html = fill(part, HTML_SIZE);
+      within(part, () => extractTheme({ html, css: [] }));
+    }
+    within('rgb(', () => parseColour(`rgb(${fill(' ', CSS_SIZE)}`));
+  },
+);
 
 test('closed comments, blocks and tags are still removed', () => {
   assert.equal(htmlToText('a<!-- x -->b<script>y</script >c<nav>z</nav>d<p>e'), 'a b c d e');
