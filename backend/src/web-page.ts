@@ -3,6 +3,8 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 
+import { closedPart, markedSpans, tagBlocks, withoutSpans } from './linear-scan.js';
+
 // A guarded reader for public web pages (#458, docs/decisions/0003-reading-external-pages.md). The owner pastes a link
 // to a job posting or a company homepage; fetching an arbitrary URL from the server can reach internal addresses
 // (SSRF), so every step is checked here: the scheme, the resolved addresses, every redirect, the size and the time.
@@ -371,18 +373,20 @@ const DROPPED = [
 
 /** Readable text from HTML: headings and list items keep their structure as Markdown-like lines. */
 export function htmlToText(html: string): string {
-  let text = html.replace(/<!--[\s\S]*?-->/g, ' ');
+  let text = withoutSpans(html, markedSpans(html, '<!--', '-->'), ' ');
   for (const tag of DROPPED) {
-    text = text.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}\\s*>`, 'gi'), ' ');
+    text = withoutSpans(text, tagBlocks(text, tag), ' ');
   }
-  text = text
-    .replace(/<h([1-6])\b[^>]*>/gi, (_m, level: string) => `\n\n${'#'.repeat(Number(level))} `)
-    .replace(/<\/h[1-6]\s*>/gi, '\n\n')
-    .replace(/<li\b[^>]*>/gi, '\n- ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|section|article|ul|ol|table|tr|dl|dt|dd|blockquote|pre)\s*>/gi, '\n\n')
-    .replace(/<\/(td|th)\s*>/gi, ' | ')
-    .replace(/<[^>]*>/g, ' ');
+  const [tagged, rest] = closedPart(text, '>');
+  text =
+    tagged
+      .replace(/<h([1-6])\b[^>]*>/gi, (_m, level: string) => `\n\n${'#'.repeat(Number(level))} `)
+      .replace(/<\/h[1-6]\s*>/gi, '\n\n')
+      .replace(/<li\b[^>]*>/gi, '\n- ')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|section|article|ul|ol|table|tr|dl|dt|dd|blockquote|pre)\s*>/gi, '\n\n')
+      .replace(/<\/(td|th)\s*>/gi, ' | ')
+      .replace(/<[^>]*>/g, ' ') + rest;
   return decodeEntities(text)
     .split('\n')
     .map((line) => line.replace(/[ \t\r\f\v]+/g, ' ').trim())
@@ -392,8 +396,10 @@ export function htmlToText(html: string): string {
 }
 
 function pageTitle(html: string): string {
-  const match = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(html);
-  return match?.[1] ? decodeEntities(match[1]).replace(/\s+/g, ' ').trim() : '';
+  for (const { bodyStart, bodyEnd } of tagBlocks(html, 'title')) {
+    return decodeEntities(html.slice(bodyStart, bodyEnd)).replace(/\s+/g, ' ').trim();
+  }
+  return '';
 }
 
 function attribute(tag: string, name: string): string | undefined {
@@ -403,7 +409,7 @@ function attribute(tag: string, name: string): string | undefined {
 }
 
 function themeColor(html: string): string | undefined {
-  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const tag of closedPart(html, '>')[0].match(/<meta\b[^>]*>/gi) ?? []) {
     if (attribute(tag, 'name')?.toLowerCase() === 'theme-color') {
       const content = attribute(tag, 'content')?.trim();
       if (content) return content;
@@ -414,7 +420,7 @@ function themeColor(html: string): string | undefined {
 
 function stylesheetUrls(html: string, base: URL): URL[] {
   const found: URL[] = [];
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+  for (const tag of closedPart(html, '>')[0].match(/<link\b[^>]*>/gi) ?? []) {
     const rel = attribute(tag, 'rel')?.toLowerCase().split(/\s+/) ?? [];
     const href = attribute(tag, 'href');
     if (!rel.includes('stylesheet') || !href) continue;
@@ -437,8 +443,8 @@ function stylesheetUrls(html: string, base: URL): URL[] {
 /** The text of each `<style>` block, with the same size limit per block and the same count limit as linked stylesheets. */
 function inlineStyles(html: string): string[] {
   const found: string[] = [];
-  for (const match of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)) {
-    const css = (match[1] ?? '').trim();
+  for (const { bodyStart, bodyEnd } of tagBlocks(html, 'style')) {
+    const css = html.slice(bodyStart, bodyEnd).trim();
     // A block over the limit is skipped, like a linked stylesheet that is too large.
     if (!css || Buffer.byteLength(css) > MAX_CSS_BYTES) continue;
     found.push(css);
