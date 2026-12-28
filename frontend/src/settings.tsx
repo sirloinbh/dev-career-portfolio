@@ -70,14 +70,21 @@ export function SettingsScreen({ health }: { health: Health }) {
     if (!picked) return;
     importNotice.clear();
     try {
-      await requestJson('/api/data/import', {
+      const result = await requestJson<{ revokedShareLinks?: number }>('/api/data/import', {
         method: 'POST',
         body: picked.data,
         timeoutMs: 120_000,
       });
       // Every list and the dashboard now show other data.
       await queryClient.invalidateQueries();
-      importNotice.status(`Imported ${recordsText(picked.summary.total)} from ${picked.name}`);
+      const revoked = result.revokedShareLinks ?? 0;
+      const links =
+        revoked === 0
+          ? ''
+          : `. ${String(revoked)} share ${revoked === 1 ? 'link was' : 'links were'} turned off`;
+      importNotice.status(
+        `Imported ${recordsText(picked.summary.total)} from ${picked.name}${links}`,
+      );
       setPicked(undefined);
       if (fileInput.current) fileInput.current.value = '';
     } catch (error) {
@@ -148,7 +155,8 @@ export function SettingsScreen({ health }: { health: Health }) {
             <span className="break-keep">
               Everything now in the app will be deleted and replaced by{' '}
               {picked ? `the ${recordsText(picked.summary.total)} in ${picked.name}` : 'the file'}.
-              This cannot be undone, so export first if you are unsure.
+              Share links that are on are turned off. This cannot be undone, so export first if you
+              are unsure.
             </span>
           }
           confirmLabel="Replace all data"

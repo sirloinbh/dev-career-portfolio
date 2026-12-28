@@ -185,6 +185,19 @@ test(
         assert.ok((before.tables[table.name]?.length ?? 0) > 0, `${table.name} has a seeded row`);
       }
 
+      // A share link turned on before the import must not open whatever the file puts at its ids (#518).
+      const created = await call('/api/share-links', {
+        method: 'POST',
+        body: { label: 'before import', educations: [before.tables['educations']?.[0]?.['id']] },
+      });
+      assert.equal(created.status, 201);
+      const sharePath = `/api/share/${created.data['token'] as string}`;
+      assert.equal((await call(sharePath)).status, 200);
+      await pool.query(
+        `INSERT INTO share_links (label, token_hash, items, user_id)
+         VALUES ('other user', repeat('0', 64), '{}', 'someone-else')`,
+      );
+
       // Wipe everything, add a stray row the file does not have, then import the file.
       await pool.query(
         `TRUNCATE ${dataTables.map((table) => table.name).join(', ')} RESTART IDENTITY`,
@@ -198,6 +211,12 @@ test(
         (imported.data['imported'] as Record<string, number>)['cover_letter_questions'],
         2,
       );
+      assert.equal(imported.data['revokedShareLinks'], 1);
+      assert.equal((await call(sharePath)).status, 404);
+      const { rows: others } = await pool.query(
+        `SELECT 1 FROM share_links WHERE user_id = 'someone-else' AND revoked_at IS NULL`,
+      );
+      assert.equal(others.length, 1, "another user's link stays on");
 
       const after = await exportAll(call);
       assert.deepEqual(after.tables, before.tables);

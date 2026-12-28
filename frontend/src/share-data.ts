@@ -107,6 +107,10 @@ export const shareApi = {
     requestJson<{ shareLink: ShareLink }>(`${shareLinksPath}/${String(id)}/revoke`, {
       method: 'POST',
     }),
+  restore: (id: number) =>
+    requestJson<{ shareLink: ShareLink }>(`${shareLinksPath}/${String(id)}/restore`, {
+      method: 'POST',
+    }),
   read: (token: string) => requestJson<SharedPortfolio>(sharePath(token)),
 };
 

@@ -68,7 +68,8 @@ export const operations: Record<string, Operation> = {
   },
   'GET /api/data/export': { summary: 'Export every record as one JSON file', status: [200] },
   'POST /api/data/import': {
-    summary: 'Replace all records with the ones in an export file, or change nothing',
+    summary:
+      'Replace all records with the ones in an export file, or change nothing; turns off the active share links and answers how many',
     body: ['DataExport', importFile],
     status: [200, 400],
   },
@@ -478,6 +479,10 @@ export const operations: Record<string, Operation> = {
   'POST /api/share-links/:id/revoke': {
     summary: 'Revoke a share link so it opens nothing',
     status: [200, 400, 404],
+  },
+  'POST /api/share-links/:id/restore': {
+    summary: 'Undo a revoke made within the last minute; 409 after that',
+    status: [200, 400, 404, 409],
   },
   // #343: the Level menu routes come with the central module (project-standards#1268).
   ...levelOperations,

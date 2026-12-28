@@ -310,6 +310,11 @@ async function replaceAll(
   let current = '';
   try {
     await client.query('BEGIN');
+    // A share link names records by id, and the file's ids may be other records, so this user's links are turned off
+    // with the replace (#518). share_links itself is not replaced.
+    const { rowCount: revoked } = await client.query(
+      `UPDATE share_links SET revoked_at = now() WHERE user_id = ${currentUser} AND revoked_at IS NULL`,
+    );
     // Replace, never merge: this user's rows are removed first (children before the tables they point to), and the ids
     // come from the file. Other users' rows stay (#353).
     for (const table of [...dataTables].reverse()) {
@@ -355,7 +360,7 @@ async function replaceAll(
       await restoreLevel(client, level, 'replace');
     }
     await client.query('COMMIT');
-    return imported;
+    return { imported, revokedShareLinks: revoked ?? 0 };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     const { code, constraint } = error as { code?: unknown; constraint?: unknown };
@@ -381,6 +386,6 @@ export function registerDataTransferRoutes(app: Express, pool: Pool) {
     const file = importFile.parse(req.body);
     const tables = withoutRetiredColumns(file.tables);
     const insertColumns = await checkColumns(pool, tables);
-    res.json({ imported: await replaceAll(pool, tables, insertColumns, file.level) });
+    res.json(await replaceAll(pool, tables, insertColumns, file.level));
   });
 }

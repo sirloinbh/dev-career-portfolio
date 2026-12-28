@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { UNDO_MS } from './components/toasts/toasts';
 import { preloadPages } from './pages';
-import { UNDO_MS } from './ui-local/undo-toast';
 
 // The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -119,6 +119,12 @@ function serve(
         if (link) link.revokedAt = '2026-11-06T00:00:00Z';
         return json({ shareLink: link });
       }
+      if (url === '/api/share-links/1/restore') {
+        posts.push({ url, body: null });
+        const link = links[0];
+        if (link) link.revokedAt = null;
+        return json({ shareLink: link });
+      }
       if (url === '/api/share-links') return json({ shareLinks: links });
       if (url === `/api/share/${'T'.repeat(43)}`)
         return json({
@@ -189,7 +195,7 @@ test('creating a link sends the chosen items and shows the link once', async () 
   expect(shown.value).toBe(`${window.location.origin}/share/${'T'.repeat(43)}`);
 });
 
-test('a link is turned off after a short wait', async () => {
+test('turning a link off is sent at once', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
     const posts = serve([link()]);
@@ -197,33 +203,31 @@ test('a link is turned off after a short wait', async () => {
     render(<App />);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.click(await screen.findByRole('button', { name: 'Turn off For Acme' }));
-    expect(screen.getByText('Turning off…')).toBeTruthy();
-    expect(posts.some((p) => p.url === '/api/share-links/1/revoke')).toBe(false);
+    // No wait: closing the tab now leaves the link off (#519).
+    expect(posts.map((p) => p.url)).toEqual(['/api/share-links/1/revoke']);
+    expect(await screen.findByRole('button', { name: 'Undo turning off For Acme' })).toBeTruthy();
     await vi.advanceTimersByTimeAsync(UNDO_MS + 100);
     await waitFor(() =>
-      expect(posts.some((p) => p.url === '/api/share-links/1/revoke')).toBe(true),
+      expect(screen.queryByRole('button', { name: 'Undo turning off For Acme' })).toBeNull(),
     );
-    expect(await screen.findByText(/Turned off/)).toBeTruthy();
+    expect(screen.getByText(/Turned off$/)).toBeTruthy();
   } finally {
     vi.useRealTimers();
   }
 });
 
-test('Undo keeps the link on and sends nothing', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    const posts = serve([link()]);
-    window.history.pushState({}, '', '/share');
-    render(<App />);
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await user.click(await screen.findByRole('button', { name: 'Turn off For Acme' }));
-    await user.click(screen.getByRole('button', { name: 'Undo turning off For Acme' }));
-    await vi.advanceTimersByTimeAsync(UNDO_MS + 100);
-    expect(screen.getByRole('button', { name: 'Turn off For Acme' })).toBeTruthy();
-    expect(posts.some((p) => p.url === '/api/share-links/1/revoke')).toBe(false);
-  } finally {
-    vi.useRealTimers();
-  }
+test('Undo turns the link back on', async () => {
+  const posts = serve([link()]);
+  window.history.pushState({}, '', '/share');
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Turn off For Acme' }));
+  await user.click(await screen.findByRole('button', { name: 'Undo turning off For Acme' }));
+  expect(await screen.findByRole('button', { name: 'Turn off For Acme' })).toBeTruthy();
+  expect(posts.map((p) => p.url)).toEqual([
+    '/api/share-links/1/revoke',
+    '/api/share-links/1/restore',
+  ]);
 });
 
 test('the preview lists the picked items, and a created link can be copied or shared', async () => {

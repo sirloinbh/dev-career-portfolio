@@ -66,6 +66,9 @@ export const shareLinkInput = z
 // refused before a query runs.
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
+// Longer than the undo toast, which stays while the pointer is on it.
+const RESTORE_SECONDS = 60;
+
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 type LinkRow = {
@@ -235,5 +238,20 @@ export function registerShareLinkRoutes(app: Express, pool: Pool) {
     );
     if (!rows[0]) throw linkNotFound();
     res.json({ shareLink: present(rows[0]) });
+  });
+
+  // Undo of "Turn off" (#519): the link is revoked at once, and can be turned back on only for a short time after.
+  app.post('/api/share-links/:id/restore', async (req, res) => {
+    const id = parseId(req.params.id, 'share link');
+    const { rows } = await pool.query<LinkRow>(
+      `UPDATE share_links SET revoked_at = NULL
+       WHERE id = $1 AND revoked_at > now() - make_interval(secs => $2)
+       RETURNING ${linkColumns}`,
+      [id, RESTORE_SECONDS],
+    );
+    if (rows[0]) return res.json({ shareLink: present(rows[0]) });
+    const { rowCount } = await pool.query('SELECT 1 FROM share_links WHERE id = $1', [id]);
+    if (rowCount === 0) throw linkNotFound();
+    throw new HttpError(409, 'This link can no longer be turned back on. Create a new one.');
   });
 }

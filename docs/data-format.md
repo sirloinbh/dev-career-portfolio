@@ -69,7 +69,8 @@ An optional top-level key `level` carries the 7 Level tables (`goal_settings`, `
 
 1. The file is parsed and checked with Zod first: format, version, that every table is a list of rows, and that every row is an object. Then each row's keys are checked against the table's columns (#419): a key the table does not have is refused; a missing column that is nullable or has a default is allowed (the import leaves it out of the INSERT, so it gets `null` or its default), and a missing column that is `NOT NULL` without a default is refused (`Table skills, row 1: missing column name`). Rows of one table must leave out the same columns.
 2. One transaction empties every table (`TRUNCATE ... RESTART IDENTITY`), inserts the rows (the database's own constraints still apply), and moves each id sequence past the highest imported id. Any error, including a row the database refuses, rolls the whole transaction back.
-3. The request body limit for this one route is 100 MB (other routes: 256 kB).
+3. In the same transaction, the importing user's active share links are revoked (#518): a link names records by id, and the file may put other records at those ids. The answer is `{ imported, revokedShareLinks }`, and the Settings page says how many links were turned off. Create new links after an import.
+4. The request body limit for this one route is 100 MB (other routes: 256 kB).
 
 ## Streaming (#359)
 
@@ -77,7 +78,7 @@ An optional top-level key `level` carries the 7 Level tables (`goal_settings`, `
 - If the read fails after the first bytes are sent, the connection is cut so the download fails instead of looking like a whole file.
 - Import still receives one JSON body (up to 100 MB; no new parser package), but inserts 500 rows per statement inside the one transaction, so no statement carries a whole table.
 - Base64 without line breaks (#359): PostgreSQL's `encode(..., 'base64')` wraps lines every 76 characters, which made any file over about 57 bytes fail to re-import (found by the 100-attachment round trip). The export now strips the line breaks, and the import ignores `\r` and `\n` in a base64 column so files exported earlier still restore.
-- Not exported: share links (`share_links`), the audit log and the migration table. The Settings page says so.
+- Not exported: share links (`share_links`), the audit log and the migration table. The Settings page says so. An import revokes the importing user's links (see Import rules).
 
 ## Adding a table
 

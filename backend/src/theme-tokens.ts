@@ -3,6 +3,8 @@
 // Only colours, a font family name, one radius and a density are ever taken. Never text, images, logos or layout.
 import { z } from 'zod/v4';
 
+import { closedPart, markedSpans, tagBlocks, withoutSpans } from './linear-scan.js';
+
 const colourKeys = [
   'background',
   'foreground',
@@ -383,14 +385,30 @@ type Rule = { selector: string; declarations: Map<string, string> };
 
 const rootSelectors = new Set([':root', 'html', 'body', '*', ':host']);
 
+/** Each innermost `selector { body }` of a style sheet, in one pass over its braces. */
+function* blocksOf(css: string): Generator<[selector: string, body: string]> {
+  let afterBrace = 0;
+  let open: { selector: string; bodyStart: number } | undefined;
+  for (const { 0: brace, index } of css.matchAll(/[{}]/g)) {
+    if (brace === '{') {
+      open = { selector: css.slice(afterBrace, index), bodyStart: index + 1 };
+    } else if (open) {
+      yield [open.selector, css.slice(open.bodyStart, index)];
+      open = undefined;
+    }
+    afterBrace = index + 1;
+  }
+}
+
 function parseRules(css: string): Rule[] {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\([^)]*\)/gi, 'url()');
+  const [urls, rest] = closedPart(withoutSpans(css, markedSpans(css, '/*', '*/'), ''), ')');
+  const text = urls.replace(/url\([^)]*\)/gi, 'url()') + rest;
   const rules: Rule[] = [];
-  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selector = (match[1] ?? '').trim();
+  for (const [before, body] of blocksOf(text)) {
+    const selector = before.trim();
     if (selector === '' || selector.startsWith('@')) continue;
     const declarations = new Map<string, string>();
-    for (const part of (match[2] ?? '').split(';')) {
+    for (const part of body.split(';')) {
       const colon = part.indexOf(':');
       if (colon < 1) continue;
       const name = part.slice(0, colon).trim().toLowerCase();
@@ -410,6 +428,8 @@ const named: Record<string, string> = { white: '#ffffff', black: '#000000' };
 /** Parses one colour (hex, rgb, hsl, white, black). Translucent, `var()` and unknown values give null. */
 export function parseColour(text: string): string | null {
   const value = text.trim().toLowerCase();
+  // No colour is this long, and the function pattern below backtracks on a long one that never closes.
+  if (value.length > 200) return null;
   if (value in named) return named[value] ?? null;
   const hex = /^#([0-9a-f]{3,8})$/.exec(value)?.[1];
   if (hex !== undefined) {
@@ -441,7 +461,7 @@ export function parseColour(text: string): string | null {
   return rgbToHex([f(0), f(8), f(4)]);
 }
 
-const colourPattern = /#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?)\([^)]*\)|\b(?:white|black)\b/gi;
+const colourPattern = /#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?)\([^()]*\)|\b(?:white|black)\b/gi;
 
 function coloursIn(value: string): string[] {
   return (value.match(colourPattern) ?? []).flatMap((part) => {
@@ -461,7 +481,7 @@ function attributeOf(tag: string, name: string): string | null {
 }
 
 function themeColourMeta(html: string): string | null {
-  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const tag of closedPart(html, '>')[0].match(/<meta\b[^>]*>/gi) ?? []) {
     if (attributeOf(tag, 'name')?.toLowerCase() !== 'theme-color') continue;
     const colour = parseColour(attributeOf(tag, 'content') ?? '');
     if (colour !== null) return colour;
@@ -469,16 +489,38 @@ function themeColourMeta(html: string): string | null {
   return null;
 }
 
-const buttonSelector =
-  /(^|[\s,>.#])(a|button|[\w-]*btn[\w-]*|[\w-]*button[\w-]*|[\w-]*cta[\w-]*)(?=$|[\s,>.:#[])/i;
+const selectorName = /(?:^|[\s,>.#])([\w-]+)(?=$|[\s,>.:#[])/g;
+
+/** Whether a selector names links or buttons: `a`, or a name holding btn, button or cta. */
+function isButtonSelector(selector: string): boolean {
+  for (const [, name = ''] of selector.matchAll(selectorName)) {
+    if (name.toLowerCase() === 'a' || /btn|button|cta/i.test(name)) return true;
+  }
+  return false;
+}
 
 function pxOf(value: string): number | null {
   const first = value.trim().split(/[\s/]+/)[0] ?? '';
+  if (first.length > 32) return null;
   const match = /^(\d*\.?\d+)(px|rem|em|%)?$/.exec(first);
   if (!match) return null;
   const number = Number.parseFloat(match[1] ?? '');
   if (match[2] === '%') return number >= 50 ? maxRadius : null;
   return match[2] === 'rem' || match[2] === 'em' ? number * 16 : number;
+}
+
+// A custom property longer than any colour or font list is not filled in: repeating it would make a value huge.
+const MAX_VAR_LENGTH = 500;
+
+/** `value` with each `var(--name)` replaced by that custom property's value. */
+function withVars(value: string, vars: Map<string, string>): string {
+  const [called, rest] = closedPart(value, ')');
+  return (
+    called.replace(/var\(\s*(--[\w-]+)[^)]*\)/g, (_, name: string) => {
+      const found = vars.get(name) ?? '';
+      return found.length > MAX_VAR_LENGTH ? '' : found;
+    }) + rest
+  );
 }
 
 const generic = (families: string[]): ThemeTokens['font']['generic'] => {
@@ -492,10 +534,7 @@ function readFont(
   vars: Map<string, string>,
 ): ThemeTokens['font'] | null {
   if (value === undefined) return null;
-  const resolved = value.replace(
-    /var\(\s*(--[\w-]+)[^)]*\)/g,
-    (_, name: string) => vars.get(name) ?? '',
-  );
+  const resolved = withVars(value, vars);
   const families = resolved
     .split(',')
     .map((part) =>
@@ -536,8 +575,8 @@ const defaults = { background: '#ffffff', foreground: '#262626' };
 export function extractTheme(source: PageSource): Extraction {
   const notes: string[] = [];
   const css = [
-    ...(source.html.match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? []).map((tag) =>
-      tag.replace(/^<style\b[^>]*>|<\/style>$/gi, ''),
+    ...Array.from(tagBlocks(source.html, 'style'), ({ bodyStart, bodyEnd }) =>
+      source.html.slice(bodyStart, bodyEnd),
     ),
     ...source.css,
   ];
@@ -552,11 +591,7 @@ export function extractTheme(source: PageSource): Extraction {
   }
   const resolve = (value: string | undefined): string | null => {
     if (value === undefined) return null;
-    const text = value.replace(
-      /var\(\s*(--[\w-]+)[^)]*\)/g,
-      (_, name: string) => vars.get(name) ?? '',
-    );
-    return coloursIn(text)[0] ?? null;
+    return coloursIn(withVars(value, vars))[0] ?? null;
   };
   const bodyRules = rules.filter((rule) =>
     rule.selector.split(',').some((part) => ['body', 'html'].includes(part.trim())),
@@ -594,12 +629,7 @@ export function extractTheme(source: PageSource): Extraction {
     for (const rule of rules) {
       if (!selectorFilter(rule.selector)) continue;
       for (const name of ['background', 'background-color', 'color', 'border-color']) {
-        for (const colour of coloursIn(
-          (rule.declarations.get(name) ?? '').replace(
-            /var\(\s*(--[\w-]+)[^)]*\)/g,
-            (_, n: string) => vars.get(n) ?? '',
-          ),
-        )) {
+        for (const colour of coloursIn(withVars(rule.declarations.get(name) ?? '', vars))) {
           if (isSaturated(colour)) counts.set(colour, (counts.get(colour) ?? 0) + 1);
         }
       }
@@ -607,7 +637,7 @@ export function extractTheme(source: PageSource): Extraction {
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   };
   if (brand === null) {
-    brand = count((selector) => buttonSelector.test(selector));
+    brand = count(isButtonSelector);
     if (brand !== null) notes.push('Brand colour from the most used colour of buttons and links');
   }
   if (brand === null) {
@@ -641,7 +671,7 @@ export function extractTheme(source: PageSource): Extraction {
 
   const radii = new Map<number, number>();
   for (const rule of rules) {
-    if (!buttonSelector.test(rule.selector)) continue;
+    if (!isButtonSelector(rule.selector)) continue;
     const px = pxOf(rule.declarations.get('border-radius') ?? '');
     if (px !== null) {
       const rounded = Math.min(maxRadius, Math.max(0, Math.round(px)));

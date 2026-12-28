@@ -126,10 +126,23 @@ test('while the role skips row-level security only the owner is let in; the Leve
   assert.equal(await ask('other', '/educations', open), 403);
   assert.equal(await ask('owner', '/educations', open), undefined);
   assert.equal(await ask('other', '/educations', closed), undefined);
-  for (const path of ['/level', '/data/import', '/certifications/import-cert-manager']) {
+  for (const path of [
+    '/level',
+    '/Level/setup',
+    '/data/import',
+    '/DATA/import',
+    '/certifications/import-cert-manager',
+    '/certifications/Import-Cert-Manager',
+    '/ai-draft',
+    '/AI-Draft/',
+    '/applications/7/tailoring/read',
+    '/Applications/7/Tailoring/Read/',
+  ]) {
     assert.equal(await ask('other', path, closed), 403, path);
     assert.equal(await ask('owner', path, closed), undefined, path);
   }
+  // The saved tailoring is the person's own data, not an AI call.
+  assert.equal(await ask('other', '/applications/7/tailoring', closed), undefined);
 });
 
 test('without OWNER_USER_ID the API refuses to start on a role that skips row-level security', async () => {
@@ -160,4 +173,27 @@ test('a read tool runs as the caller; a write tool is left to the transaction th
   await (read?.run as unknown as Run)({}, context);
   await (write?.run as unknown as Run)({}, context);
   assert.deepEqual(seen, ['user-7', undefined]);
+});
+
+test('a tool call for another user is refused while the role skips row-level security', async () => {
+  const ran: string[] = [];
+  const make = (access: 'read' | 'write') => ({
+    access,
+    run: async () => {
+      ran.push(access);
+      return { result: 'ok' };
+    },
+  });
+  type Run = (input: unknown, context: unknown) => Promise<unknown>;
+  const context = (owner: string) => ({ db: {}, caller: { owner } });
+  for (const access of ['read', 'write'] as const) {
+    const [tool] = toolsAsCaller([make(access)], { ownerUserId: 'owner', isolated: false });
+    const run = tool?.run as unknown as Run;
+    await assert.rejects(run({}, context('other')), { status: 403 });
+    assert.deepEqual(ran, [], 'a refused tool never runs');
+    await run({}, context('owner'));
+    const [apart] = toolsAsCaller([make(access)], { ownerUserId: 'owner', isolated: true });
+    await (apart?.run as unknown as Run)({}, context('other'));
+    assert.deepEqual(ran.splice(0), [access, access]);
+  }
 });

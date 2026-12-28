@@ -133,7 +133,7 @@ export function createApp(
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'dev-career-portfolio',
-    tools: options.auth ? toolsAsCaller(tools) : tools,
+    tools: options.auth ? toolsAsCaller(tools, options.access) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,
