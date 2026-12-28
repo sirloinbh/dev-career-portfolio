@@ -5,6 +5,7 @@ import { type BrandingLink, brandingList } from './branding-data';
 import { type Career, careerList } from './career-data';
 import { type Certification, certificationList } from './certification-data';
 import { type CompanyTheme, companyThemeList, themeName } from './company-theme-data';
+import { toastWithUndo, UNDO_MS } from './components/toasts/toasts';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
@@ -12,6 +13,7 @@ import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
+import { toast } from './components/ui/sonner';
 import { type Education, educationList } from './education-data';
 import { formatDate } from './lib/format';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
@@ -31,7 +33,6 @@ import { CopyLinkButton } from './ui-local/copy-link';
 import { QrSharingButton } from './ui-local/qr-sharing';
 import { ShareSheetButton } from './ui-local/share-sheet';
 import { SplitView } from './ui-local/split-view';
-import { useUndoable } from './ui-local/undo-toast';
 
 // The share screen (#236, #369): pick items, create a link, copy or share it once, and turn links off (with a short undo). The public page is in share-page.tsx.
 
@@ -106,11 +107,35 @@ export function ShareScreen() {
       onError: (error) => setMessage({ kind: 'error', text: error.message }),
     },
   );
-  const revoke = useApiMutation<unknown, number>(
-    (id) => ({ path: `${shareLinksPath}/${String(id)}/revoke` }),
+  // Links turned off a moment ago, which still offer Undo.
+  const [undoable, setUndoable] = useState<number[]>([]);
+  const forget = (id: number) => setUndoable((ids) => ids.filter((x) => x !== id));
+  const restore = useApiMutation<unknown, number>(
+    (id) => ({ path: `${shareLinksPath}/${String(id)}/restore` }),
     {
       invalidate,
-      onSuccess: () => setMessage({ kind: 'status', text: 'The link is turned off.' }),
+      onSuccess: (_data, id) => {
+        forget(id);
+        setMessage({ kind: 'status', text: 'The link is on again.' });
+      },
+      // A toast as well as the notice: Undo in the toast can be pressed after this screen is left.
+      onError: (error) => {
+        toast.error(error.message);
+        setMessage({ kind: 'error', text: error.message });
+      },
+    },
+  );
+  // The server is told at once (#519), so closing the tab cannot leave a turned-off link open.
+  const revoke = useApiMutation<unknown, { id: number; label: string }>(
+    ({ id }) => ({ path: `${shareLinksPath}/${String(id)}/revoke` }),
+    {
+      invalidate,
+      onSuccess: (_data, { id, label: name }) => {
+        setMessage({ kind: 'status', text: 'The link is turned off.' });
+        setUndoable((ids) => [...ids, id]);
+        window.setTimeout(() => forget(id), UNDO_MS);
+        toastWithUndo({ message: `Turned off ${name}.`, onUndo: () => restore.mutate(id) });
+      },
       onError: (error) => setMessage({ kind: 'error', text: error.message }),
     },
   );
@@ -121,10 +146,6 @@ export function ShareScreen() {
       [kind]: checked ? [...now[kind], id] : now[kind].filter((x) => x !== id),
     }));
   const none = shareKinds.every((kind) => picked[kind].length === 0) && variantId === '';
-
-  const undoable = useUndoable();
-  const turnOff = (link: { id: number; label: string }) =>
-    undoable.run(link.id, () => revoke.mutate(link.id), `Turning off ${link.label}…`);
 
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
@@ -312,33 +333,29 @@ export function ShareScreen() {
                       : `Created ${formatDate(link.createdAt.slice(0, 10))}`}
                   </span>
                 </div>
-                {link.revokedAt ? null : undoable.pending.includes(link.id) ? (
-                  <div className="flex items-center gap-2">
-                    <span className="text-caption text-muted-foreground" role="status">
-                      Turning off…
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Undo turning off ${link.label}`}
-                      onClick={() => undoable.undo(link.id)}
-                    >
-                      Undo
-                    </Button>
-                  </div>
-                ) : (
+                {!link.revokedAt ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     aria-label={`Turn off ${link.label}`}
                     disabled={revoke.isPending}
-                    onClick={() => turnOff(link)}
+                    onClick={() => revoke.mutate(link)}
                   >
                     Turn off
                   </Button>
-                )}
+                ) : undoable.includes(link.id) ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Undo turning off ${link.label}`}
+                    disabled={restore.isPending}
+                    onClick={() => restore.mutate(link.id)}
+                  >
+                    Undo
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>

@@ -479,6 +479,10 @@ export const operations: Record<string, Operation> = {
     summary: 'Revoke a share link so it opens nothing',
     status: [200, 400, 404],
   },
+  'POST /api/share-links/:id/restore': {
+    summary: 'Undo a revoke made within the last minute; 409 after that',
+    status: [200, 400, 404, 409],
+  },
   // #343: the Level menu routes come with the central module (project-standards#1268).
   ...levelOperations,
 };
