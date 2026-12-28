@@ -68,7 +68,8 @@ export const operations: Record<string, Operation> = {
   },
   'GET /api/data/export': { summary: 'Export every record as one JSON file', status: [200] },
   'POST /api/data/import': {
-    summary: 'Replace all records with the ones in an export file, or change nothing',
+    summary:
+      'Replace all records with the ones in an export file, or change nothing; turns off the active share links and answers how many',
     body: ['DataExport', importFile],
     status: [200, 400],
   },
