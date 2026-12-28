@@ -1,5 +1,7 @@
 import { z } from 'zod/v4';
 
+import { actingUser } from './user-scope.js';
+
 // The read side of the Cert Manager import (#297): earned certifications come from the shared-ai tool
 // `list_earned_certifications` (cert-manager#239). The route only knows this small interface, so tests pass a stub and
 // the real call goes through shared-ai's service-token route (shared-ai#53, #54).
@@ -116,7 +118,7 @@ export function createCertManagerClient(options: {
             authorization: `Bearer ${options.token}`,
             'content-type': 'application/json',
           },
-          body: JSON.stringify({ input: { limit: 200 } }),
+          body: JSON.stringify({ input: { limit: 200 }, ...actingUser() }),
           signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
         });
       } catch {

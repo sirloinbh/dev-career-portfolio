@@ -2,6 +2,7 @@ import type { Express } from 'express';
 import { z } from 'zod/v4';
 
 import { HttpError } from '../standard/http.js';
+import { actingUser } from '../user-scope.js';
 import { objectBodyError } from './shared.js';
 
 // Drafting answers to an application form with the AI (#303). The browser sends the prompt here; this route calls
@@ -61,6 +62,7 @@ export function registerAiDraftRoutes(app: Express, service: AiService | undefin
             body: JSON.stringify({
               messages: [{ role: 'user', content: prompt }],
               context: { app: 'dev-career-portfolio', page: '/resume' },
+              ...actingUser(),
             }),
             signal: controller.signal,
           },

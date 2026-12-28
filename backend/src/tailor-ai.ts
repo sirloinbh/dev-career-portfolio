@@ -2,6 +2,7 @@ import { z } from 'zod/v4';
 
 import type { AiService } from './routes/ai-draft.js';
 import { HttpError } from './standard/http.js';
+import { actingUser } from './user-scope.js';
 
 // Asking the AI service (shared-ai, service-token chat) for one whole answer instead of a relayed stream (#459).
 // The token stays on the server and never appears in an error message.
@@ -31,6 +32,7 @@ export async function askAi(service: AiService | undefined, prompt: string, page
           body: JSON.stringify({
             messages: [{ role: 'user', content: prompt }],
             context: { app: 'dev-career-portfolio', page },
+            ...actingUser(),
           }),
           signal: controller.signal,
         },
