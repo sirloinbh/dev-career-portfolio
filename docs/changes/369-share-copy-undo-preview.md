@@ -7,7 +7,7 @@ The Share page now copies the new link with a visible Copied state and a toast, 
 | `frontend/src/share.tsx`                | Uses the four fallbacks below; adds the preview pane and the "Turning off… Undo" row state          |
 | `frontend/src/ui-local/copy-link.tsx`   | Copy button, "Copied" state for 2 s, toast                                                          |
 | `frontend/src/ui-local/share-sheet.tsx` | Share button using `navigator.share`; renders nothing where it is missing (Copy stays the fallback) |
-| `frontend/src/ui-local/undo-toast.tsx`  | `useUndoable`: delays an action 6 s with an Undo toast (removed by #519)            |
+| `frontend/src/ui-local/undo-toast.tsx`  | `useUndoable`: delays an action 6 s with an Undo toast (removed by #519)                            |
 | `frontend/src/ui-local/split-view.tsx`  | Two panes from lg, stacked below, second pane sticky                                                |
 | `frontend/src/share.test.tsx`           | Turn-off wait, Undo, preview, copy and share tests                                                  |
 

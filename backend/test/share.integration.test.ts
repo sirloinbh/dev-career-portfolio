@@ -64,8 +64,7 @@ test(
       assert.ok((revoked.data['shareLink'] as { revokedAt: string | null }).revokedAt);
       assert.equal((await call(`/api/share/${token}`)).status, 404);
       // Undo (#519): a link revoked a moment ago can be turned back on, an older revocation cannot.
-      const restore = () =>
-        call(`/api/share-links/${String(link.id)}/restore`, { method: 'POST' });
+      const restore = () => call(`/api/share-links/${String(link.id)}/restore`, { method: 'POST' });
       assert.equal((await restore()).status, 200);
       assert.equal((await call(`/api/share/${token}`)).status, 200);
       await call(`/api/share-links/${String(link.id)}/revoke`, { method: 'POST' });
