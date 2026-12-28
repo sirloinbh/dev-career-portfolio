@@ -32,7 +32,7 @@ import { registerTailorVariantRoutes } from './routes/tailor-variants.js';
 import { registerWebPageRoutes } from './routes/web-page.js';
 import { setInt8Parser } from './standard/db.js';
 import { appCommit } from './standard/health.js';
-import { createErrorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { createErrorHandler, createRequestLog, notFound, serviceDate } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
@@ -70,7 +70,8 @@ export function createApp(
   const app = express();
   app.disable('x-powered-by');
   // project-standards#552: a request ID and one JSON log line for every request, a refused one included.
-  app.use(requestLog);
+  // A share link's token is a secret: the log line says [token] instead (the same path is in the registry for nginx).
+  app.use(createRequestLog({ mask: ['/api/share/:token'] }));
   // Before the body parser and every route, so a refused request costs neither parsing nor a query.
   apiRateLimit(
     app,
