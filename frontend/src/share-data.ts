@@ -15,6 +15,9 @@ export const shareKinds = [
 ] as const;
 export type ShareKind = (typeof shareKinds)[number];
 
+/** The heading of the public page. The link's name is private, so every shared page has this one (#517). */
+export const sharedPageHeading = 'Shared portfolio';
+
 export const shareKindTitles: Record<ShareKind, string> = {
   careers: 'Career',
   projects: 'Projects',
@@ -41,7 +44,6 @@ export type ShareInput = { label: string } & Partial<Record<ShareKind, number[]>
 
 /** What the public page shows: only fields the server chose to publish. */
 export type SharedPortfolio = {
-  label: string;
   careers: {
     id: number;
     company: string;

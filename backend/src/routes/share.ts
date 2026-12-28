@@ -151,7 +151,8 @@ export function registerPublicShareRoutes(app: Express, pool: Pool) {
     const { userId, ...link } = found;
     // Everything the page shows is read as the person who made the link, never as a visitor (#353).
     const db = userPool(pool, userId);
-    const body: Record<string, unknown> = { label: link.label };
+    // The link's name is the owner's private note, so it is not part of the answer (#517).
+    const body: Record<string, unknown> = {};
     for (const kind of shareKinds) {
       const ids = link.items[kind] ?? [];
       body[kind] = ids.length === 0 ? [] : (await db.query(publicQueries[kind], [ids])).rows;

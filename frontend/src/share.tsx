@@ -19,6 +19,7 @@ import { useListQuery } from './list-query';
 import { type Project, projectList } from './project-data';
 import {
   shareApi,
+  sharedPageHeading,
   type ShareKind,
   shareKinds,
   shareKindTitles,
@@ -371,6 +372,9 @@ function SharePreview({
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-body-sm font-medium">Preview</h2>
+      <p className="text-body-sm">
+        Page heading: <span className="font-medium">{sharedPageHeading}</span>
+      </p>
       {theme ? (
         <p className="text-body-sm">
           Theme: <span className="font-medium">{themeName(theme)}</span>
