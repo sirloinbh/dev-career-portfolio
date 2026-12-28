@@ -22,14 +22,9 @@ const current = new AsyncLocalStorage<{ userId: string; owner: boolean }>();
 export type Access = { ownerUserId: string | undefined; isolated: boolean };
 
 // Paths that stay the owner's alone: the Level module (a central module with its own single-owner tables), the whole-file
-// data import (it replaces every record), the Cert Manager import (one shared Cert Manager account) and the two AI
-// calls (the owner pays for them; shared-ai is told the user with `actingUser`, #546).
-const ownerOnlyPaths = [
-  '/level',
-  '/data/import',
-  '/certifications/import-cert-manager',
-  '/ai-draft',
-];
+// Cert Manager import (one shared Cert Manager account) and the two AI calls (the owner pays for them; shared-ai is
+// told the user with `actingUser`, #546). The data import is every user's own (#509, data-ids.ts).
+const ownerOnlyPaths = ['/level', '/certifications/import-cert-manager', '/ai-draft'];
 const ownerOnlyPatterns = [/^\/applications\/[^/]+\/tailoring\/read/];
 // Express matches routes without regard to letter case, so the comparison does too.
 const isOwnerOnlyPath = (requestPath: string) => {
