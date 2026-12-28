@@ -10,7 +10,7 @@ import { Spinner } from './components/ui/spinner';
 import { degreeLabels, statusLabels } from './education-data';
 import { formatDate } from './lib/format';
 import { projectLinks, projectPeriodText } from './project-data';
-import { shareApi, type SharedPortfolio, shareKindTitles } from './share-data';
+import { shareApi, sharedPageHeading, type SharedPortfolio, shareKindTitles } from './share-data';
 
 // The public read-only page (#236). It sits outside the sign-in gate and calls only GET /api/share/:token.
 
@@ -59,8 +59,8 @@ function Portfolio({ data }: { data: SharedPortfolio }) {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
-        <h1 id="page-title">{data.label}</h1>
-        <p className="text-body-sm text-muted-foreground">Shared portfolio, read only.</p>
+        <h1 id="page-title">{sharedPageHeading}</h1>
+        <p className="text-body-sm text-muted-foreground">Read only.</p>
       </header>
       {data.resumeVariant ? (
         <section aria-labelledby="share-resume" className="flex flex-col gap-3">

@@ -73,8 +73,8 @@ test('the public route works without a session and returns only the chosen items
     async (call) => {
       const shared = await call(`/api/share/${validToken}`);
       assert.equal(shared.status, 200);
+      // The link's name is private: it is not in the public answer.
       assert.deepEqual(shared.data, {
-        label: 'For ACME',
         careers: [],
         projects: [{ id: 7, name: 'Orders' }],
         educations: [],

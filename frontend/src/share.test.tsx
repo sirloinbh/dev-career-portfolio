@@ -128,7 +128,6 @@ function serve(
       if (url === '/api/share-links') return json({ shareLinks: links });
       if (url === `/api/share/${'T'.repeat(43)}`)
         return json({
-          label: 'For Acme',
           careers: [],
           projects: [
             {
@@ -246,6 +245,7 @@ test('the preview lists the picked items, and a created link can be copied or sh
   expect(within(preview).getByText(/Pick items/)).toBeTruthy();
   await user.click(await screen.findByRole('checkbox', { name: 'Settlement' }));
   expect(within(preview).getByText('Settlement')).toBeTruthy();
+  expect(within(preview).getByText('Shared portfolio')).toBeTruthy();
   await user.type(screen.getByLabelText(/Name of the link/), 'For Acme');
   await user.click(screen.getByRole('button', { name: 'Create link' }));
   const url = `${window.location.origin}/share/${'T'.repeat(43)}`;
@@ -263,7 +263,7 @@ test('the public page shows the shared items without the sign-in or the app menu
   window.history.pushState({}, '', `/share/${'T'.repeat(43)}`);
   render(<App />);
   const main = await screen.findByRole('main');
-  expect(await within(main).findByRole('heading', { name: 'For Acme' })).toBeTruthy();
+  expect(await within(main).findByRole('heading', { name: 'Shared portfolio' })).toBeTruthy();
   expect(within(main).getByText('Settlement')).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
   // A project's links are real links that open safely; the missing website shows nothing.
@@ -311,7 +311,7 @@ test('the public page has no Links section when no link was shared', async () =>
   window.history.pushState({}, '', `/share/${'T'.repeat(43)}`);
   render(<App />);
   const main = await screen.findByRole('main');
-  await within(main).findByRole('heading', { name: 'For Acme' });
+  await within(main).findByRole('heading', { name: 'Shared portfolio' });
   expect(within(main).queryByRole('region', { name: 'Links' })).toBeNull();
 });
 
@@ -370,7 +370,7 @@ test('the public page without a theme or variant keeps the normal look and has n
   window.history.pushState({}, '', `/share/${'T'.repeat(43)}`);
   const { container } = render(<App />);
   const main = await screen.findByRole('main');
-  await within(main).findByRole('heading', { name: 'For Acme' });
+  await within(main).findByRole('heading', { name: 'Shared portfolio' });
   expect(container.querySelector('[data-company-theme]')).toBeNull();
   expect(within(main).queryByRole('region', { name: 'Resume' })).toBeNull();
 });
