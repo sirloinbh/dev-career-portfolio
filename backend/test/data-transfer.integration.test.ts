@@ -195,7 +195,7 @@ test(
       assert.equal((await call(sharePath)).status, 200);
       await pool.query(
         `INSERT INTO share_links (label, token_hash, items, user_id)
-         VALUES ('other user', 'other-hash', '{}', 'someone-else')`,
+         VALUES ('other user', repeat('0', 64), '{}', 'someone-else')`,
       );
 
       // Wipe everything, add a stray row the file does not have, then import the file.
