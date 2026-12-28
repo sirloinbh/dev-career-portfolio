@@ -3,8 +3,9 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { extractPdfText, maxFormTextChars, normalizeText, PdfReadError } from '../pdf-text.js';
+import { cleanFileName } from '../standard/files.js';
 import { HttpError, parseId } from '../standard/http.js';
-import { cleanFilename, contentDisposition, receiveFile, sniffType } from './attachments.js';
+import { contentDisposition, receiveFile, sniffType } from './attachments.js';
 import { objectBodyError } from './shared.js';
 
 // Application forms (#301): the owner uploads a PDF or an image of a form. A PDF's text is read on the server; for an
@@ -72,7 +73,7 @@ export function registerApplicationFormRoutes(app: Express, pool: Pool) {
       `INSERT INTO application_forms (filename, content_type, size_bytes, data, extracted_text)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING ${columns}`,
-      [cleanFilename(file.originalname), type, file.size, file.buffer, text],
+      [cleanFileName(file.originalname), type, file.size, file.buffer, text],
     );
     res.status(201).json({ applicationForm: rows[0] });
   });

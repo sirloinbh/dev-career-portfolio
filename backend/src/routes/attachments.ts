@@ -2,6 +2,7 @@ import type { Express, NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import type { Pool } from 'pg';
 
+import { checkUpload, cleanFileName } from '../standard/files.js';
 import { HttpError, parseId } from '../standard/http.js';
 
 // Files attached to a certification, a project or an education (#227, #294). The bytes are stored in the database (bytea).
@@ -11,31 +12,15 @@ export const maxAttachmentBytes = 5 * 1024 * 1024;
 type AttachmentType = 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
 
 /**
- * The type comes from the file's first bytes, never from the name or the type the browser sent, so a renamed file
- * cannot slip in and the stored type is always one of the four the download is allowed to serve.
+ * The type comes from the file's first bytes (shared helper, #503), never from the name or the type the browser sent,
+ * so a renamed file cannot slip in and the stored type is always one of the four the download is allowed to serve.
  */
 export function sniffType(bytes: Buffer): AttachmentType | undefined {
-  if (bytes.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
-  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    return 'image/png';
-  }
-  if (bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'image/jpeg';
-  // WebP is a RIFF container: "RIFF", a 4-byte size, then "WEBP".
-  if (
-    bytes.subarray(0, 4).toString('latin1') === 'RIFF' &&
-    bytes.subarray(8, 12).toString('latin1') === 'WEBP'
-  ) {
-    return 'image/webp';
-  }
-  return undefined;
-}
-
-/** The name without folders or control characters, at most 200 characters. */
-export function cleanFilename(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? '';
-  // eslint-disable-next-line no-control-regex
-  const cleaned = base.replace(/[\u0000-\u001f\u007f]/g, '').trim();
-  return Array.from(cleaned).slice(0, 200).join('') || 'file';
+  const checked = checkUpload(bytes, {
+    maxBytes: maxAttachmentBytes,
+    allow: ['pdf', 'png', 'jpeg', 'webp'],
+  });
+  return checked.ok ? (checked.mime as AttachmentType) : undefined;
 }
 
 const upload = multer({
@@ -144,7 +129,7 @@ export function registerAttachmentRoutes(app: Express, pool: Pool) {
       const insert = `INSERT INTO attachments (${owner.column}, filename, content_type, size_bytes, data, kind)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING ${columns}`;
-      const values = [id, cleanFilename(file.originalname), type, file.size, file.buffer, kind];
+      const values = [id, cleanFileName(file.originalname), type, file.size, file.buffer, kind];
       if (!kind) {
         const { rows } = await pool.query(insert, values);
         res.status(201).json({ attachment: rows[0] });
