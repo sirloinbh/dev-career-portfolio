@@ -12,6 +12,7 @@ import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
 import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
 import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
+import { deleteItem } from './delete-item';
 import { AssistantIcon, RetryIcon } from './lib/icons';
 import { useRefreshList } from './list-query';
 import {
@@ -229,7 +230,11 @@ export function AiDraftPanel({
               await refreshSaved();
             }}
             onDelete={async () => {
-              await resumeDraftApi.remove(formId);
+              await deleteItem({
+                remove: () => resumeDraftApi.remove(formId),
+                noun: 'draft',
+                name: 'Saved AI draft',
+              });
               await refreshSaved();
             }}
           />

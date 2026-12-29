@@ -5,6 +5,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { Attachment } from './attachment-data';
 import { formatSize } from './attachment-data';
 import { AttachmentSection } from './attachment-section';
+import { toast } from './components/ui/sonner';
+import { failDeletes } from './test/delete-failure';
 import { TestQueryProvider } from './test/query';
 
 // File names here are made up for the test.
@@ -181,4 +183,24 @@ test('an education has two slots; each shows only its kind and a new upload repl
   expect(within(transcript).queryByText('성적.pdf')).toBeNull();
   expect(within(certificate).getByText('졸업.pdf')).toBeInTheDocument();
   expect(posts).toEqual(['/api/educations/1/attachments?kind=transcript']);
+});
+
+test('a failed delete says why and keeps the question open; a 404 counts as deleted', async () => {
+  const toastError = vi.spyOn(toast, 'error');
+  const toastSuccess = vi.spyOn(toast, 'success');
+  serve([scan]);
+  renderSection();
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete 합격증.pdf' }));
+  failDeletes(500, 'Server error');
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith('Could not delete the file. Server error'),
+  );
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  failDeletes(404, 'Not found');
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(toastSuccess).toHaveBeenCalledWith("Deleted '합격증.pdf'");
+  expect(toastError).toHaveBeenCalledTimes(1);
 });

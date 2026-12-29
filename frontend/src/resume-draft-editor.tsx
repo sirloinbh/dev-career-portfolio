@@ -240,6 +240,7 @@ export function ResumeDraftEditor({
   /** Told whether the text differs from what is saved, and false when the editor goes away. Must be stable. */
   onDirtyChange: (dirty: boolean) => void;
   onSave: (blocks: ResumeDraftBlock[]) => Promise<void>;
+  /** Reports its own failure and rejects, so the question stays open for another try. */
   onDelete: (() => Promise<void>) | undefined;
 }) {
   const [blocks, setBlocks] = useState<EditBlock[]>(() =>
@@ -276,18 +277,6 @@ export function ResumeDraftEditor({
       );
     } finally {
       setSaving(false);
-    }
-  };
-
-  const remove = async () => {
-    setProblem('');
-    try {
-      await onDelete?.();
-    } catch (error) {
-      // Shown below the closed dialog; the draft is still there.
-      setProblem(
-        error instanceof Error && error.message ? error.message : 'Could not delete the draft',
-      );
     }
   };
 
@@ -350,7 +339,7 @@ export function ResumeDraftEditor({
           <ConfirmDialog
             title="Delete the saved draft?"
             description="The saved answers and any unsaved changes will be deleted. This cannot be undone."
-            onConfirm={remove}
+            onConfirm={onDelete}
             trigger={
               <Button size="sm" variant="outline" disabled={saving}>
                 Delete saved draft

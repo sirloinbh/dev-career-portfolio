@@ -5,6 +5,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { DraftStream } from './ai-draft';
 import { ApplicationFormUpload } from './application-form-upload';
 import type { ApplicationFormFile } from './application-form-upload-data';
+import { toast } from './components/ui/sonner';
+import { failDeletes } from './test/delete-failure';
 import { TestQueryProvider } from './test/query';
 
 // File names and texts here are made up for the test.
@@ -245,4 +247,24 @@ test('linking an application does not stop a running draft', async () => {
   expect(signal?.aborted).toBe(false);
   finish();
   expect(await screen.findByRole('textbox', { name: /^Why us\?/ })).toHaveValue('Late answer.');
+});
+
+test('a failed delete says why and keeps the question open; a 404 counts as deleted', async () => {
+  const toastError = vi.spyOn(toast, 'error');
+  const toastSuccess = vi.spyOn(toast, 'success');
+  serve([pdfForm]);
+  renderSection();
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete 지원서.pdf' }));
+  failDeletes(500, 'Server error');
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith('Could not delete the form. Server error'),
+  );
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  failDeletes(404, 'Not found');
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(toastSuccess).toHaveBeenCalledWith("Deleted '지원서.pdf'");
+  expect(toastError).toHaveBeenCalledTimes(1);
 });
