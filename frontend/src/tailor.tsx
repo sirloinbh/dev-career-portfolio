@@ -10,6 +10,8 @@ import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { Textarea } from './components/ui/textarea';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { invalidAddressText, isValidId } from './entity-id';
 import { AddIcon, CloseIcon, CollapseIcon, ExpandIcon, SaveIcon, SearchIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
@@ -18,6 +20,7 @@ import { useListQuery } from './list-query';
 import {
   emptyLists,
   moveItem,
+  sameLists,
   tailorApi,
   type TailoringAnswer,
   tailoringPath,
@@ -33,15 +36,17 @@ import {
 function ListEditor({
   section,
   items,
+  disabled,
   onChange,
 }: {
   section: (typeof tailorSections)[number];
   items: string[];
+  disabled: boolean;
   onChange: (items: string[]) => void;
 }) {
   const label = (index: number) => `${section.title} ${String(index + 1)}`;
   return (
-    <fieldset className="flex flex-col gap-2 rounded-xl border p-4">
+    <fieldset disabled={disabled} className="flex flex-col gap-2 rounded-xl border p-4">
       <legend className="px-1 text-body-sm font-semibold">{section.title}</legend>
       {items.map((item, index) => (
         // The row has no id of its own; position is its identity while the owner edits.
@@ -115,6 +120,10 @@ export function TailorScreen() {
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadedFor, setLoadedFor] = useState<string | undefined>();
+  // The lists as they were last loaded or saved; reading again asks first when the form differs from them (#526).
+  const [storedLists, setStoredLists] = useState<TailorLists>(emptyLists);
+  const dirty = !sameLists(lists, storedLists);
+  const { guard, dialogProps } = useUnsavedChanges({ dirty });
 
   // The saved record fills the form once per application; later refetches never overwrite the owner's edits.
   useEffect(() => {
@@ -122,11 +131,13 @@ export function TailorScreen() {
     if (!saved.data || loadedFor === id) return;
     setLoadedFor(id);
     if (record) {
-      setLists({
+      const loaded = {
         requirements: record.requirements,
         preferred: record.preferred,
         duties: record.duties,
-      });
+      };
+      setLists(loaded);
+      setStoredLists(loaded);
       setPostingText(record.postingText);
       setSource(record.source);
       setFetchedAt(record.fetchedAt);
@@ -170,6 +181,7 @@ export function TailorScreen() {
         fetchedAt: fetchedAt ?? new Date().toISOString(),
       });
       queryClient.setQueryData(apiKey(tailoringPath(id)), answer);
+      setStoredLists(lists);
       status('Saved.');
     } catch (cause) {
       error(cause);
@@ -180,7 +192,7 @@ export function TailorScreen() {
 
   const setList = (key: TailorKey) => (items: string[]) =>
     setLists((current) => ({ ...current, [key]: items }));
-  const canSave = postingText !== '' && !saving;
+  const canSave = postingText !== '' && !saving && !reading;
 
   return (
     <section aria-labelledby="page-title" aria-busy={loading} className="flex flex-col gap-6">
@@ -223,7 +235,11 @@ export function TailorScreen() {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" disabled={reading || !postingUrl} onClick={() => void read()}>
+              <Button
+                type="button"
+                disabled={reading || saving || !postingUrl}
+                onClick={() => guard(() => void read())}
+              >
                 <SearchIcon aria-hidden />
                 {reading ? 'Reading…' : 'Read posting'}
               </Button>
@@ -245,8 +261,8 @@ export function TailorScreen() {
                   <Button
                     type="button"
                     variant="secondary"
-                    disabled={reading || pasted.trim() === ''}
-                    onClick={() => void read(pasted)}
+                    disabled={reading || saving || pasted.trim() === ''}
+                    onClick={() => guard(() => void read(pasted))}
                   >
                     Read pasted text
                   </Button>
@@ -259,6 +275,8 @@ export function TailorScreen() {
               key={section.key}
               section={section}
               items={lists[section.key]}
+              // The answer replaces the lists, so nothing typed meanwhile may be lost.
+              disabled={reading}
               onChange={setList(section.key)}
             />
           ))}
@@ -273,6 +291,7 @@ export function TailorScreen() {
               </Button>
             ) : null}
           </div>
+          <UnsavedChangesDialog {...dialogProps} />
         </>
       ) : null}
     </section>
