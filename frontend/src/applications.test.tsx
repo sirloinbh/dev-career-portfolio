@@ -184,6 +184,28 @@ test('the loading state is announced and marks the page busy', () => {
   );
 });
 
+test('a draft deadline follows the exact time: 00:00, a time already reached, and rolling (#522)', () => {
+  const draft = (deadline: string | null, deadlineTime: string | null = null) => ({
+    deadline,
+    deadlineTime,
+    status: 'drafting' as const,
+  });
+  // 12/31 00:00 closes at the end of 12/30.
+  const midnight = draft('2026-12-31', '00:00');
+  expect(deadlineText(midnight, '2026-12-29', '10:00')).toBe('Due Dec 31, 2026 · 00:00 · D-1');
+  expect(deadlineText(midnight, '2026-12-30', '23:59')).toBe(
+    'Due Dec 31, 2026 · 00:00 · Due today',
+  );
+  expect(deadlineText(midnight, '2026-12-31', '00:00')).toBe('Due Dec 31, 2026 · 00:00 · Overdue');
+  const evening = draft('2026-12-30', '18:00');
+  expect(deadlineText(evening, '2026-12-30', '17:59')).toBe('Due Dec 30, 2026 · 18:00 · Due today');
+  expect(deadlineText(evening, '2026-12-30', '18:00')).toBe('Due Dec 30, 2026 · 18:00 · Overdue');
+  expect(deadlineText({ ...draft(null), deadlineKind: 'rolling' }, '2026-12-30')).toBe('Rolling');
+  expect(deadlineText({ ...evening, status: 'submitted' }, '2026-12-31')).toBe(
+    'Due Dec 30, 2026 · 18:00',
+  );
+});
+
 test('display rules: deadline countdown and day counts', () => {
   const drafting = (deadline: string | null) => ({ deadline, status: 'drafting' as const });
   expect(deadlineText(drafting(null), '2026-11-05')).toBe('No deadline');

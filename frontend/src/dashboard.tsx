@@ -17,6 +17,7 @@ import {
   dashboardSections,
   dateWithCountdown,
   deadlinesWithin,
+  deadlineWithCountdown,
   itemCountText,
   sectionLabels,
   skillCategoryStats,
@@ -29,7 +30,6 @@ import { formatDate, serviceToday } from './lib/format';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiQuery } from './lib/query';
 import { useListQuery } from './list-query';
-import { closingDays } from './posting-data';
 import { daysUntil } from './service-date';
 import { maxProficiency, skillList } from './skill-data';
 import { DashboardGrid } from './ui-local/dashboard-layout';
@@ -219,7 +219,7 @@ export function DashboardScreen({ paths, health }: { paths: DashboardPaths; heal
                           {row.position ? ` · ${row.position}` : ''}
                         </span>
                         <span className="text-body-sm text-muted-foreground">
-                          {dateWithCountdown(row.deadline, daysUntil(row.deadline, data.today))}
+                          {deadlineWithCountdown(row, data.today)}
                         </span>
                       </Link>
                     </li>
@@ -243,7 +243,7 @@ export function DashboardScreen({ paths, health }: { paths: DashboardPaths; heal
                           {row.position ? ` · ${row.position}` : ''}
                         </span>
                         <span className="text-body-sm text-muted-foreground">
-                          {`${dateWithCountdown(row.deadline, closingDays(row, data.today) ?? 0)}${row.deadlineTime ? ` · ${row.deadlineTime}` : ''}`}
+                          {deadlineWithCountdown(row, data.today)}
                         </span>
                       </Link>
                     </li>

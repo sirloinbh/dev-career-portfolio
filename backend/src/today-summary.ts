@@ -1,3 +1,4 @@
+import { closesWithin } from './deadline.js';
 import type { Db } from './routes/skills.js';
 
 // The `today_summary` tool (project-standards#1312, docs/ai-tools.md): one day's figures for the home screen.
@@ -19,14 +20,15 @@ export function formatTodaySummary(date: string, f: TodayFigures) {
   };
 }
 
-export async function todaySummary(db: Db, date: string) {
+/** `time` (HH:MM) is given when `date` is the current day: a deadline whose time has passed then no longer counts (#522). */
+export async function todaySummary(db: Db, date: string, time: string | null = null) {
   const row = (
     await db.query(
       `SELECT COUNT(*) FILTER (WHERE status = 'drafting')::int AS drafting,
               COUNT(*) FILTER (WHERE status = 'submitted')::int AS submitted,
-              COUNT(*) FILTER (WHERE status = 'drafting' AND deadline = $1)::int AS deadline_today
+              COUNT(*) FILTER (WHERE status = 'drafting' AND ${closesWithin})::int AS deadline_today
        FROM applications`,
-      [date],
+      [date, 0, time],
     )
   ).rows[0];
   return formatTodaySummary(date, {
