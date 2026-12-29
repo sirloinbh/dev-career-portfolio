@@ -247,7 +247,9 @@ function useHealth() {
 
 function AppRoutes() {
   return (
-    <BrowserRouter>
+    // Router updates outside a React transition: inside one, a search box that shows the URL text is reset between keys,
+    // which breaks Korean composition and drops letters (#534).
+    <BrowserRouter useTransitions={false}>
       <Suspense
         fallback={
           <div role="status" aria-label="Loading the page">
