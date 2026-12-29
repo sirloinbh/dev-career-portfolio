@@ -33,6 +33,7 @@ import {
   projectRoleText,
   toProjectForm,
   toProjectInput,
+  withoutGoneLinks,
 } from './project-data';
 import { ProjectSkillPicker } from './project-skill-picker';
 import { skillList } from './skill-data';
@@ -222,6 +223,14 @@ function ProjectFields({
     role: useKnownValues(projectList, pickRole),
   };
   const { rows: careers } = useListQuery(careerList);
+  const { rows: skills } = useListQuery(skillList);
+  const save = () =>
+    onSubmit(
+      withoutGoneLinks({ ...form, endDate: ongoing ? '' : form.endDate }, initial, {
+        skillIds: skills?.map((skill) => skill.id),
+        careerIds: careers?.map((career) => career.id),
+      }),
+    );
   const set = (field: TextField) => (value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
 
@@ -271,7 +280,7 @@ function ProjectFields({
     <form
       noValidate
       onChange={clearOnEdit}
-      onSubmit={submit(() => onSubmit({ ...form, endDate: ongoing ? '' : form.endDate }))}
+      onSubmit={submit(save)}
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
