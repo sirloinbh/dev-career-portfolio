@@ -7,6 +7,7 @@ import { AiDraftPanel } from './ai-draft-panel';
 import { toast } from './components/ui/sonner';
 import type { SavedResumeDraftBlock } from './resume-draft-data';
 import { failDeletes } from './test/delete-failure';
+import { must } from './test/must';
 import { TestQueryProvider } from './test/query';
 
 // The form text and the answers here are made up for the test.
@@ -90,12 +91,18 @@ test('a thinking indicator shows until the first words arrive, then the draft st
       release = resolve;
     });
   renderPanel(stream);
+  // The same element from before the run, so its changes are announced (#539).
+  const region = must(screen.getAllByRole('status')[0]);
+  expect(region).toBeEmptyDOMElement();
   await userEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
   expect(await screen.findByText('Thinking…')).toBeInTheDocument();
+  expect(region).toHaveTextContent('Writing the draft…');
   act(() => send('### Why us?\nI like'));
   expect(await screen.findByText(/^I like/)).toBeInTheDocument();
   expect(screen.queryByText('Thinking…')).not.toBeInTheDocument();
+  expect(region).toHaveTextContent(/^Writing the draft…$/);
   release();
+  await waitFor(() => expect(region).toHaveTextContent('The draft is ready to edit below.'));
 });
 
 test('Stop ends the stream and keeps the text received so far as an editable draft', async () => {
@@ -110,6 +117,7 @@ test('Stop ends the stream and keeps the text received so far as an editable dra
   await userEvent.click(await screen.findByRole('button', { name: 'Stop' }));
   expect(await screen.findByRole('textbox', { name: /^Why us\?/ })).toHaveValue('I like data.');
   expect(screen.getByText(/Stopped\. The text received so far/)).toBeInTheDocument();
+  expect(screen.queryByText('The draft is ready to edit below.')).not.toBeInTheDocument();
   expect(screen.queryByText('The request was cancelled')).not.toBeInTheDocument();
 });
 

@@ -112,6 +112,28 @@ test('Move to changes the status with the other fields kept, and the card change
     expect(within(column('Interviewing')).getByText('구름데이터')).toBeInTheDocument(),
   );
   expect(within(column('Drafting')).queryByText('구름데이터')).not.toBeInTheDocument();
+  // The card is a new element in the other column; focus follows it (#537).
+  await waitFor(() =>
+    expect(
+      within(cardOf('구름데이터')).getByRole('button', { name: /Move 구름데이터/ }),
+    ).toHaveFocus(),
+  );
+});
+
+test('Move to focuses the page heading when the filter hides the moved card (#537)', async () => {
+  serve([row(1, '구름데이터', 'drafting'), row(2, '한빛소프트', 'drafting')]);
+  window.history.replaceState(null, '', '/applications?filter=drafting');
+  render(<App />);
+  await screen.findByRole('group', { name: 'Application pipeline' });
+  const user = userEvent.setup();
+  await user.click(within(cardOf('구름데이터')).getByRole('button', { name: /Move 구름데이터/ }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Submitted' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('listitem', { name: '구름데이터' })).not.toBeInTheDocument(),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { level: 1, name: 'Cover letters' })).toHaveFocus(),
+  );
 });
 
 test("dropping a card on another column sets that group's first status; the same column does nothing", async () => {

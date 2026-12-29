@@ -450,6 +450,9 @@ test('each posting filter narrows the list as the notes sheet does (#444)', () =
   expect(names({ years: '5' })).toEqual(['B', 'C']);
   // Salary: the top end must reach the figure; a posting without a figure is kept.
   expect(names({ salary: '5000' })).toEqual(['A', 'C', 'D']);
+  // Only a minimum (5,000 or more) is not known to fall short either (#524).
+  const open = posting(5, 'E', { salaryMin: 5000, salaryMax: null });
+  expect(applyFilters([open], { ...emptyFilters, salary: '6000' })).toEqual([open]);
   // Closed postings (C closed on 12-10) can be hidden.
   expect(names({ hideClosed: true })).toEqual(['A', 'B', 'D']);
 });

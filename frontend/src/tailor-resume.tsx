@@ -14,6 +14,7 @@ import { SkeletonList } from './components/ui/skeleton';
 import { Textarea } from './components/ui/textarea';
 import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
 import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
+import { DraftStatus } from './draft-status';
 import { invalidAddressText, isValidId } from './entity-id';
 import type { Home } from './home-data';
 import { homePath } from './home-data';
@@ -302,7 +303,16 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
           )}
         </div>
       ) : null}
-      {status === 'running' && text.trim() === '' ? <ThinkingIndicator label="Thinking…" /> : null}
+      <DraftStatus
+        running={status === 'running'}
+        ready={status === 'done' && !stopped && draft !== null}
+      />
+      {status === 'running' && text.trim() === '' ? (
+        // Hidden from screen readers: DraftStatus says it.
+        <div aria-hidden>
+          <ThinkingIndicator label="Thinking…" />
+        </div>
+      ) : null}
       <ContextPills
         label="Read from your data:"
         items={[...new Set(tools.map((tool) => toolData[tool] ?? tool))]}

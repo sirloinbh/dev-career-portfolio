@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { FileText } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -169,6 +169,7 @@ function MoveTo({
           type="button"
           variant="outline"
           size="sm"
+          data-move={application.id}
           aria-label={`Move ${application.companyName} to another status`}
         >
           Move to
@@ -330,6 +331,19 @@ export function ApplicationList({ paths }: { paths: ApplicationPaths }) {
   // Read once per render: the countdown follows the service date, not the device's time zone.
   const today = serviceToday();
   const move = useMoveApplication();
+  // Move to puts the card in another list, so its button is a new element and focus falls to the page body (#537).
+  const [moved, setMoved] = useState<{ id: number }>();
+  const moveFromMenu = async (application: Application, status: ApplicationStatus) => {
+    await move(application, status);
+    setMoved({ id: application.id });
+  };
+  useEffect(() => {
+    // Focus that is still somewhere, or that the user moved meanwhile, stays.
+    if (!moved || document.activeElement !== document.body) return;
+    const button = document.querySelector<HTMLElement>(`[data-move="${String(moved.id)}"]`);
+    // A filter can hide the moved card.
+    (button ?? document.getElementById('page-title'))?.focus();
+  }, [moved]);
   // A board on a wide screen; the list on a phone.
   const wide = useMediaQuery('(min-width: 1024px)');
   return (
@@ -371,7 +385,7 @@ export function ApplicationList({ paths }: { paths: ApplicationPaths }) {
                 today={today}
                 paths={paths}
                 onDelete={onDelete}
-                onMove={(application, status) => void move(application, status)}
+                onMove={(application, status) => void moveFromMenu(application, status)}
                 dragProps={dragProps}
               />
             )}
@@ -386,7 +400,7 @@ export function ApplicationList({ paths }: { paths: ApplicationPaths }) {
                 today={today}
                 paths={paths}
                 onDelete={onDelete}
-                onMove={(application, status) => void move(application, status)}
+                onMove={(application, status) => void moveFromMenu(application, status)}
               />
             )}
           />
