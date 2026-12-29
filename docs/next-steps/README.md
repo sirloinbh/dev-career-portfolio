@@ -4,13 +4,13 @@ Last updated: **2026-12-06 (Asia/Seoul)**. Latest day: [docs/daily/2026-12-06.md
 
 ## Do first (the user)
 
-| Order | Task                         | Next action                                                                                                                                                                                                |
-| ----- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Connect the AI service       | Make a shared-ai service token, set `AI_SERVICE_TOKENS=dev-career-portfolio:<token>` on the shared-ai server and deploy shared-ai; set `AI_SERVICE_URL` and `AI_SERVICE_TOKEN` in this app's server env    |
-| 2     | Deploy this app              | Ask for the sub-repository sync (`scripts/push-repositories.ps1`), then deploy. Migrations 020–028 run; 025 drops the empty `projects.technologies` column, 028 adds the nullable `resume_drafts.feedback` |
-| 3     | Live checks after the deploy | One AI draft from a real form (upload, draft, save, revise); Cert Manager import twice (no duplicates); Branding links on the resume and share page                                                        |
-| 4     | Decide the QR code           | #402: install a QR package for the share link (needs your OK) or drop the QR code                                                                                                                          |
-| 5     | Older checks                 | #135 deploy health check, #136 `010_text_limits.sql` on a copy of the production schema, #106 server sign-in, #234 print the Resume page                                                                   |
+| Order | Task                         | Next action                                                                                                                                                                                                                                                                             |
+| ----- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Connect the AI service       | Make a shared-ai service token, set `AI_SERVICE_TOKENS=dev-career-portfolio:<token>` on the shared-ai server and deploy shared-ai; set `AI_SERVICE_URL` in this app's server env and put `AI_SERVICE_TOKEN` in SSM (`/sirloinbh/dev-career-portfolio/ai-service-token`) or the same env |
+| 2     | Deploy this app              | Ask for the sub-repository sync (`scripts/push-repositories.ps1`), then deploy. Migrations 020–028 run; 025 drops the empty `projects.technologies` column, 028 adds the nullable `resume_drafts.feedback`                                                                              |
+| 3     | Live checks after the deploy | One AI draft from a real form (upload, draft, save, revise); Cert Manager import twice (no duplicates); Branding links on the resume and share page                                                                                                                                     |
+| 4     | Decide the QR code           | #402: install a QR package for the share link (needs your OK) or drop the QR code                                                                                                                                                                                                       |
+| 5     | Older checks                 | #135 deploy health check, #136 `010_text_limits.sql` on a copy of the production schema, #106 server sign-in, #234 print the Resume page                                                                                                                                                |
 
 ## Waiting
 
