@@ -13,6 +13,7 @@ import { Notice } from './components/ui/notice';
 import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
 import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { deleteItem } from './delete-item';
+import { DraftStatus } from './draft-status';
 import { AssistantIcon, RetryIcon } from './lib/icons';
 import { useRefreshList } from './list-query';
 import {
@@ -156,7 +157,16 @@ export function AiDraftPanel({
           </span>
         ) : null}
       </div>
-      {status === 'running' && text.trim() === '' ? <ThinkingIndicator label="Thinking…" /> : null}
+      <DraftStatus
+        running={status === 'running'}
+        ready={status === 'done' && !stopped && generated !== null}
+      />
+      {status === 'running' && text.trim() === '' ? (
+        // Hidden from screen readers: DraftStatus says it.
+        <div aria-hidden>
+          <ThinkingIndicator label="Thinking…" />
+        </div>
+      ) : null}
       <ContextPills
         label="Read from your data:"
         items={[...new Set(tools.map((tool) => toolData[tool] ?? tool))]}

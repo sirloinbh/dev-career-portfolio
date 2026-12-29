@@ -143,9 +143,9 @@ function acceptsYears(row: Application, years: number) {
   );
 }
 
-/** The posting pays at least `salary` at the top end. A posting with no salary figure is kept: it is not known to fall short. */
+/** The posting pays at least `salary` at the top end. One without a maximum is kept: it is not known to fall short (#524). */
 function paysAtLeast(row: Application, salary: number) {
-  const top = row.salaryMax ?? row.salaryMin;
+  const top = row.salaryMax;
   return top === null || top === undefined || top >= salary;
 }
 

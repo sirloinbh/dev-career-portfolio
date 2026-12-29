@@ -218,6 +218,24 @@ test('the resume streams in, is split with its coverage (not covered first), and
   expect(await screen.findByRole('list', { name: 'Versions' })).toBeTruthy();
 });
 
+test('a status region says when the draft starts and when it is ready (#539)', async () => {
+  serve({});
+  let release: () => void = () => undefined;
+  renderScreen((_prompt, { onText }) => {
+    onText(answerText);
+    return new Promise((resolve) => {
+      release = resolve;
+    });
+  });
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Write tailored resume' }));
+  const region = await screen.findByText('Writing the draft…');
+  expect(region).toHaveAttribute('role', 'status');
+  release();
+  // The same element changes its text; a new one would often not be announced.
+  await waitFor(() => expect(region).toHaveTextContent('The draft is ready to edit below.'));
+});
+
 test('Stop keeps what arrived as an editable draft', async () => {
   serve({});
   let release: () => void = () => undefined;
