@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import type { DraftStream } from './ai-draft';
 import { ApplicationFormUpload } from './application-form-upload';
 import type { ApplicationFormFile } from './application-form-upload-data';
 import { TestQueryProvider } from './test/query';
@@ -59,7 +60,7 @@ function serve(
           form.id === 4
             ? {
                 ...form,
-                extractedText: body.extractedText,
+                extractedText: body.extractedText.trim(),
                 applicationId:
                   body.applicationId === undefined ? form.applicationId : body.applicationId,
                 updatedAt: 'later',
@@ -94,10 +95,10 @@ function serve(
   return calls;
 }
 
-const renderSection = () =>
+const renderSection = (draftStream?: DraftStream) =>
   render(
     <TestQueryProvider>
-      <ApplicationFormUpload />
+      <ApplicationFormUpload {...(draftStream ? { draftStream } : {})} />
     </TestQueryProvider>,
   );
 
@@ -196,4 +197,52 @@ test('a form is linked to an application and unlinked again', async () => {
   await waitFor(() => expect(screen.getByLabelText('Application of 지원서.pdf')).toHaveValue('5'));
   await userEvent.selectOptions(screen.getByLabelText('Application of 지원서.pdf'), '');
   await waitFor(() => expect(screen.getByLabelText('Application of 지원서.pdf')).toHaveValue(''));
+});
+
+const oneAnswer: DraftStream = (_prompt, { onText }) => {
+  onText('### Why us?\nI like data.');
+  return Promise.resolve();
+};
+
+test('linking an application and saving the text keep an unsaved AI draft', async () => {
+  serve([pdfForm]);
+  renderSection(oneAnswer);
+  await userEvent.click(await screen.findByRole('button', { name: 'Draft with AI' }));
+  const answer = await screen.findByRole('textbox', { name: /^Why us\?/ });
+  await userEvent.type(answer, ' Mine.');
+
+  await userEvent.selectOptions(screen.getByLabelText('Application of 지원서.pdf'), '5');
+  await waitFor(() => expect(screen.getByLabelText('Application of 지원서.pdf')).toHaveValue('5'));
+  expect(screen.getByRole('textbox', { name: /^Why us\?/ })).toHaveValue('I like data. Mine.');
+
+  // The box shows the stored text, which the server trimmed, and counts as unchanged again.
+  const box = screen.getByRole('textbox', { name: /^Text of/ });
+  await userEvent.clear(box);
+  await userEvent.type(box, 'Fixed text  ');
+  await userEvent.click(screen.getByRole('button', { name: 'Save text' }));
+  await waitFor(() => expect(box).toHaveValue('Fixed text'));
+  await waitFor(() => expect(screen.getByLabelText('Application of 지원서.pdf')).toBeEnabled());
+  expect(screen.getByRole('button', { name: 'Save text' })).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: /^Why us\?/ })).toHaveValue('I like data. Mine.');
+});
+
+test('linking an application does not stop a running draft', async () => {
+  serve([pdfForm]);
+  let signal: AbortSignal | undefined;
+  let finish: () => void = () => undefined;
+  renderSection((_prompt, given) => {
+    signal = given.signal;
+    return new Promise<void>((resolve) => {
+      finish = () => {
+        given.onText('### Why us?\nLate answer.');
+        resolve();
+      };
+    });
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Draft with AI' }));
+  await userEvent.selectOptions(screen.getByLabelText('Application of 지원서.pdf'), '5');
+  await waitFor(() => expect(screen.getByLabelText('Application of 지원서.pdf')).toHaveValue('5'));
+  expect(signal?.aborted).toBe(false);
+  finish();
+  expect(await screen.findByRole('textbox', { name: /^Why us\?/ })).toHaveValue('Late answer.');
 });
