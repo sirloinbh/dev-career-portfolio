@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 
 import { App } from './app';
 import { UNDO_MS } from './components/toasts/toasts';
@@ -240,8 +240,12 @@ test('the preview lists the picked items, and a created link can be copied or sh
   serve([link()]);
   const writeText = vi.fn().mockResolvedValue(undefined);
   const share = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share }));
   const user = userEvent.setup();
+  Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   window.history.pushState({}, '', '/share');
   render(<App />);
