@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
@@ -13,6 +13,7 @@ import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { DeleteIcon, EditIcon, SettingsIcon } from './lib/icons';
 import { cn } from './lib/utils';
+import { ListItemLink } from './list-item-link';
 import { skillTools } from './list-tools';
 import {
   emptySkillForm,
@@ -111,10 +112,10 @@ function SkillItem({
       />
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
-          <Link to={paths.edit(skill.id)} aria-label={`Edit ${skill.name}`}>
+          <ListItemLink to={paths.edit(skill.id)} aria-label={`Edit ${skill.name}`}>
             <EditIcon aria-hidden />
             Edit
-          </Link>
+          </ListItemLink>
         </Button>
         <ConfirmDialog
           title="Delete this skill?"

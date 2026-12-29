@@ -92,6 +92,9 @@ function serve(initial: Application[], wide: boolean) {
       if (request.method === 'GET' && request.path === '/api/applications') {
         return json({ applications: store });
       }
+      if (request.method === 'GET' && request.path === `/api/applications/${String(request.id)}`) {
+        return json({ application: store.find((item) => item.id === request.id) });
+      }
       calls.push({ method: request.method, path: request.path, body });
       if (request.method === 'POST' && request.path === '/api/applications') {
         const created = { ...(body as unknown as Application), id: 99 };
@@ -273,6 +276,50 @@ test('Edit keeps the posting fields and Delete removes the posting after a confi
   await waitFor(() =>
     expect(screen.queryByRole('listitem', { name: '큰회사' })).not.toBeInTheDocument(),
   );
+});
+
+test('Save, Cancel and the back link return to the same tab, filters, search and sort (#525)', async () => {
+  serve(rows, false);
+  const view = '?tab=watch&q=%EA%B4%80%EC%8B%AC&sort=company';
+  open(`/postings${view}`);
+  const user = userEvent.setup();
+  const edit = async () => {
+    await user.click(await screen.findByRole('link', { name: 'Edit 관심회사' }));
+    await screen.findByRole('heading', { level: 1, name: 'Edit posting' });
+    expect(window.location.search).toBe('');
+  };
+  const backOnTheView = async () => {
+    await screen.findByRole('heading', { level: 1, name: 'Postings' });
+    expect(window.location.pathname + window.location.search).toBe(`/postings${view}`);
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('관심');
+  };
+
+  await edit();
+  await user.click(screen.getByRole('link', { name: 'Cancel' }));
+  await backOnTheView();
+
+  await edit();
+  // The menu has a link of the same name; this one is the back link of the page.
+  const page = screen.getByRole('region', { name: 'Edit posting' });
+  await user.click(within(page).getByRole('link', { name: 'Postings' }));
+  await backOnTheView();
+
+  await edit();
+  await user.type(screen.getByLabelText('Location'), 'Seoul');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await backOnTheView();
+
+  await user.click(screen.getByRole('link', { name: 'Add posting' }));
+  await screen.findByRole('heading', { level: 1, name: 'Add posting' });
+  await user.click(screen.getByRole('link', { name: 'Cancel' }));
+  await backOnTheView();
+});
+
+test('a direct visit to an edit page returns to the plain list', async () => {
+  serve(rows, false);
+  open('/postings/4/edit');
+  await screen.findByRole('heading', { level: 1, name: 'Edit posting' });
+  expect(await screen.findByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/postings');
 });
 
 test('deadline text, order, salary text and tabs follow the posting fields', () => {

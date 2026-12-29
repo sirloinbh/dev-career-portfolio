@@ -1,6 +1,6 @@
 import { GraduationCap } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import { AttachmentSection } from './attachment-section';
 import { Badge } from './components/ui/badge';
@@ -34,6 +34,7 @@ import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
+import { ListItemLink } from './list-item-link';
 import { useKnownValues } from './list-query';
 import { educationTools } from './list-tools';
 import { DateRangePicker } from './ui-local/date-range-picker';
@@ -76,10 +77,10 @@ function EducationItem({
       ) : null}
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
-          <Link to={paths.edit(education.id)} aria-label={`Edit ${education.school}`}>
+          <ListItemLink to={paths.edit(education.id)} aria-label={`Edit ${education.school}`}>
             <EditIcon aria-hidden />
             Edit
-          </Link>
+          </ListItemLink>
         </Button>
         <ConfirmDialog
           title="Delete this education?"

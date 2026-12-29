@@ -1,6 +1,6 @@
 import { FolderKanban } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import { AttachmentSection } from './attachment-section';
 import { type Career, careerList } from './career-data';
@@ -18,6 +18,7 @@ import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
+import { ListItemLink } from './list-item-link';
 import { useKnownValues, useListQuery } from './list-query';
 import { projectTools } from './list-tools';
 import {
@@ -108,10 +109,10 @@ function ProjectItem({
       ) : null}
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
-          <Link to={paths.edit(project.id)} aria-label={`Edit ${project.name}`}>
+          <ListItemLink to={paths.edit(project.id)} aria-label={`Edit ${project.name}`}>
             <EditIcon aria-hidden />
             Edit
-          </Link>
+          </ListItemLink>
         </Button>
         <ConfirmDialog
           title="Delete this project?"
