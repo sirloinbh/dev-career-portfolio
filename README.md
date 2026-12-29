@@ -12,7 +12,7 @@ Screenshots arrive with the screenshot work in [project-standards#1304](https://
 
 ## Demo
 
-The app runs at `dev-career-portfolio.<root domain>` behind the shared owner-only sign-in, so there is no public demo of the app itself. Its one public side is the read-only shared page at `/share/<token>`: I create a link that names the items to show, and anyone with the link can read only those items until I revoke it. To try the app, follow [Run](#run).
+The app runs at `dev-career-portfolio.<root domain>` behind the shared owner-only sign-in, so there is no public demo of the app itself. Two read-only pages are public: the Home page at `/`, with my introduction and resume, and the shared page at `/share/<token>`. For a shared page I create a link that names the items to show, and anyone with the link can read only those items until I revoke it. To try the app, follow [Run](#run).
 
 ## Features
 
@@ -43,7 +43,7 @@ Express + Zod  --  pg  -->  PostgreSQL 17
 
 ## Technical highlights
 
-- **One public route.** The whole app is behind the sign-in; the only unauthenticated data path is `GET /api/share/:token` ([decision](docs/decisions/0001-portfolio-sharing-access.md)).
+- **Two public data routes.** The whole app is behind the sign-in; the only data served without it is `GET /api/share/:token` ([decision](docs/decisions/0001-portfolio-sharing-access.md)) and `GET /api/home` ([decision](docs/decisions/0002-public-home-page.md)). Both are read-only.
 - **Tokens are never stored.** A share token is 32 random bytes, only its SHA-256 hash is saved, and a revoked link stops working at once.
 - **Restore is all or nothing.** An import replaces all data in one transaction after a confirmation step, and any error leaves the data unchanged.
 

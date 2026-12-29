@@ -14,6 +14,7 @@ const pages = [
   '/resume',
   '/share',
   '/branding',
+  '/company-themes',
   '/dashboard',
   '/level',
   '/settings',
@@ -26,6 +27,16 @@ for (const path of pages) {
     await page.waitForLoadState('networkidle');
   });
 }
+
+// #545: a new menu item fails here until its page is in the list above. The sidebar is in the page at every width.
+test('the list above has every page of the main menu', async ({ page }) => {
+  await page.goto('/');
+  const links = page.locator('nav[aria-label="Main menu"] a[href]');
+  await expect(links.first()).toBeAttached();
+  const menu = await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')));
+  expect(menu).toContain('/company-themes');
+  expect(menu.filter((path) => path === null || !pages.includes(path))).toEqual([]);
+});
 
 // #535: the link is shown only once, so it must be readable right after Create link, also on a phone.
 test('a new share link is in view, focused and readable', async ({ page }) => {
