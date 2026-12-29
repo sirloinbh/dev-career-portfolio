@@ -1,9 +1,8 @@
+import { closingDays, closingState, deadlineDayText, serviceTime } from './deadline';
 import { flatFieldOf } from './form-state';
 import { requestJson } from './lib/api';
-import { formatDate } from './lib/format';
 import { apiKey, useApiQuery } from './lib/query';
 import { listQuery } from './list-query';
-import { daysUntil } from './service-date';
 
 // Applications, shown as "Application" under the Cover letters menu (#36 API, #48 list, #49 form): API
 // calls and display rules. The screens are in applications.tsx. One row is one job applied for at one company.
@@ -160,17 +159,21 @@ export const dropStatus = (groupId: string) =>
   applicationGroups.find((group) => group.id === groupId)?.statuses[0];
 
 /**
- * "Due November 20, 2026 · D-15", or "No deadline". The countdown ("D-15", "Due today", "Overdue") only
- * matters while the cover letter is still being written; an application past that stage shows
- * the date alone.
+ * "Due Nov 20, 2026 · 18:00 · D-15", "Rolling", "Check posting" or "No deadline". The countdown ("D-15", "Due today",
+ * "Overdue") only matters while the cover letter is still being written; an application past that stage shows the date
+ * alone. It counts to the day the deadline closes, so a 12/31 00:00 deadline is due today on 12/30 (#522).
  */
-export function deadlineText(application: Pick<Application, 'deadline' | 'status'>, today: string) {
-  if (application.deadline === null) return 'No deadline';
-  const date = `Due ${formatDate(application.deadline)}`;
+export function deadlineText(
+  application: Pick<Application, 'deadline' | 'deadlineKind' | 'deadlineTime' | 'status'>,
+  today: string,
+  time = serviceTime(),
+) {
+  const days = closingDays(application, today);
+  if (days === null) return deadlineDayText(application);
+  const date = `Due ${deadlineDayText(application)}`;
   if (application.status !== 'drafting') return date;
-  const days = daysUntil(application.deadline, today);
-  if (days > 0) return `${date} · D-${String(days)}`;
-  return `${date} · ${days === 0 ? 'Due today' : 'Overdue'}`;
+  if (closingState(application, today, time) === 'closed') return `${date} · Overdue`;
+  return `${date} · ${days === 0 ? 'Due today' : `D-${String(days)}`}`;
 }
 
 /** How many days ahead the Today page looks (#245). */
@@ -181,15 +184,24 @@ export const todayWindowDays = 7;
  * `todayWindowDays` days. An application past drafting no longer needs its letter written, and one
  * without a deadline has nothing to be late for. Earliest deadline first, so the most overdue comes first.
  */
-export function dueApplications(rows: readonly Application[], today: string) {
+export function dueApplications(rows: readonly Application[], today: string, time = serviceTime()) {
+  // A day without a time closes at its end, after every time on it.
+  const closesAt = (row: Application) => `${row.deadline ?? ''} ${row.deadlineTime ?? '24:00'}`;
   const due = rows
-    .filter((row) => row.status === 'drafting' && row.deadline !== null)
-    .map((row) => ({ row, days: daysUntil(row.deadline as string, today) }))
-    .filter(({ days }) => days <= todayWindowDays)
-    .sort((a, b) => a.days - b.days || a.row.companyName.localeCompare(b.row.companyName));
+    .filter((row) => row.status === 'drafting')
+    .flatMap((row) => {
+      const days = closingDays(row, today);
+      if (days === null || days > todayWindowDays) return [];
+      return [{ row, days, closed: closingState(row, today, time) === 'closed' }];
+    })
+    .sort(
+      (a, b) =>
+        closesAt(a.row).localeCompare(closesAt(b.row)) ||
+        a.row.companyName.localeCompare(b.row.companyName),
+    );
   return {
-    overdue: due.filter(({ days }) => days < 0).map(({ row }) => row),
-    today: due.filter(({ days }) => days === 0).map(({ row }) => row),
+    overdue: due.filter(({ closed }) => closed).map(({ row }) => row),
+    today: due.filter(({ days, closed }) => !closed && days === 0).map(({ row }) => row),
     soon: due.filter(({ days }) => days > 0).map(({ row }) => row),
   };
 }

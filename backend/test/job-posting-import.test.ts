@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { planImport } from '../src/routes/job-posting-import.js';
+import { planImport, planSheets } from '../src/routes/job-posting-import.js';
 import {
   classifySheet,
   detectSource,
@@ -13,9 +13,11 @@ import {
   parseSalary,
   parseSheet,
   parseTechnologies,
+  parseTest,
   parseYears,
 } from '../src/routes/job-posting-import-parse.js';
 import { upload } from './attachment-upload.js';
+import { must } from './must.js';
 
 // The sample workbook has made-up rows in the layout of the real one: a watch list sheet, one sheet per company size
 // with its own headers, a sheet of notes and a sheet of drop-down options. Rebuilt by hand, not from real postings.
@@ -227,4 +229,138 @@ test('the kept row of a posting in two sheets takes what the other sheet knows',
     [3, 10, 4000, 6000],
   );
   assert.equal(kept.input.testStatus, 'has_test');
+});
+
+test('a repeated unit, open ends and other separators give the right years (#523)', () => {
+  const cases: [string, number | null, number | null][] = [
+    ['경력 3년 ~ 7년', 3, 7],
+    ['3년차~7년차', 3, 7],
+    ['3-5년', 3, 5],
+    ['3년 이상 7년 이하', 3, 7],
+    ['5년↑', 5, null],
+    ['5년+', 5, null],
+    ['3년~', 3, null],
+    ['~7년', null, 7],
+    ['경력 5년', 5, 5],
+  ];
+  for (const [raw, minYears, maxYears] of cases) {
+    assert.deepEqual(parseYears(raw), { minYears, maxYears }, raw);
+  }
+});
+
+test('salary ranges with a repeated unit and 억 become man-won (#523)', () => {
+  const cases: [string, number | null, number | null][] = [
+    ['6,000만원 ~ 8,000만원', 6000, 8000],
+    ['8,000만원~1억원', 8000, 10_000],
+    ['8,000~1억', 8000, 10_000],
+    ['1억 2,000만원', 12_000, 12_000],
+    ['1억 ~ 1억 5천만원', 10_000, 15_000],
+    ['1~2억', 10_000, 20_000],
+    ['1.5억 이상', 15_000, null],
+    ['6천~8천만원', 6000, 8000],
+    ['5~6천만원', 5000, 6000],
+    ['5,000만원+', 5000, null],
+    ['5,000만원↑', 5000, null],
+    ['7,000만원 이하', null, 7000],
+  ];
+  for (const [raw, salaryMin, salaryMax] of cases) {
+    assert.deepEqual(parseSalary(raw), { salaryMin, salaryMax }, raw);
+  }
+});
+
+test('a number that was not used leaves the range empty with a warning (#523)', () => {
+  for (const raw of ['3년 6개월', 'Java 8, 경력 3년', '7년 ~ 3년', '2026년 입사', '3']) {
+    const { warning, ...range } = parseYears(raw);
+    assert.deepEqual(range, { minYears: null, maxYears: null }, raw);
+    assert.match(warning ?? '', /^Experience ".+" has a number that was not understood/, raw);
+  }
+  for (const raw of ['5,000만원 (성과급 10%)', '1억 10%', '60,000 USD', '8,000만원 ~ 6,000만원']) {
+    const { warning, ...range } = parseSalary(raw);
+    assert.deepEqual(range, { salaryMin: null, salaryMax: null }, raw);
+    assert.match(warning ?? '', /^Salary ".+" has a number that was not understood/, raw);
+  }
+  const sheet = parseSheet({
+    sheet: '대기업',
+    data: [
+      ['회사', '공고 링크', '요구 경력', '연봉'],
+      ['예시', 'https://example.com/w', '3년 6개월', '60,000 USD'],
+    ],
+  });
+  assert.equal(sheet.state === 'read' ? sheet.rows[0]?.warnings.length : 0, 2);
+});
+
+test('only a negation next to the test word means no test (#523)', () => {
+  const cases: Record<string, ReturnType<typeof parseTest>> = {
+    '서류 → 코딩테스트 → 실무면접': 'has_test',
+    '과제 전형, 직무 인터뷰': 'has_test',
+    '실무 테스트': 'has_test',
+    '직무시험 → 면접': 'has_test',
+    '코딩테스트 없음 → 과제': 'has_test',
+    '코딩테스트 있음': 'has_test',
+    '코딩테스트 없음': 'none',
+    '코딩테스트 없음, 실무면접 2회': 'none',
+    '코딩테스트/과제 없음': 'none',
+    '시험: 무': 'none',
+    '시험 (없음)': 'none',
+    '서류 → 무시험 → 면접': 'none',
+    '서류 → 실무면접': 'unknown',
+  };
+  for (const [raw, expected] of Object.entries(cases)) assert.equal(parseTest(raw), expected, raw);
+  assert.equal(parseTest(null), 'unknown');
+});
+
+/** Two sheets that hold the same posting, and a second posting that must not be affected. */
+const twoSheets = (first: [string, string], second: [string, string]) => {
+  const header = ['회사', '공고 링크', '요구 경력', '연봉'];
+  return [
+    { sheet: '대기업', data: [header, ['예시', 'https://example.com/same', ...first]] },
+    {
+      sheet: '중견기업',
+      data: [
+        header,
+        ['예시', 'https://example.com/same', ...second],
+        ['다른회사', 'https://example.com/other', '', ''],
+      ],
+    },
+  ];
+};
+const rangeOf = ({ input }: Awaited<ReturnType<typeof planSheets>>['fresh'][number]) => [
+  input.minYears,
+  input.maxYears,
+  input.salaryMin,
+  input.salaryMax,
+];
+
+test('ranges of the same posting in two sheets are taken as pairs, and a conflict is reported (#523)', async () => {
+  const conflict = await planSheets(
+    poolWithSaved() as never,
+    twoSheets(['5년 이상', '8,000만원 이상'], ['3년 이하', '6,000만원 이하']),
+  );
+  assert.equal(conflict.fresh.length, 2);
+  assert.deepEqual(rangeOf(must(conflict.fresh[0])), [5, null, 8000, null]);
+  assert.deepEqual(
+    conflict.warnings.map((item) => [item.sheet, item.row, item.message]),
+    [
+      ['중견기업', 2, 'Experience differs from sheet "대기업"; the range of "대기업" was kept'],
+      ['중견기업', 2, 'Salary differs from sheet "대기업"; the range of "대기업" was kept'],
+    ],
+  );
+
+  const filled = await planSheets(
+    poolWithSaved() as never,
+    twoSheets(['', ''], ['3년 이하', '6,000~8,000만원']),
+  );
+  assert.deepEqual(rangeOf(must(filled.fresh[0])), [null, 3, 6000, 8000]);
+  assert.deepEqual(filled.warnings, []);
+});
+
+test('a long run of digits or test words is read in one pass (#523)', () => {
+  const start = performance.now();
+  for (const part of ['1', '1,', '1 ', '1억 ', '1억 1', ' ', '코딩 ', '무 ']) {
+    const raw = part.repeat(100_000);
+    parseYears(raw);
+    parseSalary(raw);
+    parseTest(raw);
+  }
+  assert.ok(performance.now() - start < 3000);
 });

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { Client, type Pool } from 'pg';
 
+import { todaySummary } from '../src/today-summary.js';
 import { lockApplications, testDatabaseUrl, withApi } from './helpers.js';
 import { must } from './must.js';
 
@@ -240,6 +241,33 @@ test(
         );
         const first = (data['closingPostings'] as { deadlineTime: string | null }[])[0];
         assert.equal(first?.deadlineTime, '18:00');
+
+        // The same postings as drafts follow the same rule in the 14-day window, and in today_summary (#522).
+        await client.query(`UPDATE applications SET status = 'drafting'`);
+        const drafts = (await call('/api/dashboard')).data['upcomingDeadlines'] as {
+          companyName: string;
+          deadlineTime: string | null;
+        }[];
+        assert.deepEqual(
+          drafts.map((row) => [row.companyName, row.deadlineTime]),
+          [
+            ['Today later', '18:00'],
+            ['Today no time', null],
+            ['Tomorrow midnight', '00:00'],
+            ['Applied', null],
+            ['Day after tomorrow', '12:00'],
+            ['Third midnight', '00:00'],
+            ['Three days', '09:00'],
+          ],
+        );
+        const dueOn = async (date: string, time: string | null) =>
+          (await todaySummary(shim, date, time)).items.find((i) => i.label === 'Deadline today')
+            ?.value;
+        // Today later, Today no time and Tomorrow midnight; without a time of day the two morning ones count too.
+        assert.equal(await dueOn('2026-11-16', '10:00'), '3');
+        assert.equal(await dueOn('2026-11-16', null), '5');
+        // Only Applied: the 11-17 00:00 one closed at the end of 11-16.
+        assert.equal(await dueOn('2026-11-17', null), '1');
       },
       { today: () => '2026-11-16', time: () => '10:00' },
     );

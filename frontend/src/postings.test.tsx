@@ -4,16 +4,9 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import type { Application } from './application-data';
+import { closingDays, closingState, deadlineDayText } from './deadline';
 import { preloadPages } from './pages';
-import {
-  byDeadline,
-  closingDays,
-  closingState,
-  inTab,
-  postingDeadlineText,
-  salaryText,
-  tabOf,
-} from './posting-data';
+import { byDeadline, inTab, salaryText, tabOf } from './posting-data';
 import { applyFilters, emptyFilters, filtersFromParams, filtersToParams } from './posting-filters';
 import { must } from './test/must';
 import { parseRequest, unexpectedRequest } from './test/route';
@@ -283,9 +276,9 @@ test('Edit keeps the posting fields and Delete removes the posting after a confi
 });
 
 test('deadline text, order, salary text and tabs follow the posting fields', () => {
-  expect(postingDeadlineText(posting(1, 'a', { deadline: '2026-12-20' }))).toBe('Dec 20, 2026');
-  expect(postingDeadlineText(posting(1, 'a'))).toBe('No deadline');
-  expect(postingDeadlineText(posting(1, 'a', { deadlineKind: 'rolling' }))).toBe('Rolling');
+  expect(deadlineDayText(posting(1, 'a', { deadline: '2026-12-20' }))).toBe('Dec 20, 2026');
+  expect(deadlineDayText(posting(1, 'a'))).toBe('No deadline');
+  expect(deadlineDayText(posting(1, 'a', { deadlineKind: 'rolling' }))).toBe('Rolling');
   const sorted = [
     posting(1, 'check', { deadlineKind: 'check_posting' }),
     posting(2, 'later', { deadline: '2026-12-20', deadlineTime: '09:00' }),

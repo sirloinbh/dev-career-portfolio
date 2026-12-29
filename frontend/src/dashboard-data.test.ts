@@ -38,6 +38,21 @@ test('deadlines within the window count only drafts from today on', () => {
   expect(deadlinesWithin(apps, '2026-11-18', 7).map((a) => a.id)).toEqual([1]);
 });
 
+test('deadlines within the window follow the exact time (#522)', () => {
+  const at = (id: number, deadline: string, deadlineTime: string) => ({
+    ...app(id, 'drafting', deadline),
+    deadlineTime,
+  });
+  const drafts = [
+    at(1, '2026-11-16', '00:00'),
+    at(2, '2026-11-16', '09:00'),
+    at(3, '2026-11-16', '18:00'),
+    at(4, '2026-11-24', '00:00'),
+    { ...app(5, 'drafting', null), deadlineKind: 'rolling' as const },
+  ];
+  expect(deadlinesWithin(drafts, '2026-11-16', 7, '10:00').map((a) => a.id)).toEqual([3, 4]);
+});
+
 test('every status gets a slice, empty ones with 0', () => {
   const slices = statusSlices(apps);
   expect(slices).toHaveLength(9);
