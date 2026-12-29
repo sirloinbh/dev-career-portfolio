@@ -301,3 +301,66 @@ test('the route opens the screen inside the app', async () => {
   render(<App />);
   expect(await screen.findByRole('button', { name: 'Write tailored resume' })).toBeTruthy();
 });
+
+const oneVersion: ResumeVariant = {
+  id: 3,
+  body: '# Stored',
+  coverage: [],
+  createdAt: '2026-12-03T00:00:00Z',
+  updatedAt: 'x',
+};
+const editorValue = (label: string) => screen.getByLabelText<HTMLTextAreaElement>(label).value;
+
+test('Write again, Discard and Edit ask before they replace unsaved text', async () => {
+  serve({ versions: [oneVersion] });
+  const source = vi.fn(stream('# First'));
+  renderScreen(source);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Write tailored resume' }));
+  await user.type(await screen.findByLabelText('Tailored resume'), ' mine');
+  for (const name of ['Write again', 'Discard', 'Edit version 1']) {
+    await user.click(await screen.findByRole('button', { name }));
+    expect(await screen.findByRole('dialog', { name: 'Discard unsaved changes?' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(editorValue('Tailored resume')).toBe('# First mine');
+  }
+  expect(source).toHaveBeenCalledTimes(1);
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+
+  await user.click(screen.getByRole('button', { name: 'Edit version 1' }));
+  await user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Discard' }),
+  );
+  await waitFor(() => expect(editorValue('Saved version')).toBe('# Stored'));
+  // Opened and not changed: closing it needs no question.
+  await user.click(await screen.findByRole('button', { name: 'Discard' }));
+  expect(screen.queryByLabelText('Saved version')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a saved version cannot be opened during a run, and a failed run brings the edited text back', async () => {
+  serve({ versions: [oneVersion] });
+  let fail: (error: Error) => void = () => undefined;
+  const source: DraftStream = (_prompt, { onText }) =>
+    new Promise<void>((_resolve, reject) => {
+      onText('# Half');
+      fail = reject;
+    });
+  renderScreen(source);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Edit version 1' }));
+  await user.type(await screen.findByLabelText('Saved version'), ' mine');
+  await user.click(screen.getByRole('button', { name: 'Write again' }));
+  await user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Discard' }),
+  );
+  expect(await screen.findByRole('article', { name: 'AI resume' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Edit version 1' })).toBeDisabled();
+  fail(new Error('boom'));
+  expect(await screen.findByText('Could not write the resume. Try again.')).toBeTruthy();
+  expect(editorValue('Saved version')).toBe('# Stored mine');
+  expect(screen.getByRole('button', { name: 'Edit version 1' })).toBeEnabled();
+});

@@ -10,6 +10,8 @@ import {
 } from './ai-draft';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { AssistantIcon, RetryIcon } from './lib/icons';
 import { useRefreshList } from './list-query';
 import {
@@ -73,6 +75,9 @@ export function AiDraftPanel({
   const runs = useRef(0);
   const received = useRef('');
   const [stopped, setStopped] = useState(false);
+  // The editor reports whether its text differs from what is saved; a new run then asks first (#526).
+  const [dirty, setDirty] = useState(false);
+  const { guard, dialogProps } = useUnsavedChanges({ dirty });
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -81,7 +86,6 @@ export function AiDraftPanel({
     const controller = new AbortController();
     abort.current = controller;
     setStatus('running');
-    setGenerated(null);
     setText('');
     setTools([]);
     setProblem('');
@@ -129,6 +133,7 @@ export function AiDraftPanel({
   const blocks = splitDraft(text);
   const savedBlocks = savedDraft.data?.blocks ?? [];
   const hasText = formText.trim() !== '';
+  const hasDraft = generated !== null || savedBlocks.length > 0;
 
   return (
     <section aria-label="Draft with AI" className="flex flex-col gap-3 border-t pt-3">
@@ -139,7 +144,7 @@ export function AiDraftPanel({
             Stop
           </Button>
         ) : (
-          <Button size="sm" disabled={!hasText} onClick={() => void run()}>
+          <Button size="sm" disabled={!hasText} onClick={() => guard(() => void run())}>
             <AssistantIcon aria-hidden />
             {status === 'idle' ? 'Draft with AI' : 'Draft again'}
           </Button>
@@ -166,13 +171,13 @@ export function AiDraftPanel({
       />
       {status === 'failed' ? (
         <div>
-          <Button size="sm" variant="outline" onClick={() => void run()}>
+          <Button size="sm" variant="outline" onClick={() => guard(() => void run())}>
             <RetryIcon aria-hidden />
             Retry
           </Button>
         </div>
       ) : null}
-      {(status === 'running' || status === 'failed') && blocks.length > 0 ? (
+      {(status === 'running' || (status === 'failed' && !hasDraft)) && blocks.length > 0 ? (
         <article aria-label="AI draft" className="flex flex-col gap-3 rounded-xl border p-3">
           <p className="text-caption break-keep text-muted-foreground">
             {status === 'failed'
@@ -193,38 +198,44 @@ export function AiDraftPanel({
           ))}
         </article>
       ) : null}
-      {status !== 'running' && status !== 'failed' && generated ? (
-        <ResumeDraftEditor
-          key={`generated-${String(generated.run)}`}
-          initial={generated.blocks}
-          saved={undefined}
-          savedAt={undefined}
-          stream={source}
-          onSave={async (next) => {
-            await resumeDraftApi.save(formId, next);
-            await refreshSaved();
-            setGenerated(null);
-          }}
-          onDelete={undefined}
-        />
-      ) : null}
-      {status !== 'running' && status !== 'failed' && !generated && savedBlocks.length > 0 ? (
-        <ResumeDraftEditor
-          key={`saved-${savedBlocks.map((b) => b.updatedAt).join()}`}
-          initial={savedBlocks}
-          saved={savedBlocks}
-          savedAt={savedBlocks[0]?.updatedAt}
-          stream={source}
-          onSave={async (next) => {
-            await resumeDraftApi.save(formId, next);
-            await refreshSaved();
-          }}
-          onDelete={async () => {
-            await resumeDraftApi.remove(formId);
-            await refreshSaved();
-          }}
-        />
-      ) : null}
+      {/* Hidden, not unmounted, during a run: the edited text comes back when the run fails or is stopped early. */}
+      <div hidden={status === 'running'}>
+        {generated ? (
+          <ResumeDraftEditor
+            key={`generated-${String(generated.run)}`}
+            initial={generated.blocks}
+            saved={undefined}
+            savedAt={undefined}
+            stream={source}
+            onDirtyChange={setDirty}
+            onSave={async (next) => {
+              await resumeDraftApi.save(formId, next);
+              await refreshSaved();
+              // A run that finished during the save has its own draft, which stays.
+              setGenerated((current) => (current?.run === generated.run ? null : current));
+            }}
+            onDelete={undefined}
+          />
+        ) : savedBlocks.length > 0 ? (
+          <ResumeDraftEditor
+            key={`saved-${savedBlocks.map((b) => b.updatedAt).join()}`}
+            initial={savedBlocks}
+            saved={savedBlocks}
+            savedAt={savedBlocks[0]?.updatedAt}
+            stream={source}
+            onDirtyChange={setDirty}
+            onSave={async (next) => {
+              await resumeDraftApi.save(formId, next);
+              await refreshSaved();
+            }}
+            onDelete={async () => {
+              await resumeDraftApi.remove(formId);
+              await refreshSaved();
+            }}
+          />
+        ) : null}
+      </div>
+      <UnsavedChangesDialog {...dialogProps} />
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { buildRevisePrompt, DraftError, type DraftStream } from './ai-draft';
 import { Button } from './components/ui/button';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
@@ -20,7 +21,8 @@ import { ThinkingIndicator } from './ui-local/thinking-indicator';
 
 const regenerateInstruction = 'Write this answer again from scratch, using my stored data.';
 
-type EditBlock = ResumeDraftBlock & { previous: string[] };
+/** `previous`: per accepted revision, the answer before it and the text that was accepted. */
+type EditBlock = ResumeDraftBlock & { previous: { answer: string; accepted: string }[] };
 
 function ReviseBox({
   block,
@@ -185,11 +187,42 @@ function ReviseBox({
   );
 }
 
+/** Puts back the answer from before the last accepted revision; asks first when that revision was edited by hand. */
+function UndoRevision({ block, onUndo }: { block: EditBlock; onUndo: (answer: string) => void }) {
+  const last = block.previous.at(-1);
+  if (!last) return null;
+  const edited = block.answer !== last.accepted;
+  const undo = () => onUndo(last.answer);
+  const button = (
+    <Button size="sm" variant="ghost" onClick={edited ? undefined : undo}>
+      <BackIcon aria-hidden />
+      Undo the last revision
+    </Button>
+  );
+  return (
+    <div>
+      {edited ? (
+        <ConfirmDialog
+          title="Discard your edits?"
+          description="You changed this answer after accepting the revision."
+          confirmLabel="Discard"
+          cancelLabel="Keep editing"
+          onConfirm={undo}
+          trigger={button}
+        />
+      ) : (
+        button
+      )}
+    </div>
+  );
+}
+
 export function ResumeDraftEditor({
   initial,
   saved,
   savedAt,
   stream,
+  onDirtyChange,
   onSave,
   onDelete,
 }: {
@@ -198,6 +231,8 @@ export function ResumeDraftEditor({
   saved: readonly ResumeDraftBlock[] | undefined;
   savedAt: string | undefined;
   stream: DraftStream | undefined;
+  /** Told whether the text differs from what is saved, and false when the editor goes away. Must be stable. */
+  onDirtyChange: (dirty: boolean) => void;
   onSave: (blocks: ResumeDraftBlock[]) => Promise<void>;
   onDelete: (() => Promise<void>) | undefined;
 }) {
@@ -215,13 +250,11 @@ export function ResumeDraftEditor({
   const dirty = isDirty(plain, saved);
   const tooLong = blocks.some((block) => block.answer.length > maxDraftAnswer);
 
-  // The browser asks before a reload or a closed tab loses unsaved edits (the same rule as the item forms, #197).
+  // The panel around the editor asks before unsaved edits are lost (#526).
   useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   const change = (index: number, patch: Partial<EditBlock>) =>
     setBlocks((all) => all.map((block, i) => (i === index ? { ...block, ...patch } : block)));
@@ -237,6 +270,18 @@ export function ResumeDraftEditor({
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    setProblem('');
+    try {
+      await onDelete?.();
+    } catch (error) {
+      // Shown below the closed dialog; the draft is still there.
+      setProblem(
+        error instanceof Error && error.message ? error.message : 'Could not delete the draft',
+      );
     }
   };
 
@@ -260,6 +305,7 @@ export function ResumeDraftEditor({
             id={`draft-answer-${String(index)}`}
             value={block.answer}
             limit={maxDraftAnswer}
+            readOnly={saving}
             onChange={(event) => change(index, { answer: event.target.value })}
           />
           {block.aiWritten ? (
@@ -269,23 +315,10 @@ export function ResumeDraftEditor({
               onChange={(feedback) => change(index, { feedback })}
             />
           ) : null}
-          {block.previous.length > 0 ? (
-            <div>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  change(index, {
-                    answer: block.previous[block.previous.length - 1] ?? '',
-                    previous: block.previous.slice(0, -1),
-                  })
-                }
-              >
-                <BackIcon aria-hidden />
-                Undo the last revision
-              </Button>
-            </div>
-          ) : null}
+          <UndoRevision
+            block={block}
+            onUndo={(answer) => change(index, { answer, previous: block.previous.slice(0, -1) })}
+          />
           {stream ? (
             <ReviseBox
               block={block}
@@ -295,7 +328,7 @@ export function ResumeDraftEditor({
                 change(index, {
                   answer: text,
                   aiWritten: true,
-                  previous: [...block.previous, block.answer],
+                  previous: [...block.previous, { answer: block.answer, accepted: text }],
                 })
               }
             />
@@ -308,9 +341,16 @@ export function ResumeDraftEditor({
           {saving ? 'Saving…' : 'Save draft'}
         </Button>
         {onDelete ? (
-          <Button size="sm" variant="outline" disabled={saving} onClick={() => void onDelete()}>
-            Delete saved draft
-          </Button>
+          <ConfirmDialog
+            title="Delete the saved draft?"
+            description="The saved answers and any unsaved changes will be deleted. This cannot be undone."
+            onConfirm={remove}
+            trigger={
+              <Button size="sm" variant="outline" disabled={saving}>
+                Delete saved draft
+              </Button>
+            }
+          />
         ) : null}
         <span role="status" className="text-caption text-muted-foreground">
           {dirty

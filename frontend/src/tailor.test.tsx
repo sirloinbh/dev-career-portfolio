@@ -164,3 +164,26 @@ test('Save stays off until a posting has been read or pasted', async () => {
   await screen.findByText('https://example.com/job');
   expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
 });
+
+test('reading again asks before it replaces unsaved lists, and not after they are saved', async () => {
+  const writes = serve({ postingUrl: 'https://example.com/job', readAnswer: answer });
+  const reads = () => writes.filter((w) => w.url.endsWith('/read')).length;
+  window.history.pushState({}, '', '/applications/7/tailor');
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Read posting' }));
+  await user.type(await screen.findByLabelText('Requirements 2'), ' tuning');
+  await user.click(screen.getByRole('button', { name: 'Read posting' }));
+  expect(await screen.findByRole('dialog', { name: 'Discard unsaved changes?' })).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByLabelText('Requirements 2')).toHaveValue('SQL tuning');
+  expect(reads()).toBe(1);
+
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText('Saved.');
+  await user.click(screen.getByRole('button', { name: 'Read posting' }));
+  await waitFor(() => expect(screen.getByLabelText('Requirements 2')).toHaveValue('SQL'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(reads()).toBe(2);
+});

@@ -302,6 +302,8 @@ test('a saved draft can be deleted', async () => {
   renderPanel(goodStream);
   await screen.findByRole('textbox', { name: /^Why us\?/ });
   await userEvent.click(screen.getByRole('button', { name: 'Delete saved draft' }));
+  expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   await waitFor(() =>
     expect(screen.queryByRole('textbox', { name: /^Why us\?/ })).not.toBeInTheDocument(),
   );
@@ -344,4 +346,89 @@ test('feedback on an AI-written answer is saved with the draft and shown after a
     'aria-pressed',
     'true',
   );
+});
+
+/** A stream the test ends by hand: `send` adds text and `fail` breaks it. */
+function manualStream() {
+  let handlers: Parameters<DraftStream>[1] | undefined;
+  let reject: (error: Error) => void = () => undefined;
+  const stream = vi.fn<DraftStream>((_prompt, given) => {
+    handlers = given;
+    return new Promise<void>((_done, broken) => {
+      reject = broken;
+    });
+  });
+  return {
+    stream,
+    send: (text: string) => act(() => handlers?.onText(text)),
+    fail: (error: Error) => act(() => reject(error)),
+  };
+}
+
+const whyUs = () => screen.getByRole('textbox', { name: /^Why us\?/ });
+
+test('Draft again asks before it replaces unsaved text, and Keep editing starts no run', async () => {
+  serve();
+  const stream = vi.fn(goodStream);
+  renderPanel(stream);
+  await userEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
+  await userEvent.type(await screen.findByRole('textbox', { name: /^Why us\?/ }), ' Mine.');
+  await userEvent.click(screen.getByRole('button', { name: 'Draft again' }));
+  expect(await screen.findByRole('dialog', { name: 'Discard unsaved changes?' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(whyUs()).toHaveValue('I like data. Mine.');
+  expect(stream).toHaveBeenCalledTimes(1);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Draft again' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(whyUs()).toHaveValue('I like data.'));
+  expect(stream).toHaveBeenCalledTimes(2);
+});
+
+test('a saved draft without changes is drafted again without a question', async () => {
+  serve([saved('Why us?', 'Old answer')]);
+  renderPanel(goodStream);
+  await screen.findByRole('textbox', { name: /^Why us\?/ });
+  await userEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
+  await waitFor(() => expect(whyUs()).toHaveValue('I like data.'));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a failed new run brings the edited text back, still unsaved', async () => {
+  serve([saved('Why us?', 'Old answer')]);
+  const run = manualStream();
+  renderPanel(run.stream);
+  await userEvent.type(await screen.findByRole('textbox', { name: /^Why us\?/ }), ' edited');
+  await userEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  run.send('### Why us?\nHalf');
+  // The old text is out of the way, not gone: closing the tab still warns.
+  expect(screen.queryByRole('textbox', { name: /^Why us\?/ })).not.toBeInTheDocument();
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  run.fail(new DraftError('Monthly AI limit reached'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Monthly AI limit reached');
+  expect(whyUs()).toHaveValue('Old answer edited');
+  expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+
+  // Retry replaces the text too, so it asks as well.
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('dialog', { name: 'Discard unsaved changes?' })).toBeVisible();
+});
+
+test('Undo asks first when the accepted revision was edited by hand', async () => {
+  serve([saved('Why us?', 'Old answer')]);
+  renderPanel(reviseWith('Fresh answer'));
+  await screen.findByRole('textbox', { name: /^Why us\?/ });
+  await userEvent.click(screen.getByRole('button', { name: 'Regenerate answer: Why us?' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+  await userEvent.type(whyUs(), ' mine');
+  await userEvent.click(screen.getByRole('button', { name: 'Undo the last revision' }));
+  expect(await screen.findByRole('dialog', { name: 'Discard your edits?' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(whyUs()).toHaveValue('Fresh answer mine');
+  await userEvent.click(screen.getByRole('button', { name: 'Undo the last revision' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(whyUs()).toHaveValue('Old answer'));
 });

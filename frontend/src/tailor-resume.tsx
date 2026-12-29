@@ -12,6 +12,8 @@ import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { Textarea } from './components/ui/textarea';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { invalidAddressText, isValidId } from './entity-id';
 import type { Home } from './home-data';
 import { homePath } from './home-data';
@@ -132,10 +134,14 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
   const [stopped, setStopped] = useState(false);
   // The working copy: a finished or stopped answer, or a saved version opened for editing.
   const [draft, setDraft] = useState<VariantDraft | null>(null);
-  const [editing, setEditing] = useState<number | null>(null);
+  // The saved version that is open for editing, with its stored text; null for an answer that was never saved.
+  const [editing, setEditing] = useState<{ id: number; body: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const received = useRef('');
+  // An answer that was never saved counts as unsaved even when it was not edited (#526).
+  const dirty = draft !== null && draft.body !== editing?.body;
+  const { guard, dialogProps } = useUnsavedChanges({ dirty });
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -155,9 +161,8 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
+    // The working copy stays until the new answer is there, and shows again when the run fails.
     setStatus('running');
-    setDraft(null);
-    setEditing(null);
     setText('');
     setTools([]);
     setProblem('');
@@ -210,7 +215,7 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
       const { items, dropped } = cleanCoverage(draft.coverage, ids);
       const payload = { body: draft.body, coverage: items };
       if (editing === null) await variantApi.create(id, payload);
-      else await variantApi.update(id, editing, payload);
+      else await variantApi.update(id, editing.id, payload);
       await queryClient.invalidateQueries({ queryKey: apiKey(variantsPath(id)) });
       say(
         dropped > 0
@@ -232,7 +237,7 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
     try {
       await variantApi.remove(id, variant.id);
       await queryClient.invalidateQueries({ queryKey: apiKey(variantsPath(id)) });
-      if (editing === variant.id) {
+      if (editing?.id === variant.id) {
         setDraft(null);
         setEditing(null);
       }
@@ -290,7 +295,7 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
               Stop
             </Button>
           ) : (
-            <Button onClick={() => void run()}>
+            <Button disabled={saving} onClick={() => guard(() => void run())}>
               <AssistantIcon aria-hidden />
               {status === 'idle' && draft === null ? 'Write tailored resume' : 'Write again'}
             </Button>
@@ -313,7 +318,7 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
       />
       {status === 'failed' ? (
         <div>
-          <Button variant="outline" onClick={() => void run()}>
+          <Button variant="outline" disabled={saving} onClick={() => guard(() => void run())}>
             <RetryIcon aria-hidden />
             Retry
           </Button>
@@ -338,6 +343,7 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
               rows={16}
               value={draft.body}
               limit={50_000}
+              readOnly={saving}
               onChange={(e) => setDraft({ ...draft, body: e.target.value })}
             />
           </div>
@@ -349,11 +355,14 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
             </Button>
             <Button
               variant="outline"
-              onClick={() => {
-                setDraft(null);
-                setEditing(null);
-                setStatus('idle');
-              }}
+              disabled={saving}
+              onClick={() =>
+                guard(() => {
+                  setDraft(null);
+                  setEditing(null);
+                  setStatus('idle');
+                })
+              }
             >
               Discard
             </Button>
@@ -396,19 +405,23 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
                     variant="outline"
                     size="sm"
                     aria-label={`Edit version ${String(list.length - index)}`}
-                    onClick={() => {
-                      setDraft({ body: variant.body, coverage: variant.coverage });
-                      setEditing(variant.id);
-                      setStatus('idle');
-                      clear();
-                    }}
+                    // During a run the finished answer would replace the opened version; Stop comes first.
+                    disabled={status === 'running' || saving}
+                    onClick={() =>
+                      guard(() => {
+                        setDraft({ body: variant.body, coverage: variant.coverage });
+                        setEditing({ id: variant.id, body: variant.body });
+                        setStatus('idle');
+                        clear();
+                      })
+                    }
                   >
                     <EditIcon aria-hidden />
                     Edit
                   </Button>
                   <ConfirmDialog
                     title="Delete this version?"
-                    description="The saved text and its coverage report will be deleted. This cannot be undone."
+                    description={`The saved text and its coverage report will be deleted${dirty && editing?.id === variant.id ? ', and your unsaved changes to it' : ''}. This cannot be undone.`}
                     onConfirm={() => remove(variant)}
                     trigger={
                       <Button
@@ -427,6 +440,7 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
           </ul>
         ) : null}
       </section>
+      <UnsavedChangesDialog {...dialogProps} />
     </section>
   );
 }
