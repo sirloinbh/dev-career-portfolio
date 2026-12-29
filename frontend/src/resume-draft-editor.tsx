@@ -41,12 +41,14 @@ function ReviseBox({
   const [proposal, setProposal] = useState('');
   const [problem, setProblem] = useState('');
   const abort = useRef<AbortController | null>(null);
+  // What the last run asked, for Retry: Regenerate asks its own text, which is not in the field (#531).
+  const lastAsked = useRef('');
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  const run = async (override?: string) => {
-    const asked = override ?? instruction;
+  const run = async (asked: string) => {
     if (asked.trim() === '') return;
+    lastAsked.current = asked;
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
@@ -128,7 +130,11 @@ function ReviseBox({
             Stop
           </Button>
         ) : (
-          <Button size="sm" disabled={instruction.trim() === ''} onClick={() => void run()}>
+          <Button
+            size="sm"
+            disabled={instruction.trim() === ''}
+            onClick={() => void run(instruction)}
+          >
             {status === 'idle' ? 'Revise' : 'Revise again'}
           </Button>
         )}
@@ -147,7 +153,7 @@ function ReviseBox({
       <Notice notice={status === 'failed' ? { kind: 'error', text: problem } : undefined} />
       {status === 'failed' ? (
         <div>
-          <Button size="sm" variant="outline" onClick={() => void run()}>
+          <Button size="sm" variant="outline" onClick={() => void run(lastAsked.current)}>
             <RetryIcon aria-hidden />
             Retry
           </Button>
