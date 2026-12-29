@@ -156,6 +156,25 @@ test('a notice-only failure gives focus back to the Save button', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus());
 });
 
+test('focus returns to Save even when an animation frame comes before the next render (#583)', async () => {
+  // A slow device can run a frame before React has enabled the button again; here every frame is that early.
+  const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+    run(0);
+    return 0;
+  });
+  try {
+    // The same place gets focus after every failed save, not only the first.
+    submitStand(fail(new TypeError('Failed to fetch')));
+    const save = await screen.findByRole('button', { name: 'Save' });
+    await waitFor(() => expect(save).toHaveFocus());
+    save.blur();
+    fireEvent.click(save);
+    await waitFor(() => expect(save).toHaveFocus());
+  } finally {
+    frame.mockRestore();
+  }
+});
+
 test('while saving the button is busy and disabled; a new submit clears the old messages', async () => {
   let reject: (error: unknown) => void = () => undefined;
   const save = vi

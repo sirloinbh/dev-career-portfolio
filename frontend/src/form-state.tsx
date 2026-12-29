@@ -58,6 +58,13 @@ export function useServerForm<F extends string>(
   const notice = useNotice();
   const submitButton = useRef<HTMLButtonElement>(null);
   const id = useId();
+  // Where focus goes after a failed save: the first field with a message, or Save. An effect moves it, because it runs
+  // after the render that enables Save again; an animation frame can come before it, and a disabled button takes no
+  // focus (#583). A new object each time, so the same place gets focus again.
+  const [failed, setFailed] = useState<{ field: HTMLElement | undefined }>();
+  useEffect(() => {
+    if (failed) (failed.field ?? submitButton.current)?.focus();
+  }, [failed]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -135,18 +142,15 @@ export function useServerForm<F extends string>(
           .sort((a, b) =>
             a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
           )[0];
-        if (!first) {
-          // The disabled button dropped focus; give it back so keyboard users stay in the form.
-          requestAnimationFrame(() => submitButton.current?.focus());
-          return;
-        }
+        // Without a field, Save gets back the focus it dropped while disabled, so keyboard users stay in the form.
+        setFailed({ field: first });
+        if (!first) return;
         // Show each message under its input and move to the first, so it is read with the field.
         setErrors(
           Object.fromEntries(placed.map((field) => [field, byField[field]?.join(', ')])) as Partial<
             Record<F, string>
           >,
         );
-        requestAnimationFrame(() => first.focus());
       },
     );
   };
