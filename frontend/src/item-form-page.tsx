@@ -11,6 +11,7 @@ import { RequestError } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import { type ListQuery, useListQuery, useRefreshList } from './list-query';
+import { useListReturn } from './list-return';
 
 // The New and Edit screens of every portfolio item share this shell (#144): the back link, the title, the
 // loading, error, not-found and invalid-address states of the Edit screen, and the save-then-go-to-the-list step.
@@ -50,17 +51,18 @@ export function NewItemPage<Form>({
   Fields: ComponentType<FormProps<Form>>;
 }) {
   const navigate = useNavigate();
+  const listTo = useListReturn(paths.list);
   const refresh = useRefreshList(listPath);
   const onSubmit = async (form: Form) => {
     const name = await create(form);
     toast.success(`Added '${name}'`);
     await refresh();
-    void navigate(paths.list);
+    void navigate(listTo);
   };
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <PageHeader title={`Add ${texts.noun}`} backTo={{ to: paths.list, label: texts.backLabel }} />
-      <Fields initial={initial} submitLabel="Add" cancelTo={paths.list} onSubmit={onSubmit} />
+      <PageHeader title={`Add ${texts.noun}`} backTo={{ to: listTo, label: texts.backLabel }} />
+      <Fields initial={initial} submitLabel="Add" cancelTo={listTo} onSubmit={onSubmit} />
     </section>
   );
 }
@@ -100,6 +102,7 @@ export function EditItemPage<Form, Item extends { id: number }>({
   const query = byId ? one : listed.query;
   const refresh = useRefreshList(list.path);
   const navigate = useNavigate();
+  const listTo = useListReturn(paths.list);
   const item =
     cached ??
     (byId
@@ -117,14 +120,11 @@ export function EditItemPage<Form, Item extends { id: number }>({
     await update(item, form);
     toast.success('Saved');
     await refresh();
-    void navigate(paths.list);
+    void navigate(listTo);
   };
   return (
     <section aria-labelledby="page-title" aria-busy={loading} className="flex flex-col gap-6">
-      <PageHeader
-        title={`Edit ${texts.noun}`}
-        backTo={{ to: paths.list, label: texts.backLabel }}
-      />
+      <PageHeader title={`Edit ${texts.noun}`} backTo={{ to: listTo, label: texts.backLabel }} />
       {/* Always mounted, so screen readers hear the text appear and go. */}
       <p role="status" className="sr-only">
         {loading ? `Loading ${texts.noun}` : ''}
@@ -153,7 +153,7 @@ export function EditItemPage<Form, Item extends { id: number }>({
           key={item.id}
           initial={toForm(item)}
           submitLabel="Save"
-          cancelTo={paths.list}
+          cancelTo={listTo}
           onSubmit={onSubmit}
         />
       ) : null}

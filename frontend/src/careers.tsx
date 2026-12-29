@@ -31,6 +31,7 @@ import { EditItemPage, NewItemPage } from './item-form-page';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { DeleteIcon, EditIcon } from './lib/icons';
 import { cn } from './lib/utils';
+import { ListItemLink } from './list-item-link';
 import { useKnownValues, useListQuery } from './list-query';
 import { careerTools } from './list-tools';
 import { type Project, projectList, projectPeriodText } from './project-data';
@@ -91,10 +92,10 @@ function CareerItem({
       <LinkedProjects projects={projects} paths={paths} />
       <div className="flex flex-wrap gap-2 pt-1">
         <Button asChild variant="outline" size="sm">
-          <Link to={paths.edit(career.id)} aria-label={`Edit ${career.company}`}>
+          <ListItemLink to={paths.edit(career.id)} aria-label={`Edit ${career.company}`}>
             <EditIcon aria-hidden />
             Edit
-          </Link>
+          </ListItemLink>
         </Button>
         <ConfirmDialog
           title="Delete this career?"

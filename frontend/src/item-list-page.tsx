@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
 import { Button } from './components/ui/button';
 import { EmptyState } from './components/ui/empty-state';
@@ -10,6 +10,7 @@ import { entryCount } from './entry-count';
 import { LoadErrorNotice } from './item-list-page-notice';
 import { NotFoundIcon } from './lib/icons';
 import { AddIcon } from './lib/icons';
+import { ListItemLink } from './list-item-link';
 import { type ListQuery, useListQuery, useRefreshList } from './list-query';
 import { ListToolbar } from './list-toolbar';
 import {
@@ -104,10 +105,10 @@ export function ItemListPage<Row extends { id: number | string }>({
       </p>
       <div className="flex flex-wrap gap-2">
         <Button asChild className="w-fit">
-          <Link to={addTo}>
+          <ListItemLink to={addTo}>
             <AddIcon aria-hidden />
             {addLabel}
-          </Link>
+          </ListItemLink>
         </Button>
         {extraActions}
       </div>

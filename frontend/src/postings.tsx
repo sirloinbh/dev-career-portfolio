@@ -24,6 +24,7 @@ import { ItemListPage, ItemUl } from './item-list-page';
 import { EditIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
+import { ListItemLink } from './list-item-link';
 import { useRefreshList } from './list-query';
 import {
   inTab,
@@ -124,10 +125,10 @@ function RowActions({
         Start application
       </Button>
       <Button asChild variant="outline" size="sm">
-        <Link to={paths.edit(row.id)} aria-label={`Edit ${row.companyName}`}>
+        <ListItemLink to={paths.edit(row.id)} aria-label={`Edit ${row.companyName}`}>
           <EditIcon aria-hidden />
           Edit
-        </Link>
+        </ListItemLink>
       </Button>
       <DeleteApplication application={row} onDelete={onDelete} />
     </div>

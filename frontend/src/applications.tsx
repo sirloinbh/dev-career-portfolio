@@ -62,6 +62,7 @@ import { DayLogIcon, DeleteIcon, EditIcon, SortIcon } from './lib/icons';
 import { apiKey } from './lib/query';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
+import { ListItemLink } from './list-item-link';
 import { useKnownValues, useRefreshList } from './list-query';
 import { applicationTools } from './list-tools';
 import { TextBlocks } from './text-blocks';
@@ -138,10 +139,13 @@ function ApplicationItem({
           </Link>
         </Button>
         <Button asChild variant="outline" size="sm">
-          <Link to={paths.edit(application.id)} aria-label={`Edit ${application.companyName}`}>
+          <ListItemLink
+            to={paths.edit(application.id)}
+            aria-label={`Edit ${application.companyName}`}
+          >
             <EditIcon aria-hidden />
             Edit
-          </Link>
+          </ListItemLink>
         </Button>
         <MoveTo application={application} onMove={onMove} />
         <DeleteApplication application={application} onDelete={onDelete} />
