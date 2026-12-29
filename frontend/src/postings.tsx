@@ -19,15 +19,14 @@ import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { EmptyState } from './components/ui/empty-state';
 import { toast } from './components/ui/sonner';
+import { closingState, deadlineDayText } from './deadline';
 import { ItemListPage, ItemUl } from './item-list-page';
 import { EditIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { useRefreshList } from './list-query';
 import {
-  closingState,
   inTab,
-  postingDeadlineText,
   postingList,
   type PostingPaths,
   type PostingTabId,
@@ -160,7 +159,7 @@ function PostingCard({
         <p className="text-body-sm wrap-anywhere break-keep">{row.position}</p>
       ) : null}
       <p className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
-        {postingDeadlineText(row)}
+        {deadlineDayText(row)}
         <ClosingBadge row={row} />
       </p>
       {row.experience ? <p className="text-body-sm">{row.experience}</p> : null}
@@ -241,7 +240,7 @@ function PostingTable({
                 <FitBadge row={row} />
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {postingDeadlineText(row)} <ClosingBadge row={row} />
+                {deadlineDayText(row)} <ClosingBadge row={row} />
               </TableCell>
               <TableCell>{row.experience}</TableCell>
               <TableCell>

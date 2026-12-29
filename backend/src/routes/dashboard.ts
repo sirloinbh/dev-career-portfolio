@@ -1,6 +1,8 @@
 import type { Express } from 'express';
 import type { Pool } from 'pg';
 
+import { closesWithin, serviceTime } from '../deadline.js';
+
 // Dashboard summary (#221): read-only. The windows are the recommended values on the card; the user's
 // answer is recorded on #221 and the constants change here only.
 const deadlineWindowDays = 14;
@@ -9,14 +11,6 @@ const recentLimit = 5;
 // Postings (#443) are highlighted from today to the day after tomorrow, like the spreadsheet's red rows.
 const postingWindowDays = 2;
 
-/** The time of day now in Asia/Seoul as HH:MM, the clock the posting deadlines are read on. */
-const seoulTime = () =>
-  new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Seoul',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date());
 // Upcoming interviews (#271) use the same window as the deadlines.
 const interviewWindowDays = deadlineWindowDays;
 
@@ -24,10 +18,11 @@ export function registerDashboardRoutes(
   app: Express,
   pool: Pool,
   today: () => string,
-  time: () => string = seoulTime,
+  time: () => string = serviceTime,
 ) {
   app.get('/api/dashboard', async (_req, res) => {
     const date = today();
+    const now = time();
     const [counts, deadlines, postings, interviews, expiries, recent] = await Promise.all([
       pool.query<Record<string, number>>(
         `SELECT
@@ -40,25 +35,21 @@ export function registerDashboardRoutes(
       ),
       // Only a cover letter still being written has a deadline worth warning about. Due today counts (#83).
       pool.query(
-        `SELECT id, company_name AS "companyName", position, deadline
+        `SELECT id, company_name AS "companyName", position, deadline,
+                to_char(deadline_time, 'HH24:MI') AS "deadlineTime"
          FROM applications
-         WHERE status = 'drafting' AND deadline BETWEEN $1::date AND $1::date + $2::int
-         ORDER BY deadline, id`,
-        [date, deadlineWindowDays],
+         WHERE status = 'drafting' AND ${closesWithin}
+         ORDER BY deadline, deadline_time NULLS LAST, id`,
+        [date, deadlineWindowDays, now],
       ),
-      // Postings still being considered whose deadline falls from today to the day after tomorrow (#443). The exact
-      // time counts: a deadline at 00:00 closes at the end of the day before, so it is counted on that day, and a
-      // deadline today with a time already reached is closed. A day without a time is open for the whole day.
+      // Postings still being considered whose deadline closes from today to the day after tomorrow (#443).
       pool.query(
         `SELECT id, company_name AS "companyName", position, deadline,
                 to_char(deadline_time, 'HH24:MI') AS "deadlineTime"
          FROM applications
-         WHERE status = 'considering' AND deadline_kind = 'date' AND deadline IS NOT NULL
-           AND deadline - COALESCE(deadline_time = time '00:00', false)::int
-               BETWEEN $1::date AND $1::date + $2::int
-           AND NOT (deadline = $1::date AND deadline_time IS NOT NULL AND deadline_time <= $3::time)
+         WHERE status = 'considering' AND ${closesWithin}
          ORDER BY deadline, deadline_time NULLS LAST, id`,
-        [date, postingWindowDays, time()],
+        [date, postingWindowDays, now],
       ),
       // Interviews of the day and later, by their day in the service time zone, soonest first (#271).
       pool.query(

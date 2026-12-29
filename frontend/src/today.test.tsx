@@ -43,6 +43,25 @@ test('dueApplications keeps drafts that are overdue, due today, or due within 7 
   expect(groups.soon.map((r) => r.companyName)).toEqual(['Tomorrow', 'Seven Days']);
 });
 
+test('dueApplications follows the exact deadline time (#522)', () => {
+  const at = (id: number, companyName: string, deadline: string | null, deadlineTime: string) => ({
+    ...row(id, companyName, deadline),
+    deadlineTime,
+  });
+  const drafts = [
+    at(1, 'Midnight Tomorrow', '2026-11-28', '00:00'),
+    at(2, 'Midnight Today', '2026-11-27', '00:00'),
+    at(3, 'Morning', '2026-11-27', '09:00'),
+    at(4, 'Evening', '2026-11-27', '18:00'),
+    at(5, 'Midnight Edge', '2026-12-05', '00:00'),
+    { ...row(6, 'Rolling', null), deadlineKind: 'rolling' as const },
+  ];
+  const groups = dueApplications(drafts, today, '10:00');
+  expect(groups.overdue.map((r) => r.companyName)).toEqual(['Midnight Today', 'Morning']);
+  expect(groups.today.map((r) => r.companyName)).toEqual(['Evening', 'Midnight Tomorrow']);
+  expect(groups.soon.map((r) => r.companyName)).toEqual(['Midnight Edge']);
+});
+
 const paths = {
   list: '/applications',
   create: '/applications/new',
