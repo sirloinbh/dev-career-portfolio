@@ -5,7 +5,7 @@ import { App } from './app';
 import type { Career } from './career-data';
 import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
-import type { Project } from './project-data';
+import { emptyProjectForm, type Project, withoutGoneLinks } from './project-data';
 import { findLive } from './test/live';
 import { parseRequest, unexpectedRequest } from './test/route';
 import { type ErrorBody, validation } from './test/server-errors';
@@ -452,4 +452,31 @@ test('a date picked in the calendar makes Cancel ask', async () => {
   expect(
     await screen.findByRole('dialog', { name: 'Discard what you typed?' }),
   ).toBeInTheDocument();
+});
+
+test('a project whose skill and career were just deleted saves without them (#533)', async () => {
+  // The cached project still names skill 9 and career 7; the lists no longer have them.
+  const api = fakeApi([{ ...past, careerId: 7, skillIds: [1, 9] }]);
+  open('/projects/1/edit');
+  await screen.findByRole('heading', { level: 1, name: 'Edit project' });
+  await screen.findByRole('button', { name: 'Remove React' });
+  expect(field('Career')).toHaveValue('');
+  await pickSkill('Redis');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('heading', { level: 1, name: 'Projects' });
+  const put = api.calls.find((call) => call.method === 'PUT');
+  expect(put?.body).toMatchObject({ careerId: null, skillIds: [1, 3] });
+});
+
+test('only links that are known to be gone are dropped before a save', () => {
+  const initial = { ...emptyProjectForm, careerId: '7', skillIds: [1, 9] };
+  const form = { ...initial, skillIds: [1, 9, 200] };
+  // 200 was added in this form: it stays even when the skill list has not caught up.
+  expect(withoutGoneLinks(form, initial, { skillIds: [1], careerIds: [2] })).toMatchObject({
+    careerId: '',
+    skillIds: [1, 200],
+  });
+  expect(withoutGoneLinks(form, initial, { skillIds: undefined, careerIds: undefined })).toEqual(
+    form,
+  );
 });

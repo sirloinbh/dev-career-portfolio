@@ -40,3 +40,24 @@ test('a write refreshes the Dashboard and the search results along with the list
   expect(client.getQueryState(['/api/search?q=kakao'])?.isInvalidated).toBe(true);
   expect(client.getQueryState(['/api/settings'])?.isInvalidated).toBe(false);
 });
+
+test('a write also refreshes the lists whose rows it changes, and no others (#533)', async () => {
+  const lists = ['/api/skills', '/api/careers', '/api/projects', '/api/educations'];
+  const staleAfter = async (path: string) => {
+    const client = new QueryClient();
+    await Promise.all(
+      lists.map((key) =>
+        client.fetchQuery({ queryKey: [key], queryFn: () => 1, staleTime: Infinity }),
+      ),
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    await renderHook(() => useRefreshList(path), { wrapper }).result.current();
+    return lists.filter((key) => client.getQueryState([key])?.isInvalidated);
+  };
+  expect(await staleAfter('/api/skills')).toEqual(['/api/skills', '/api/projects']);
+  expect(await staleAfter('/api/careers')).toEqual(['/api/careers', '/api/projects']);
+  expect(await staleAfter('/api/projects')).toEqual(['/api/skills', '/api/projects']);
+  expect(await staleAfter('/api/educations')).toEqual(['/api/educations']);
+});

@@ -121,6 +121,28 @@ export function toProjectInput(form: ProjectForm): ProjectInput {
   };
 }
 
+/**
+ * The form without links to a skill or career that is gone (#533): the form can start from a cached project that still
+ * names it, the picker cannot show it, and the server refuses it. Only skills the project came with are dropped, so one
+ * added in this form is always sent. A list that has not loaded (undefined) drops nothing.
+ */
+export function withoutGoneLinks(
+  form: ProjectForm,
+  initial: Pick<ProjectForm, 'skillIds'>,
+  known: { skillIds: readonly number[] | undefined; careerIds: readonly number[] | undefined },
+): ProjectForm {
+  const { skillIds, careerIds } = known;
+  const careerGone =
+    form.careerId !== '' && careerIds !== undefined && !careerIds.includes(Number(form.careerId));
+  return {
+    ...form,
+    careerId: careerGone ? '' : form.careerId,
+    skillIds: skillIds
+      ? form.skillIds.filter((id) => skillIds.includes(id) || !initial.skillIds.includes(id))
+      : form.skillIds,
+  };
+}
+
 /** The form field a server validation path names (see form-state.tsx). */
 export const projectFieldOf = flatFieldOf(emptyProjectForm);
 

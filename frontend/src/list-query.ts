@@ -48,8 +48,18 @@ function isSummaryKey(queryKey: readonly unknown[]) {
 }
 
 /**
+ * Lists whose rows another list's write changes (#533): deleting a skill or a career changes the projects that used it,
+ * and a project's skills decide the usage figures on the skill list.
+ */
+const linkedLists: Partial<Record<string, readonly string[]>> = {
+  '/api/skills': ['/api/projects'],
+  '/api/careers': ['/api/projects'],
+  '/api/projects': ['/api/skills'],
+};
+
+/**
  * Marks a list stale and refetches it where it is shown, so the next screen does not show the rows from before a write.
- * The Dashboard and the search results are refreshed with it: they count and find rows of every list, so without this a
+ * Linked lists go with it. The Dashboard and the search results are refreshed with it: they count and find rows of every list, so without this a
  * save followed by a visit to the Dashboard within the 30 s fresh time would show the old counts.
  */
 export function useRefreshList(path: string) {
@@ -57,7 +67,9 @@ export function useRefreshList(path: string) {
   return useCallback(
     () =>
       Promise.all([
-        client.invalidateQueries({ queryKey: apiKey(path) }),
+        ...[path, ...(linkedLists[path] ?? [])].map((list) =>
+          client.invalidateQueries({ queryKey: apiKey(list) }),
+        ),
         client.invalidateQueries({ predicate: (query) => isSummaryKey(query.queryKey) }),
       ]),
     [client, path],
