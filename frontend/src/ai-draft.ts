@@ -111,7 +111,7 @@ export function serviceDraftStream(url = '/api/ai-draft'): DraftStream {
         failure = event.message;
         ended = true;
       } else if (event.type === 'done') {
-        failure = unfinishedMessage(event);
+        failure ??= unfinishedMessage(event);
         ended = true;
       }
     };

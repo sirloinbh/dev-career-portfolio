@@ -22,3 +22,5 @@ shared-ai adds `stopped` (`max_tokens` or `refusal`) to its `done` event when Cl
 
 - New tests with fake cut-off answers in `ai-draft.test.ts`, `ai-draft-panel.test.tsx`, `tailor-resume.test.tsx` and `backend/test/tailor.test.ts`. No real AI request was made.
 - Passed locally: Prettier, ESLint on the changed files, both typechecks and the four changed test files, one at a time. The full suite was left to CI because this PC is short of memory.
+- Browser check of the production build in headless Chrome at 390×844 and 1440×900, with a fake API: a cut-off resume shows the message, the "incomplete" text and Retry, and no Save; Retry with a finished answer opens the editor. No horizontal overflow.
+- Review round 1 (self-review): a `done` after a `limit` or `error` event would have cleared the failure; fixed.
