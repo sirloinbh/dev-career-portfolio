@@ -157,6 +157,31 @@ test('a cut-off answer keeps the partial draft and says it is incomplete', async
   );
 });
 
+test('a draft the AI service marks as stopped is incomplete and cannot be saved', async () => {
+  const events = [
+    { type: 'text', delta: '### Why us?\nI like' },
+    { type: 'done', conversationId: 'c', stopped: 'max_tokens' },
+  ];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        String(input) === '/api/ai-draft'
+          ? new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''))
+          : Response.json({ blocks: [] }),
+      ),
+    ),
+  );
+  renderPanel();
+  await userEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('cut off');
+  const draft = screen.getByRole('article', { name: 'AI draft' });
+  expect(draft).toHaveTextContent('The draft below is incomplete');
+  expect(draft).toHaveTextContent('I like');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+});
+
 test('an empty answer is an error, not a finished draft', async () => {
   serve();
   renderPanel(() => Promise.resolve());

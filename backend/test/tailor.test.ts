@@ -44,7 +44,7 @@ function fakePool(options: { postingUrl: string | null; saved?: Row | undefined 
   return { pool, writes };
 }
 
-function aiReturning(text: string, prompts: string[] = []): AiService {
+function aiReturning(text: string, prompts: string[] = [], end: Row = {}): AiService {
   return {
     baseUrl: 'http://shared-ai-api:3111',
     token: 'secret-token',
@@ -58,7 +58,7 @@ function aiReturning(text: string, prompts: string[] = []): AiService {
         { type: 'text', delta: text.slice(0, half) },
         { type: 'tool_call', name: 'x' },
         { type: 'text', delta: text.slice(half) },
-        { type: 'done' },
+        { type: 'done', ...end },
       ]
         .map((event) => `data: ${JSON.stringify(event)}\n\n`)
         .join('');
@@ -158,6 +158,22 @@ test('malformed AI output is refused with a clear message', async () => {
       { aiService: aiReturning(text) },
     );
   }
+});
+
+test('an answer the AI did not finish is an error, also when its text reads as lists', async () => {
+  const { pool } = fakePool({ postingUrl: null });
+  await withApi(
+    pool,
+    async (call) => {
+      const { status, data } = await call('/api/applications/7/tailoring/read', {
+        method: 'POST',
+        body: { text: 'posting' },
+      });
+      assert.equal(status, 502);
+      assert.match(String(data['error']), /did not finish its answer/);
+    },
+    { aiService: aiReturning(answer, [], { stopped: 'max_tokens' }) },
+  );
 });
 
 test('read errors: no AI service, no link and no text, unknown application, unreadable page, blocked address', async () => {

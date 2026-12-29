@@ -63,10 +63,19 @@ export async function askAi(service: AiService | undefined, prompt: string, page
       } catch {
         return;
       }
-      const parsed = z.object({ type: z.string(), delta: z.string().optional() }).safeParse(event);
+      const parsed = z
+        .object({
+          type: z.string(),
+          delta: z.string().optional(),
+          stopped: z.string().optional().catch(undefined),
+        })
+        .safeParse(event);
       if (!parsed.success) return;
       if (parsed.data.type === 'error')
         throw new HttpError(502, 'The AI service reported an error');
+      // `stopped` (max_tokens or refusal) means the AI did not finish: the lists would miss items (#566).
+      if (parsed.data.type === 'done' && parsed.data.stopped)
+        throw new HttpError(502, 'The AI did not finish its answer. Try again.');
       if (parsed.data.type === 'text' && parsed.data.delta) answer += parsed.data.delta;
     };
     try {
