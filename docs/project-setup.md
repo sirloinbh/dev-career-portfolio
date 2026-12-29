@@ -54,27 +54,27 @@ Copy these as they are into the new project's `AGENTS.md`.
 
 ### 3.1 [Applied now] Versions and roles
 
-| Area            | Choice                                              | Version (pinned/range)                                     | Role                                                   |
-| --------------- | --------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
-| Runtime         | Node.js / npm                                       | `24.21.0` / `11.19.0` (pinned exactly)                     | The same in development, CI, and Docker                |
-| Package layout  | npm workspaces                                      | Root + `frontend`, `backend`                               | One root lockfile + lockfiles for the sub-repositories |
-| Frontend        | React, React DOM                                    | `^19.1.0`                                                  | SPA                                                    |
-|                 | Vite                                                | `^6.3.5`                                                   | Dev server and build, `/api` proxy                     |
-|                 | TypeScript                                          | `^5.8.3`                                                   | `strict`                                               |
-|                 | lucide-react                                        | `^0.468.0`                                                 | Icons                                                  |
-| Backend         | Express                                             | `^5.1.0`                                                   | REST API                                               |
-|                 | pg (node-postgres)                                  | `^8.16.0`                                                  | Hand-written SQL, no ORM                               |
-|                 | Zod                                                 | `^3.25.0`                                                  | Server input validation                                |
-|                 | tsx                                                 | `^4.19.0`                                                  | Dev run (`watch`) and test run                         |
-| DB              | PostgreSQL                                          | `17` (`postgres:17-alpine`)                                | A single DB                                            |
-| Web server      | nginx                                               | `1.27-alpine`                                              | Static files + `/api` reverse proxy                    |
-| Code quality    | ESLint / typescript-eslint / react-hooks / Prettier | `10.12.0` / `8.71.2` / `7.1.1` / `3.9.10` (pinned exactly) | Warnings also fail                                     |
-|                 | `@eslint/js`, `eslint-config-prettier`, `globals`   | `10.0.1`, `10.1.8`, `16.5.0`                               |                                                        |
-| Dev convenience | concurrently                                        | `^9.2.0`                                                   | Run the API and web together                           |
-| Tests           | `node:test` + `tsx --test`                          | Built into Node                                            | Unit, DB integration, UI (chapter 6 below)             |
-| Containers      | Docker Compose                                      | —                                                          | 3 services: db, api, web                               |
-| CI              | GitHub Actions                                      | —                                                          | Full check + DB integration + Docker build             |
-| Infrastructure  | Terraform / AWS provider                            | `>= 1.6.0` / `~> 5.0`                                      | ECR and budget alerts (deploy not connected)           |
+| Area            | Choice                                              | Version (pinned/range)                                     | Role                                         |
+| --------------- | --------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------- |
+| Runtime         | Node.js / npm                                       | `24.21.0` / `11.19.0` (pinned exactly)                     | The same in development, CI, and Docker      |
+| Package layout  | npm workspaces                                      | Root + `frontend`, `backend`                               | One root lockfile                            |
+| Frontend        | React, React DOM                                    | `^19.1.0`                                                  | SPA                                          |
+|                 | Vite                                                | `^6.3.5`                                                   | Dev server and build, `/api` proxy           |
+|                 | TypeScript                                          | `^5.8.3`                                                   | `strict`                                     |
+|                 | lucide-react                                        | `^0.468.0`                                                 | Icons                                        |
+| Backend         | Express                                             | `^5.1.0`                                                   | REST API                                     |
+|                 | pg (node-postgres)                                  | `^8.16.0`                                                  | Hand-written SQL, no ORM                     |
+|                 | Zod                                                 | `^3.25.0`                                                  | Server input validation                      |
+|                 | tsx                                                 | `^4.19.0`                                                  | Dev run (`watch`) and test run               |
+| DB              | PostgreSQL                                          | `17` (`postgres:17-alpine`)                                | A single DB                                  |
+| Web server      | nginx                                               | `1.27-alpine`                                              | Static files + `/api` reverse proxy          |
+| Code quality    | ESLint / typescript-eslint / react-hooks / Prettier | `10.12.0` / `8.71.2` / `7.1.1` / `3.9.10` (pinned exactly) | Warnings also fail                           |
+|                 | `@eslint/js`, `eslint-config-prettier`, `globals`   | `10.0.1`, `10.1.8`, `16.5.0`                               |                                              |
+| Dev convenience | concurrently                                        | `^9.2.0`                                                   | Run the API and web together                 |
+| Tests           | `node:test` + `tsx --test`                          | Built into Node                                            | Unit, DB integration, UI (chapter 6 below)   |
+| Containers      | Docker Compose                                      | —                                                          | 3 services: db, api, web                     |
+| CI              | GitHub Actions                                      | —                                                          | Full check + DB integration + Docker build   |
+| Infrastructure  | Terraform / AWS provider                            | `>= 1.6.0` / `~> 5.0`                                      | ECR and budget alerts (deploy not connected) |
 
 ### 3.2 [Recommended, not adopted] Candidates to adopt when needed
 
@@ -91,24 +91,13 @@ Copy these as they are into the new project's `AGENTS.md`.
 
 If you want to use any of these candidates in a new project from the start, adopt them after you get the user's confirmation as rule 1 in chapter 1 says. When you adopt one, keep the run commands, CI, and docs in line in the same PR.
 
-## 4. Repository layout and repository split
+## 4. Repository layout
 
-### 4.1 Umbrella monorepo + sub-repositories for deploy
+### 4.1 One repository
 
-- Develop all source in **one umbrella monorepo, `<owner>/<app>`.** Issues, branches, PRs, and reviews all happen there.
-- Sync the four per-area repositories with `git subtree split` **only for deploy and sharing.** During everyday PR work, do not push directly to the sub-repositories or to `main`.
-
-| Prefix folder     | Sub-repository (private)            | Contents                                      |
-| ----------------- | ----------------------------------- | --------------------------------------------- |
-| `frontend/`       | `<owner>/<app>-frontend`            | React app, Dockerfile, nginx.conf, its own CI |
-| `backend/`        | `<owner>/<app>-backend`             | Express API, Dockerfile, its own CI           |
-| `database/`       | `<owner>/<app>-db`                  | SQL migrations, README                        |
-| `infrastructure/` | `<owner>/shared-aws-infrastructure` | Terraform shared by several apps, its own CI  |
-
-- First creation: `scripts/create-repositories.ps1 -Owner <owner>`. It creates 5 repositories, splits each prefix folder into an `export/<part>` branch, and pushes it to the sub-repository's `main`.
-- Sync: `scripts/push-repositories.ps1`. Run it **only when the user asks for a sync** (it also pushes the umbrella `main`).
-- If you fixed something directly in a sub-repository, first pull it in with `git subtree pull --prefix=<part> <url> main --squash`.
-- So that a sub-repository builds on its own, put each one's own `package-lock.json`, `.github/workflows/ci.yml`, `.gitignore`, and `.dockerignore` in `frontend/` and `backend/`.
+- Develop and deploy all source from **one monorepo, `<owner>/<app>`** (ADR-0022). Issues, branches, PRs, and reviews all happen there, and there are no per-area deploy repositories.
+- `main` changes only through PRs. A merge to `main` is a production deploy once the server's autodeploy is set up: it deploys the newest `main` commit whose CI is green, migrations included.
+- Shared AWS infrastructure lives in its own repository, `<owner>/shared-aws-infrastructure`.
 
 ### 4.2 Directory layout
 
@@ -552,11 +541,7 @@ jobs:
       - run: docker build -t <app>-backend:ci ./backend
 ```
 
-`npm ci` inside a CI runner installs from the lockfile in an isolated GitHub environment, so it is separate from the rule against local installs. The CI for the sub-repositories is as follows.
-
-- `frontend/.github/workflows/ci.yml`: `npm ci` → `npm run build` → `docker build`
-- `backend/.github/workflows/ci.yml`: `npm ci` → `npm run build` → `npm test` (unit tests without a DB; integration tests are skipped) → `docker build`
-- `infrastructure/.github/workflows/ci.yml`: `terraform init -backend=false && terraform validate`
+`npm ci` inside a CI runner installs from the lockfile in an isolated GitHub environment, so it is separate from the rule against local installs.
 
 ## 8. Design system
 
@@ -659,7 +644,7 @@ For requests to change features, fixes, refactoring, settings, docs, or skills, 
 - Do not commit or record .env, tokens, real backups, or Terraform state.
 - Do not overwrite user changes, and stage only the files you need.
 - Install or remove npm packages only after the user reconfirms, with --ignore-scripts first.
-- Syncing the sub-repositories (scripts/push-repositories.ps1) and AWS deploys happen only on a separate request.
+- A green merge to main is a production deploy (autodeploy). Other AWS changes happen only on a separate request.
 
 ## Verification commands
 
@@ -708,7 +693,7 @@ Each step must pass its "Check" before you go to the next.
 8. **Run the containers:** create `.env` and run `docker compose up --build -d`. Check: the page at `http://localhost:<web-port>` and the `/api/health` response are healthy.
 9. **AI instructions:** create the chapter 10 `AGENTS.md`, `CLAUDE.md`, the three skills, and the `.claude/skills` sync script and its test. Check: `npm run check` includes `test:skills` and passes.
 10. **Docs:** create the README (run, verification, repository layout), `docs/development-baseline.md`, `docs/changes/`, `docs/daily/`, and `docs/next-steps/`.
-11. **Create the repositories:** after user approval, create the umbrella repository and the 4 sub-repositories as private with `scripts/create-repositories.ps1 -Owner <owner>`. Check: the CI of each repository passes.
+11. **Create the repository:** after user approval, create `<owner>/<app>` as one private repository and push the first commit. Check: its CI passes.
 12. **Infrastructure draft:** put the chapter 12 Terraform in `infrastructure/` and run `terraform init -backend=false && terraform validate`. Run a real `apply` only when the user asks for a deploy.
 13. **GitHub Flow from the first issue:** from then on, do every change by the chapter 9 procedure.
 
@@ -766,6 +751,6 @@ When you take the settings over as they are, compare against the files below as 
 - Settings: `package.json`, `.npmrc`, `.editorconfig`, `.gitattributes`, `.prettierrc.json`, `.prettierignore`, `eslint.config.mjs`, `frontend/tsconfig.json`, `backend/tsconfig*.json`, `frontend/vite.config.ts`
 - Running: `compose.yaml`, `.env.example`, `frontend/Dockerfile`, `frontend/nginx.conf`, `backend/Dockerfile`
 - CI: `.github/workflows/ci.yml`, `frontend|backend|infrastructure/.github/workflows/ci.yml`
-- Repositories: `scripts/create-repositories.ps1`, `scripts/push-repositories.ps1`, `scripts/backup.ps1`, `scripts/claude-skills.mjs`
+- Scripts: `scripts/backup.ps1`, `scripts/claude-skills.mjs`
 - Infrastructure: `infrastructure/main.tf`, `infrastructure/versions.tf`, `infrastructure/README.md`
 - Docs: `docs/development-baseline.md`, `docs/project-github-auth.md`, `docs/local-agent-workflow.md`, `docs/shared-hosting-costs.md`, `docs/agent-issue-template.md`

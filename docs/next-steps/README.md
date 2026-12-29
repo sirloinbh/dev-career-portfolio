@@ -1,23 +1,17 @@
 # Next steps
 
-Last updated: **2026-12-06 (Asia/Seoul)**. Latest day: [docs/daily/2026-12-06.md](../daily/2026-12-06.md).
+Last updated: **2026-12-29 (Asia/Seoul)**. Latest day: [docs/daily/2026-12-29.md](../daily/2026-12-29.md).
 
 ## Do first (the user)
 
-| Order | Task                         | Next action                                                                                                                                                                                                                                                                             |
-| ----- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Connect the AI service       | Make a shared-ai service token, set `AI_SERVICE_TOKENS=dev-career-portfolio:<token>` on the shared-ai server and deploy shared-ai; set `AI_SERVICE_URL` in this app's server env and put `AI_SERVICE_TOKEN` in SSM (`/sirloinbh/dev-career-portfolio/ai-service-token`) or the same env |
-| 2     | Deploy this app              | Ask for the sub-repository sync (`scripts/push-repositories.ps1`), then deploy. Migrations 020–028 run; 025 drops the empty `projects.technologies` column, 028 adds the nullable `resume_drafts.feedback`                                                                              |
-| 3     | Live checks after the deploy | One AI draft from a real form (upload, draft, save, revise); Cert Manager import twice (no duplicates); Branding links on the resume and share page                                                                                                                                     |
-| 4     | Decide the QR code           | #402: install a QR package for the share link (needs your OK) or drop the QR code                                                                                                                                                                                                       |
-| 5     | Older checks                 | #135 deploy health check, #136 `010_text_limits.sql` on a copy of the production schema, #106 server sign-in, #234 print the Resume page                                                                                                                                                |
+| Order | Task                                           | Next action                                                                                                                                                      |
+| ----- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | #462 Connect the shared AI service             | Follow the steps in the card: the token on the shared-ai server, `AI_SERVICE_URL` and `AI_SERVICE_TOKEN` for this app, a redeploy, then one AI draft on the site |
+| 2     | #447 Import the 2026-12-14 posting spreadsheet | Upload the `.xlsx` once on the Job postings page and check the preview. #523 (deployed 2026-12-29) fixed how the import reads tests, ranges and merged rows      |
 
-## Waiting
+## Agent work
 
-- #361 (strictest tsconfig): waits for project-standards#1335; the tsconfig files are managed.
-- #353 (per-user data): waits for the user decision project-standards#1319 and for project-standards#1350.
-
-- #62 (epic #69): waits for an upstream release of `eslint-plugin-jsx-a11y-x`.
+Open cards, by priority: `gh issue list --state open`. Most are children of the epics #513 (Correct and forgiving screens) and #514 (Operations and documentation accuracy).
 
 ## Later cards (not filed yet)
 
@@ -25,4 +19,4 @@ Last updated: **2026-12-06 (Asia/Seoul)**. Latest day: [docs/daily/2026-12-06.md
 
 ## Execution boundary
 
-Deploys, syncing the sub-repositories, and creating AWS resources happen only on a separate request. A merge to `main` does not deploy.
+A merge to `main` is a production deploy: autodeploy deploys every green `main` commit and runs its migrations (the newest is 041). Creating or changing AWS resources happens only on a separate request.
