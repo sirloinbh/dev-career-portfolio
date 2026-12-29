@@ -348,6 +348,21 @@ test('Regenerate asks for a fresh answer and changes nothing until Accept', asyn
   expect(screen.getByRole('textbox', { name: /^Why us\?/ })).toHaveValue('Fresh answer');
 });
 
+test('Retry after a failed Regenerate asks for the fresh answer again', async () => {
+  serve([saved('Why us?', 'Old answer', false)]);
+  const stream = vi
+    .fn<DraftStream>()
+    .mockRejectedValueOnce(new DraftError('The AI service is busy'))
+    .mockImplementationOnce(reviseWith('Fresh answer'));
+  renderPanel(stream);
+  await userEvent.click(await screen.findByRole('button', { name: 'Regenerate answer: Why us?' }));
+  expect(await screen.findByText('The AI service is busy')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Fresh answer')).toBeInTheDocument();
+  expect(stream).toHaveBeenCalledTimes(2);
+  expect(stream.mock.calls[1]?.[0]).toBe(stream.mock.calls[0]?.[0]);
+});
+
 test('feedback on an AI-written answer is saved with the draft and shown after a reload', async () => {
   const calls = serve([saved('Why us?', 'Answer', true)]);
   const first = renderPanel(goodStream);
