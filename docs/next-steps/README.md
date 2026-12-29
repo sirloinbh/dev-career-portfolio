@@ -4,10 +4,10 @@ Last updated: **2026-12-29 (Asia/Seoul)**. Latest day: [docs/daily/2026-12-29.md
 
 ## Do first (the user)
 
-| Order | Task                                           | Next action                                                                                                                                                       |
-| ----- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | #462 Connect the shared AI service             | Follow the steps in the card: the token on the shared-ai server, `AI_SERVICE_URL` and `AI_SERVICE_TOKEN` for this app, a redeploy, then one AI draft on the site  |
-| 2     | #447 Import the 2026-12-14 posting spreadsheet | Upload the `.xlsx` once on the Job postings page and check the preview. Do it after #523 is deployed: it fixes how the import reads tests, ranges and merged rows |
+| Order | Task                                           | Next action                                                                                                                                                      |
+| ----- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | #462 Connect the shared AI service             | Follow the steps in the card: the token on the shared-ai server, `AI_SERVICE_URL` and `AI_SERVICE_TOKEN` for this app, a redeploy, then one AI draft on the site |
+| 2     | #447 Import the 2026-12-14 posting spreadsheet | Upload the `.xlsx` once on the Job postings page and check the preview. #523 (deployed 2026-12-29) fixed how the import reads tests, ranges and merged rows      |
 
 ## Agent work
 
