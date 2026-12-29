@@ -26,3 +26,21 @@ for (const path of pages) {
     await page.waitForLoadState('networkidle');
   });
 }
+
+// #535: the link is shown only once, so it must be readable right after Create link, also on a phone.
+test('a new share link is in view, focused and readable', async ({ page }) => {
+  const stamp = String(Date.now());
+  const branding = await page.request.post('/api/branding-links', {
+    data: { platform: 'blog', label: `Blog ${stamp}`, url: 'https://blog.example.com' },
+  });
+  expect(branding.ok()).toBe(true);
+  await page.goto('/share');
+  await page.getByLabel(/Name of the link/).fill(`Phone ${stamp}`);
+  await page.getByRole('checkbox', { name: `Blog ${stamp}` }).check();
+  await page.getByRole('button', { name: 'Create link' }).click();
+  const link = page.getByLabel('Share link', { exact: true });
+  await expect(link).toBeFocused();
+  await expect(link).toBeInViewport();
+  expect((await link.boundingBox())?.width).toBeGreaterThan(200);
+  await expect(page.getByRole('status').filter({ hasText: 'Link created.' })).toBeAttached();
+});

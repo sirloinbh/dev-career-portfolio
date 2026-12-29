@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { applicationList } from './application-data';
 import { type BrandingLink, brandingList } from './branding-data';
@@ -75,6 +75,11 @@ export function ShareScreen() {
     brandingLinks: [],
   });
   const [created, setCreated] = useState<string | null>(null);
+  // The result is at the top of a long page, so focus leads there: the browser scrolls to the link and selects it (#535).
+  const createdInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (created !== null) createdInput.current?.focus();
+  }, [created]);
   const [message, setMessage] = useState<{ kind: 'status' | 'error'; text: string } | undefined>();
   const invalidate = [apiKey(shareLinksPath)];
 
@@ -103,7 +108,7 @@ export function ShareScreen() {
           certifications: [],
           brandingLinks: [],
         });
-        setMessage(undefined);
+        setMessage({ kind: 'status', text: 'Link created.' });
       },
       onError: (error) => setMessage({ kind: 'error', text: error.message }),
     },
@@ -157,9 +162,11 @@ export function ShareScreen() {
           <p className="text-body-sm font-medium">
             Your link. It is shown only now, so copy it before you leave this page.
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 sm:flex-nowrap">
             <Input
+              ref={createdInput}
               readOnly
+              className="basis-full sm:basis-auto"
               aria-label="Share link"
               value={created}
               onFocus={(e) => e.target.select()}

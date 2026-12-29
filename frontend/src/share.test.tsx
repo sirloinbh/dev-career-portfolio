@@ -193,6 +193,12 @@ test('creating a link sends the chosen items and shows the link once', async () 
   );
   const shown = await screen.findByLabelText<HTMLInputElement>('Share link');
   expect(shown.value).toBe(`${window.location.origin}/share/${'T'.repeat(43)}`);
+  // The result is far above the button, so the focus and the message lead there (#535).
+  await waitFor(() => expect(document.activeElement).toBe(shown));
+  expect(shown.selectionEnd).toBe(shown.value.length);
+  expect(
+    screen.getAllByRole('status').some((region) => region.textContent === 'Link created.'),
+  ).toBe(true);
 });
 
 test('turning a link off is sent at once', async () => {
