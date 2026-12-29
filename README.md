@@ -50,8 +50,8 @@ Express + Zod  --  pg  -->  PostgreSQL 17
 ## Run
 
 ```powershell
-Copy-Item .env.example .env   # change the password, then run
+Copy-Item .env.example .env   # change the password and set OWNER_USER_ID, then run
 docker compose up --build -d
 ```
 
-Open http://localhost:8108 . Data is stored in the `dev-career-portfolio-data` volume; `docker compose down -v` deletes it. Without `AUTH_INTERNAL_URL` the API runs without the sign-in, for local use only; production refuses to start without it. Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Open http://localhost:8108 . Data is stored in the `dev-career-portfolio-data` volume; `docker compose down -v` deletes it. The containers use the shared sign-in, so `shared-auth` must run and `OWNER_USER_ID` must be your user id there; Compose stops and names the variable when it is missing. For a local run without the sign-in, run `npm run dev` with `AUTH_DISABLED=1`; production refuses to start without the sign-in. Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).

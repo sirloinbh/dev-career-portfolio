@@ -46,3 +46,8 @@ test('every variable the backend reads is in the compose api environment (#521)'
     .map(([name, path]) => `${name} (read in backend/src/${path})`);
   assert.deepEqual(missing, [], 'add these to services.api.environment in compose.yaml');
 });
+
+test('a missing owner id stops compose with its name, and .env.example lists it (#543)', () => {
+  assert.match(read('compose.yaml'), /^ {6}OWNER_USER_ID: \$\{OWNER_USER_ID:\?[^}]+\}$/m);
+  assert.match(read('.env.example'), /^OWNER_USER_ID=$/m);
+});

@@ -39,7 +39,8 @@ services:
       # shared-ai's public key; /internal/tools is served only when it is set (project-standards docs/ai-tools.md).
       AI_TOOLS_PUBLIC_KEY: ${AI_TOOLS_PUBLIC_KEY:-}
       # The shared-auth user id of the owner (#353): while the database role skips row-level security, only this user may use the API.
-      OWNER_USER_ID: ${OWNER_USER_ID:-}
+      # Compose always turns the sign-in on and connects as the database superuser, so the API cannot start without it (#543).
+      OWNER_USER_ID: ${OWNER_USER_ID:?Set it in .env to your shared-auth user id (see .env.example)}
       # shared-ai's service-token routes (AI drafts, posting analysis, Cert Manager import); empty means not connected.
       AI_SERVICE_URL: ${AI_SERVICE_URL:-}
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
