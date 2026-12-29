@@ -2,7 +2,9 @@
 
 Settings can download every record as one JSON file (`GET /api/data/export`) and restore the app from such a file (`POST /api/data/import`). User decision 2026-11-27 (#222): an import **replaces all data in one transaction after a confirmation step**; any error leaves the data unchanged; there is no merging.
 
-Each user's import replaces that user's rows only (#509). A row may point only at a row that the file carries. The owner's rows keep the ids of the file; another user's rows get new ids, so they never collide with anyone else's. The `level` section is read for the owner only.
+Each user's import replaces that user's rows only (#509). A row may point only at a row that the file carries. The owner's rows keep the ids of the file; another user's rows get new ids, so they never collide with anyone else's. The `level` section is written and read for the owner only.
+
+The file never says whose rows it holds: the export leaves the `user_id` column out, and the import ignores a `user_id` in the file and gives every row to the user who imports it (#353).
 
 ## Shape
 
@@ -58,19 +60,20 @@ Each user's import replaces that user's rows only (#509). A row may point only a
 ## What is not in the file
 
 - `audit_log` (history of tool calls) and `schema_migrations` (the migration runner's own table).
+- `share_links`, and `user_settings` (each person's own time zone and currency, #493).
 - The Level menu tables (#343) are not in `tables`: that object requires every table key, so adding them would refuse files made before them. Their data travels in the optional top-level `level` section instead (see below).
 
 ## The `level` section (#345)
 
 An optional top-level key `level` carries the 7 Level tables (`goal_settings`, `goal_metrics`, `level_plans`, `level_results`, `plan_revisions`, `sub_goals`, `goal_links`): `{ "version": 1, "tables": { "<table>": [rows] } }`, written by `exportLevel` in `backend/src/standard/level.ts`. Rows keep their ids. The file `version` stays 1.
 
-- Export always writes the section, in the same snapshot as the other tables.
-- Import is a replace: when the file has the section, the Level rows are deleted and the file's rows are inserted in the same transaction as the other tables (`restoreLevel`, mode `replace`). A file without the section leaves the Level tables unchanged, so older files still load. A section that is not valid (for example `version` 9) is refused with 400 before anything changes.
+- The Level tables are the owner's alone (#353). The owner's export always has the section, in the same snapshot as the other tables; another user's export has none.
+- The owner's import is a replace: when the file has the section, the Level rows are deleted and the file's rows are inserted in the same transaction as the other tables (`restoreLevel`, mode `replace`). A file without the section leaves the Level tables unchanged, so older files still load. Another user's import leaves the Level tables unchanged even when the file has the section. A section that is not valid (for example `version` 9) is refused with 400 before anything changes.
 
 ## Import rules
 
 1. The file is parsed and checked with Zod first: format, version, that every table is a list of rows, and that every row is an object. Then each row's keys are checked against the table's columns (#419): a key the table does not have is refused; a missing column that is nullable or has a default is allowed (the import leaves it out of the INSERT, so it gets `null` or its default), and a missing column that is `NOT NULL` without a default is refused (`Table skills, row 1: missing column name`). Rows of one table must leave out the same columns.
-2. One transaction empties every table (`TRUNCATE ... RESTART IDENTITY`), inserts the rows (the database's own constraints still apply), and moves each id sequence past the highest imported id. Any error, including a row the database refuses, rolls the whole transaction back.
+2. One transaction deletes the importing user's rows from every table in `tables` (`DELETE ... WHERE user_id = <that user>`; other users' rows stay) and inserts the file's rows (the database's own constraints still apply). For the owner, who keeps the file's ids, each id sequence is raised to the highest id when it is behind, and never lowered. Another user's rows take new ids from the sequences, and the links between the rows follow (#509). Any error, including a row the database refuses, rolls the whole transaction back.
 3. In the same transaction, the importing user's active share links are revoked (#518): a link names records by id, and the file may put other records at those ids. The answer is `{ imported, revokedShareLinks }`, and the Settings page says how many links were turned off. Create new links after an import.
 4. The request body limit for this one route is 100 MB (other routes: 256 kB). That is about 14 files of 5 MB. The export has no limit, so Settings checks the size after the download and warns when the file is larger than the import accepts (#541); `scripts/backup.ps1` and `deploy/backup.sh` have no such limit.
 

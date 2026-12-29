@@ -52,6 +52,7 @@ export function registerDashboardRoutes(
         [date, postingWindowDays, now],
       ),
       // Interviews of the day and later, by their day in the service time zone, soonest first (#271).
+      // An application that has ended has no interview to prepare for (#540).
       pool.query(
         `SELECT i.id, a.id AS "applicationId", a.company_name AS "companyName", a.position, i.round,
                 to_char(i.scheduled_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS date,
@@ -59,6 +60,7 @@ export function registerDashboardRoutes(
          FROM interviews i
          JOIN applications a ON a.id = i.application_id
          WHERE (i.scheduled_at AT TIME ZONE 'Asia/Seoul')::date BETWEEN $1::date AND $1::date + $2::int
+           AND a.status NOT IN ('rejected', 'withdrawn')
          ORDER BY i.scheduled_at, i.id`,
         [date, interviewWindowDays],
       ),

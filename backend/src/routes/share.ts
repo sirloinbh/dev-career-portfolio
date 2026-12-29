@@ -10,8 +10,8 @@ import { userPool } from '../user-scope.js';
 import { objectBodyError, requiredText } from './shared.js';
 
 // Share links (#236). A link opens a read-only page with only the items it names. The decision is in
-// docs/decisions/0001-portfolio-sharing-access.md: the whole app is behind the sign-in, and the one public route is
-// GET /api/share/:token. The token is random, only its SHA-256 hash is stored, and a revoked link stops working.
+// docs/decisions/0001-portfolio-sharing-access.md: the whole app is behind the sign-in, and the public
+// routes are GET /api/share/:token here and GET /api/home (0002-public-home-page.md). The token is random, only its SHA-256 hash is stored, and a revoked link stops working.
 
 const shareKinds = [
   'careers',

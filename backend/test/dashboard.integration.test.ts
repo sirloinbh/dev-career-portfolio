@@ -70,6 +70,8 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
       await application('Sent', 'submitted', '2026-11-20');
       await application('Open', 'drafting', null);
       await application('Soon', 'drafting', '2026-11-18');
+      await application('Rejected', 'rejected', null);
+      await application('Withdrawn', 'withdrawn', null);
 
       // Interviews: the window is by day in Asia/Seoul, so midnight just after the start and 23:59 on the last day
       // count, and the minute before the start and the first minute after the end do not (#271).
@@ -90,6 +92,12 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
       await interview(2, '2026-11-16 00:00');
       await interview(3, '2026-11-30 23:59');
       await interview(4, '2026-12-01 00:00');
+      // Inside the window, but the application has ended (#540).
+      await client.query(
+        `INSERT INTO interviews (application_id, round, scheduled_at, format)
+         SELECT id, 5, '2026-11-20 10:00'::timestamp AT TIME ZONE 'Asia/Seoul', 'video'
+         FROM applications WHERE status IN ('rejected', 'withdrawn')`,
+      );
 
       // Expiry: 2026-11-16 + 90 days = 2027-02-14.
       const certification = (name: string, expiry: string | null) =>
@@ -115,7 +123,7 @@ test('the dashboard counts, windows and recent changes (#221)', { skip: !url }, 
       const counts = data['counts'] as Record<string, number>;
       assert.deepEqual(
         [counts['educations'], counts['skills'], counts['certifications'], counts['applications']],
-        [1, 1, 5, 7],
+        [1, 1, 5, 9],
       );
       assert.equal(typeof counts['careers'], 'number');
       assert.equal(typeof counts['projects'], 'number');

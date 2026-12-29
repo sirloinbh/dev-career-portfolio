@@ -1,6 +1,6 @@
 # Decision: how a read-only portfolio page is shared (#235)
 
-Status: chosen by the user on 2026-11-27 (access model and link mechanism).
+Status: chosen by the user on 2026-11-27 (access model and link mechanism). Amended by [0002](0002-public-home-page.md) on 2026-12-16: `GET /api/home` is public too.
 
 ## Current state
 
@@ -28,7 +28,7 @@ The first part is already true on main (#106), so no new login is built. Passwor
 - A `share_links` table holds a SHA-256 hash of a random 256-bit token (the token itself is shown once), the chosen item ids, `created_at` and `revoked_at`.
 - `GET /api/share/:token` is registered in `app.ts` before the `/api` guard. It returns only the chosen items, read-only, and answers 404 for an unknown, malformed or revoked token (the same answer for all three, so a token cannot be probed).
 - Creating, listing and revoking links stay behind the login. So does undoing a revoke, which works for one minute after it (#519).
-- No other public route exists; only `GET` is served on the share path, so the shared page cannot call any edit API.
+- No other public route existed when this was decided; [0002](0002-public-home-page.md) added `GET /api/home`. Only `GET` is served on the share path, so the shared page cannot call any edit API.
 - `share_links` holds credentials, so it is excluded from the JSON export.
 - Links do not expire; they stop working only when revoked (user decision 2026-11-27: option A, no expiry).
 
