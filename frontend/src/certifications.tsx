@@ -150,8 +150,10 @@ function CertificationFields({
 }) {
   const [form, setForm] = useState(initial);
   const expiryDateInput = useRef<HTMLInputElement>(null);
-  const { fieldId, describe, errorFor, clearOnEdit, submit, actions, pending } =
-    useServerForm(certificationFieldOf);
+  const { fieldId, describe, errorFor, clearOnEdit, submit, actions, pending } = useServerForm(
+    certificationFieldOf,
+    { value: form },
+  );
   // Values already used, suggested while typing; a new value is still accepted (#247).
   const known: Partial<Record<string, readonly string[]>> = {
     issuer: useKnownValues(certificationList, pickIssuer),

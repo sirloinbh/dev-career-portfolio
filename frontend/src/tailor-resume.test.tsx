@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
-import type { DraftStream } from './ai-draft';
+import { DraftError, type DraftStream } from './ai-draft';
 import { App } from './app';
 import { preloadPages } from './pages';
 import {
@@ -239,6 +239,21 @@ test('Stop keeps what arrived as an editable draft', async () => {
   );
   expect(screen.getByRole('button', { name: 'Write again' })).toBeTruthy();
   release();
+});
+
+test('a cut-off answer is shown as incomplete with a retry, and cannot be saved', async () => {
+  serve({});
+  renderScreen((_prompt, { onText }) => {
+    onText('# Partial resume');
+    return Promise.reject(new DraftError('The answer was cut off. Try again.'));
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Write tailored resume' }));
+  expect(await screen.findByText('The answer was cut off. Try again.')).toBeTruthy();
+  const partial = screen.getByRole('article', { name: 'AI resume' });
+  expect(partial.textContent).toContain('The resume below is incomplete.');
+  expect(partial.textContent).toContain('Partial resume');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Save as new version' })).toBeNull();
 });
 
 test('a failed answer offers a retry, and the saved versions list newest first with edit and delete', async () => {

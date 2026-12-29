@@ -407,8 +407,10 @@ function ApplicationFields({
 }) {
   const [form, setForm] = useState(initial);
   const deadlineInput = useRef<HTMLInputElement>(null);
-  const { fieldId, describe, errorFor, clearOnEdit, submit, actions, pending } =
-    useServerForm(applicationFieldOf);
+  const { fieldId, describe, errorFor, clearOnEdit, submit, actions, pending } = useServerForm(
+    applicationFieldOf,
+    { value: form },
+  );
   // Values already used, suggested while typing; a new value is still accepted (#247).
   const known: Partial<Record<string, readonly string[]>> = {
     position: useKnownValues(applicationList, pickPosition),

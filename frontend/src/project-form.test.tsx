@@ -423,3 +423,33 @@ test('removing a tag drops the skill, and pressing Enter on typed text adds it w
   expect(await screen.findByRole('button', { name: 'Remove Redis' })).toBeInTheDocument();
   expect(api.calls.some((call) => call.method === 'POST')).toBe(false);
 });
+
+test('removing a saved skill makes Cancel and a reload ask', async () => {
+  fakeApi([past]);
+  open('/projects/1/edit');
+  await screen.findByRole('heading', { level: 1, name: 'Edit project' });
+  await screen.findByRole('button', { name: 'Remove React' });
+  expect(screen.getByRole('link', { name: 'Cancel' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove React' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Discard what you typed?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+  const reload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(reload);
+  expect(reload.defaultPrevented).toBe(true);
+});
+
+test('a date picked in the calendar makes Cancel ask', async () => {
+  fakeApi([]);
+  open('/projects/new');
+  await screen.findByRole('heading', { level: 1, name: 'Add project' });
+  expect(screen.getByRole('link', { name: 'Cancel' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Pick start date from a calendar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+  expect(field('Start date')).not.toHaveValue('');
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(
+    await screen.findByRole('dialog', { name: 'Discard what you typed?' }),
+  ).toBeInTheDocument();
+});

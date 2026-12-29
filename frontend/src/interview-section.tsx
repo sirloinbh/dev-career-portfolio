@@ -1,5 +1,5 @@
 import { CalendarClock } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
@@ -9,6 +9,8 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
 import { SkeletonList } from './components/ui/skeleton';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { deleteItem } from './delete-item';
 import { controlClass } from './form-fields';
 import { typedDate, useServerForm } from './form-state';
@@ -39,18 +41,30 @@ function InterviewFields({
   applicationId,
   initial,
   id,
+  onDirtyChange,
+  onCancel,
   onDone,
 }: {
   applicationId: string;
   initial: InterviewForm;
   /** The interview being edited; none when adding. */
   id?: number;
+  /** Told whether something was typed, and false when the form goes away. Must be stable. */
+  onDirtyChange: (dirty: boolean) => void;
+  onCancel: () => void;
   onDone: () => void;
 }) {
   const refresh = useRefreshList(interviewsPath(applicationId));
   const [form, setForm] = useState(initial);
-  const { fieldId, describe, errorFor, clearOnEdit, submit, pending } =
-    useServerForm(interviewFieldOf);
+  const { fieldId, describe, errorFor, clearOnEdit, submit, pending, dirty } = useServerForm(
+    interviewFieldOf,
+    { value: form },
+  );
+  // The section around the form asks before the input is lost (#529).
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const set = (field: keyof InterviewForm) => (value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
   const setFormat = (value: string) => {
@@ -158,7 +172,7 @@ function InterviewFields({
         <Button type="submit" disabled={pending}>
           {id === undefined ? 'Add interview' : 'Save interview'}
         </Button>
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -248,6 +262,9 @@ export function InterviewSection({ applicationId }: { applicationId: string }) {
   const interviews = useInterviews(applicationId, true);
   // 'new', an interview id being edited, or none.
   const [editing, setEditing] = useState<'new' | number>();
+  const [dirty, setDirty] = useState(false);
+  const { guard, dialogProps } = useUnsavedChanges({ dirty });
+  const close = () => setEditing(undefined);
   const list = interviews.data?.interviews ?? [];
   const today = serviceToday();
   const editedItem =
@@ -275,7 +292,9 @@ export function InterviewSection({ applicationId }: { applicationId: string }) {
         <InterviewFields
           applicationId={applicationId}
           initial={{ ...emptyInterviewForm, round: nextRound(list) }}
-          onDone={() => setEditing(undefined)}
+          onDirtyChange={setDirty}
+          onCancel={() => guard(close)}
+          onDone={close}
         />
       ) : null}
       {editedItem ? (
@@ -284,7 +303,9 @@ export function InterviewSection({ applicationId }: { applicationId: string }) {
           applicationId={applicationId}
           id={editedItem.id}
           initial={toInterviewForm(editedItem)}
-          onDone={() => setEditing(undefined)}
+          onDirtyChange={setDirty}
+          onCancel={() => guard(close)}
+          onDone={close}
         />
       ) : null}
       {interviews.data && list.length === 0 && editing === undefined ? (
@@ -307,12 +328,14 @@ export function InterviewSection({ applicationId }: { applicationId: string }) {
               interview={interview}
               today={today}
               onEdit={() => {
-                setEditing(interview.id);
+                // Its form is already open: opening it again would change nothing.
+                if (editing !== interview.id) guard(() => setEditing(interview.id));
               }}
             />
           ))}
         </ol>
       ) : null}
+      <UnsavedChangesDialog {...dialogProps} />
     </section>
   );
 }

@@ -324,12 +324,13 @@ export function TailorResumeScreen({ stream }: { stream?: DraftStream | undefine
           </Button>
         </div>
       ) : null}
-      {status === 'running' && text.trim() !== '' ? (
+      {(status === 'running' || (status === 'failed' && draft === null)) && text.trim() !== '' ? (
         <article aria-label="AI resume" className="flex flex-col gap-2 rounded-xl border p-4">
           <p className="text-caption text-muted-foreground">
+            {status === 'failed' ? 'The resume below is incomplete. ' : ''}
             Check every statement before you use it. It is not saved yet.
           </p>
-          <StreamingText text={splitVariant(text).body} streaming />
+          <StreamingText text={splitVariant(text).body} streaming={status === 'running'} />
         </article>
       ) : null}
       {draft && status !== 'running' ? (

@@ -269,6 +269,28 @@ test('a change that raises no change event counts through markDirty', () => {
   expect(reloadAsksFirst()).toBe(true);
 });
 
+function ValueStand({ value, save }: { value: unknown; save: () => Promise<unknown> }) {
+  const form = useServerForm(fieldOf, { value });
+  return (
+    <form onSubmit={form.submit(save)}>{form.actions({ submitLabel: 'Save', cancelTo: '/' })}</form>
+  );
+}
+
+test('a value that differs from the first or the saved one counts as changed without a change event', async () => {
+  const save = vi.fn(() => Promise.resolve());
+  const stand = (tags: string[]) => (
+    <MemoryRouter>
+      <ValueStand value={{ tags }} save={save} />
+    </MemoryRouter>
+  );
+  const { rerender } = render(stand(['a']));
+  expect(reloadAsksFirst()).toBe(false);
+  rerender(stand([]));
+  expect(reloadAsksFirst()).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(reloadAsksFirst()).toBe(false));
+});
+
 test('a saved form no longer asks before a reload', async () => {
   const save = vi.fn(() => Promise.resolve());
   renderStand(save);
