@@ -4,10 +4,10 @@ import {
   type ApplicationPaths,
   companySizeLabels,
 } from './application-data';
-import { formatDate, serviceToday } from './lib/format';
+import { closingState, serviceTime } from './deadline';
+import { serviceToday } from './lib/format';
 import { listQuery } from './list-query';
 import { byText, type ListTools } from './list-view';
-import { daysUntil } from './service-date';
 
 // The Postings screen (#441): the applications still in the first stage, `considering`, shown as the shortlist. They
 // are rows of the same `/api/applications` list, so the screen shares its cache entry with the application list.
@@ -43,28 +43,6 @@ export function tabOf(row: Application): Exclude<PostingTabId, 'all'> {
 
 export const inTab = (row: Application, tab: PostingTabId) => tab === 'all' || tabOf(row) === tab;
 
-/** "Dec 20, 2026 · 18:30", "Dec 20, 2026", "Rolling", "Check posting" or "No deadline". */
-export function postingDeadlineText(row: Application) {
-  const kind = row.deadlineKind ?? 'date';
-  if (kind === 'rolling') return 'Rolling';
-  if (kind === 'check_posting') return 'Check posting';
-  if (row.deadline === null) return 'No deadline';
-  const day = formatDate(row.deadline);
-  return row.deadlineTime ? `${day} · ${row.deadlineTime}` : day;
-}
-
-/** Days from the highlight window's start: a posting is marked from today to the day after tomorrow (#443). */
-const closingWindowDays = 2;
-
-/** The time of day now in Asia/Seoul as HH:MM, the clock the deadline times are read on. */
-const timeFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Seoul',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const serviceTime = (now = new Date()) => timeFormat.format(now);
-
 // A sort compares rows many times; the day and time are read once a second, not once per comparison.
 let clockAt = 0;
 let clock = { today: '', time: '' };
@@ -75,40 +53,6 @@ function currentClock() {
     clock = { today: serviceToday(new Date(now)), time: serviceTime(new Date(now)) };
   }
   return clock;
-}
-
-type Deadline = Pick<Application, 'deadline' | 'deadlineTime'> & {
-  deadlineKind?: string | undefined;
-};
-
-/**
- * Days until the posting closes, counted on the day it closes: a deadline at 00:00 closes at the end of the day
- * before, so a 12/31 00:00 deadline is 0 days away on 12/30. Null when there is no dated deadline.
- */
-export function closingDays(row: Deadline, today: string) {
-  if ((row.deadlineKind ?? 'date') !== 'date' || row.deadline === null) return null;
-  return daysUntil(row.deadline, today) - (row.deadlineTime === '00:00' ? 1 : 0);
-}
-
-/**
- * `closed` once the exact deadline has passed, `soon` while it closes from today to the day after tomorrow, `open`
- * further out, `none` without a dated deadline. A day without a time stays open for the whole day (#443).
- */
-export function closingState(
-  row: Deadline,
-  today = serviceToday(),
-  time = serviceTime(),
-): 'closed' | 'soon' | 'open' | 'none' {
-  const days = closingDays(row, today);
-  if (days === null) return 'none';
-  const reached =
-    days === 0 &&
-    row.deadlineTime !== null &&
-    row.deadlineTime !== undefined &&
-    row.deadlineTime !== '00:00' &&
-    row.deadlineTime <= time;
-  if (days < 0 || reached) return 'closed';
-  return days <= closingWindowDays ? 'soon' : 'open';
 }
 
 /** Dated deadlines first, soonest first, then rolling, then check posting, then no deadline, then closed ones. */

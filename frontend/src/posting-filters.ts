@@ -6,7 +6,7 @@ import {
   testStatuses,
   watchKinds,
 } from './application-data';
-import { closingState } from './posting-data';
+import { closingState } from './deadline';
 
 // The filters of the Postings screen (#444): the narrowing rules of the spreadsheet's notes sheet. They live in the URL
 // query, so a filtered view can be reopened, and apply to the `considering` applications already loaded.

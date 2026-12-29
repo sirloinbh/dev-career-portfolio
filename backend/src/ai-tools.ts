@@ -3,6 +3,7 @@
 import type { PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
+import { serviceTime } from './deadline.js';
 import {
   applicationFields,
   findApplicationByPosting,
@@ -56,9 +57,11 @@ export const tools = [
     access: 'read',
     action: 'read',
     entity: 'summary',
-    run: async ({ date }, { db }: { db: Db }) => ({
-      result: await todaySummary(db, date ?? serviceDate()),
-    }),
+    run: async ({ date }, { db }: { db: Db }) => {
+      const today = serviceDate();
+      const day = date ?? today;
+      return { result: await todaySummary(db, day, day === today ? serviceTime() : null) };
+    },
   }),
   defineTool({
     name: 'list_skills',
