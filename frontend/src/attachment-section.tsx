@@ -18,6 +18,7 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
+import { deleteItem } from './delete-item';
 import { DeleteIcon, DownloadIcon, UploadIcon } from './lib/icons';
 import { noticeOf } from './lib/notice-of';
 import { errorText } from './lib/use-notice';
@@ -117,7 +118,11 @@ export function AttachmentSection({
   };
 
   const remove = async (attachment: Attachment) => {
-    await attachmentApi.remove(attachment.id);
+    await deleteItem({
+      remove: () => attachmentApi.remove(attachment.id),
+      noun: 'file',
+      name: attachment.filename,
+    });
     await refresh();
   };
 

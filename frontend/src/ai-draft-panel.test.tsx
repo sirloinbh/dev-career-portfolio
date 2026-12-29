@@ -4,7 +4,9 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { DraftError, type DraftStream } from './ai-draft';
 import { AiDraftPanel } from './ai-draft-panel';
+import { toast } from './components/ui/sonner';
 import type { SavedResumeDraftBlock } from './resume-draft-data';
+import { failDeletes } from './test/delete-failure';
 import { TestQueryProvider } from './test/query';
 
 // The form text and the answers here are made up for the test.
@@ -431,4 +433,24 @@ test('Undo asks first when the accepted revision was edited by hand', async () =
   await userEvent.click(screen.getByRole('button', { name: 'Undo the last revision' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(whyUs()).toHaveValue('Old answer'));
+});
+
+test('a failed delete says why and keeps the question open; a 404 counts as deleted', async () => {
+  const toastError = vi.spyOn(toast, 'error');
+  const toastSuccess = vi.spyOn(toast, 'success');
+  serve([saved('Why us?', 'Old answer')]);
+  renderPanel(goodStream);
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete saved draft' }));
+  failDeletes(500, 'Server error');
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith('Could not delete the draft. Server error'),
+  );
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  failDeletes(404, 'Not found');
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(toastSuccess).toHaveBeenCalledWith("Deleted 'Saved AI draft'");
+  expect(toastError).toHaveBeenCalledTimes(1);
 });

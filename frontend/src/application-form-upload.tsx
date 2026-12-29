@@ -22,6 +22,7 @@ import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Textarea } from './components/ui/textarea';
+import { deleteItem } from './delete-item';
 import { DeleteIcon, DownloadIcon, UploadIcon } from './lib/icons';
 import { noticeOf } from './lib/notice-of';
 import { errorText } from './lib/use-notice';
@@ -199,7 +200,11 @@ export function ApplicationFormUpload({ draftStream }: { draftStream?: DraftStre
   };
 
   const remove = async (form: ApplicationFormFile) => {
-    await applicationFormApi.remove(form.id);
+    await deleteItem({
+      remove: () => applicationFormApi.remove(form.id),
+      noun: 'form',
+      name: form.filename,
+    });
     await refresh();
   };
 

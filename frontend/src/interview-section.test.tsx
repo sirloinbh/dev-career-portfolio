@@ -4,8 +4,10 @@ import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import type { Application } from './application-data';
+import { toast } from './components/ui/sonner';
 import type { Interview } from './interview-data';
 import { preloadPages } from './pages';
+import { failDeletes } from './test/delete-failure';
 
 // The pages are lazy chunks (#357); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -187,4 +189,24 @@ test('an interview is edited and deleted after a confirmation', async () => {
   await user.click(await screen.findByRole('button', { name: 'Delete' }));
   expect(await within(section).findByText('No interviews yet')).toBeInTheDocument();
   expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
+});
+
+test('a failed delete says why and keeps the question open; a 404 counts as deleted', async () => {
+  const toastError = vi.spyOn(toast, 'error');
+  const toastSuccess = vi.spyOn(toast, 'success');
+  serve([first]);
+  await openPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete round 1' }));
+  failDeletes(500, 'Server error');
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith('Could not delete the interview. Server error'),
+  );
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  failDeletes(404, 'Not found');
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(toastSuccess).toHaveBeenCalledWith("Deleted 'Round 1'");
+  expect(toastError).toHaveBeenCalledTimes(1);
 });

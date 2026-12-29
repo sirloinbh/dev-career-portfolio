@@ -9,6 +9,7 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
 import { SkeletonList } from './components/ui/skeleton';
+import { deleteItem } from './delete-item';
 import { controlClass } from './form-fields';
 import { typedDate, useServerForm } from './form-state';
 import {
@@ -220,7 +221,11 @@ function InterviewItem({
           title="Delete this interview?"
           description={`Round ${String(interview.round)} on ${formatDate(interview.date)} will be deleted. This cannot be undone.`}
           onConfirm={async () => {
-            await interviewApi.remove(applicationId, interview.id);
+            await deleteItem({
+              remove: () => interviewApi.remove(applicationId, interview.id),
+              noun: 'interview',
+              name: `Round ${String(interview.round)}`,
+            });
             await refresh();
           }}
           trigger={
