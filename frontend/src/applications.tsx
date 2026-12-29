@@ -20,6 +20,7 @@ import {
   deadlineKindLabels,
   deadlineKinds,
   deadlineText,
+  type DeleteSummary,
   dropStatus,
   emptyApplicationForm,
   emptyPostingForm,
@@ -52,7 +53,6 @@ import {
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { toast } from './components/ui/sonner';
-import { coverLetterApi } from './cover-letter-data';
 import { controlClass } from './form-fields';
 import { typedDate, useServerForm } from './form-state';
 import { EditItemPage, NewItemPage } from './item-form-page';
@@ -248,13 +248,29 @@ function useMoveApplication() {
   };
 }
 
-/** What the delete dialog says about the questions, once it knows how many there are. */
-function deleteText(name: string, questions: number | undefined) {
-  if (questions === 0) return `'${name}' will be deleted. It has no cover letter questions.`;
-  if (questions === undefined) return `'${name}' and its cover letter questions will be deleted.`;
-  return `'${name}' and its ${String(questions)} cover letter ${
-    questions === 1 ? 'question' : 'questions'
-  } will be deleted.`;
+const counted = (count: number, one: string, many: string) =>
+  count === 0 ? [] : [`${String(count)} ${count === 1 ? one : many}`];
+
+/** Names everything that goes with the application; without the counts it names every kind there can be. */
+function deleteText(name: string, summary: DeleteSummary | undefined) {
+  const parts = summary
+    ? [
+        ...counted(summary.questions, 'cover letter question', 'cover letter questions'),
+        ...counted(summary.interviews, 'interview with its notes', 'interviews with their notes'),
+        ...(summary.requirements ? ['saved requirements'] : []),
+        ...counted(summary.resumeVersions, 'tailored resume version', 'tailored resume versions'),
+        ...counted(summary.highlightedProjects, 'project highlight', 'project highlights'),
+        'status history',
+      ]
+    : [
+        'cover letter questions',
+        'interviews with their notes',
+        'saved requirements',
+        'tailored resume versions',
+        'project highlights',
+        'status history',
+      ];
+  return `'${name}' will be deleted with its ${new Intl.ListFormat('en-US').format(parts)}.`;
 }
 
 export function DeleteApplication({
@@ -264,19 +280,19 @@ export function DeleteApplication({
   application: Application;
   onDelete: (application: Application) => Promise<void>;
 }) {
-  // #51: the questions go with the application (#37 ON DELETE CASCADE), so the dialog counts them when
-  // it opens. Until the count arrives, or if it cannot be read, it says so without a number.
-  const [questions, setQuestions] = useState<number>();
+  // Everything below the application goes with it (ON DELETE CASCADE), so the dialog counts it when it opens
+  // (#51, #532). Until the counts arrive, or if they cannot be read, it names every kind without a number.
+  const [summary, setSummary] = useState<DeleteSummary>();
   // Only the latest opening's answer counts: a slow one from an earlier opening is ignored.
   const request = useRef(0);
   const count = (open: boolean) => {
     const current = ++request.current;
     // Closing keeps the text, so the number does not vanish while the dialog fades out.
     if (!open) return;
-    setQuestions(undefined);
-    coverLetterApi.list(String(application.id)).then(
-      ({ questions: list }) => {
-        if (current === request.current) setQuestions(list.length);
+    setSummary(undefined);
+    applicationApi.deleteSummary(application.id).then(
+      ({ summary: counts }) => {
+        if (current === request.current) setSummary(counts);
       },
       () => undefined,
     );
@@ -286,7 +302,12 @@ export function DeleteApplication({
       title="Delete this application?"
       description={
         <span className="break-keep">
-          {deleteText(application.companyName, questions)} This cannot be undone.
+          {deleteText(application.companyName, summary)} This cannot be undone.
+          {application.status === 'rejected' || application.status === 'withdrawn' ? null : (
+            <span className="mt-2 block">
+              To keep the record, move it to Rejected or Withdrawn instead.
+            </span>
+          )}
         </span>
       }
       onOpenChange={count}

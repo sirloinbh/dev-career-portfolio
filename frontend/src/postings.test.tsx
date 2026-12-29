@@ -110,8 +110,16 @@ function serve(initial: Application[], wide: boolean) {
         );
         return Promise.resolve(new Response(null, { status: 204 }));
       }
-      if (request.method === 'GET' && /\/cover-letter-questions|\/questions/.test(request.path)) {
-        return json({ questions: [] });
+      if (request.method === 'GET' && request.path.endsWith('/delete-summary')) {
+        return json({
+          summary: {
+            questions: 0,
+            interviews: 0,
+            requirements: false,
+            resumeVersions: 0,
+            highlightedProjects: 0,
+          },
+        });
       }
       return unexpectedRequest(request);
     }),

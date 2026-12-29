@@ -391,7 +391,19 @@ export const applicationList = listQuery(
   (body: { application: Application }) => body.application,
 );
 
+/** What is deleted with an application (#532); its status history always is. */
+export type DeleteSummary = {
+  questions: number;
+  interviews: number;
+  /** Whether posting requirements were saved. */
+  requirements: boolean;
+  resumeVersions: number;
+  highlightedProjects: number;
+};
+
 export const applicationApi = {
+  deleteSummary: (id: number) =>
+    requestJson<{ summary: DeleteSummary }>(`${base}/${String(id)}/delete-summary`),
   create: (input: ApplicationInput) =>
     requestJson<{ application: Application }>(base, { method: 'POST', body: input }),
   update: (id: number, input: ApplicationInput) =>
