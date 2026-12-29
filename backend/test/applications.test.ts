@@ -178,9 +178,11 @@ test('a failed save rolls back and writes no history row', async () => {
 
 test('the status history needs a valid application id', async () => {
   await withApi(refusingPool(), async (call) => {
-    const { status, data } = await call('/api/applications/abc/status-history');
-    assert.equal(status, 400);
-    assert.equal(data['error'], 'Invalid application ID');
+    for (const path of ['status-history', 'delete-summary']) {
+      const { status, data } = await call(`/api/applications/abc/${path}`);
+      assert.equal(status, 400);
+      assert.equal(data['error'], 'Invalid application ID');
+    }
   });
 });
 

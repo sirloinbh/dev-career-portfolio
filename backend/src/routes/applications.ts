@@ -375,6 +375,26 @@ export function registerApplicationRoutes(app: Express, pool: Pool, today: () =>
     res.json({ history: rows });
   });
 
+  // What goes with the application when it is deleted: every table with ON DELETE CASCADE on it (#532). Uploaded forms
+  // and company themes only lose their link, so they are not counted. The status history always goes.
+  app.get('/api/applications/:id/delete-summary', async (req, res) => {
+    const id = parseId(req.params.id, 'application');
+    const { rows } = await pool.query(
+      `SELECT
+         (SELECT count(*)::int FROM cover_letter_questions WHERE application_id = a.id) AS questions,
+         (SELECT count(*)::int FROM interviews WHERE application_id = a.id) AS interviews,
+         EXISTS (SELECT 1 FROM application_tailoring WHERE application_id = a.id) AS requirements,
+         (SELECT count(*)::int FROM application_resume_variants WHERE application_id = a.id)
+           AS "resumeVersions",
+         (SELECT count(*)::int FROM application_projects WHERE application_id = a.id)
+           AS "highlightedProjects"
+       FROM applications a WHERE a.id = $1`,
+      [id],
+    );
+    if (!rows[0]) throw notFoundError();
+    res.json({ summary: rows[0] });
+  });
+
   app.delete('/api/applications/:id', async (req, res) => {
     const id = parseId(req.params.id, 'application');
     const { rowCount } = await pool.query('DELETE FROM applications WHERE id = $1', [id]);

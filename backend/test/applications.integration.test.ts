@@ -521,3 +521,74 @@ test(
     );
   },
 );
+
+test(
+  'the delete summary counts every kind of data that goes with an application (#532)',
+  { skip: !url },
+  async (t) => {
+    await lockApplications(t);
+    const pool = new Pool({ connectionString: url });
+    t.after(() => pool.end());
+    await pool.query('DELETE FROM applications');
+
+    // A table added later with ON DELETE CASCADE must be counted (or named) too.
+    const cascades = await pool.query<{ name: string }>(
+      `SELECT conrelid::regclass::text AS name FROM pg_constraint
+       WHERE contype = 'f' AND confrelid = 'applications'::regclass AND confdeltype = 'c'
+       ORDER BY 1`,
+    );
+    assert.deepEqual(
+      cascades.rows.map((row) => row.name),
+      [
+        'application_projects',
+        'application_resume_variants',
+        'application_status_history',
+        'application_tailoring',
+        'cover_letter_questions',
+        'interviews',
+      ],
+    );
+
+    await withApi(pool, async (call) => {
+      const add = async (companyName: string) => {
+        const { data } = await call('/api/applications', {
+          method: 'POST',
+          body: { companyName, status: 'drafting' },
+        });
+        return (data['application'] as Application).id;
+      };
+      const summary = async (id: number) =>
+        (await call(`/api/applications/${String(id)}/delete-summary`)).data['summary'];
+      const full = await add('가득회사');
+      const bare = await add('빈회사');
+      await pool.query(
+        `INSERT INTO interviews (application_id, round, scheduled_at, format)
+         VALUES ($1, 1, now(), 'video'), ($1, 2, now(), 'video')`,
+        [full],
+      );
+      await pool.query(
+        `INSERT INTO application_tailoring (application_id, source, posting_text) VALUES ($1, 'pasted', 't')`,
+        [full],
+      );
+      await pool.query(
+        `INSERT INTO application_resume_variants (application_id, body) VALUES ($1, 'a'), ($1, 'b'), ($1, 'c')`,
+        [full],
+      );
+      assert.deepEqual(await summary(full), {
+        questions: 0,
+        interviews: 2,
+        requirements: true,
+        resumeVersions: 3,
+        highlightedProjects: 0,
+      });
+      assert.deepEqual(await summary(bare), {
+        questions: 0,
+        interviews: 0,
+        requirements: false,
+        resumeVersions: 0,
+        highlightedProjects: 0,
+      });
+      assert.equal((await call('/api/applications/999999999/delete-summary')).status, 404);
+    });
+  },
+);

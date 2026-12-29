@@ -6,6 +6,7 @@ import { App } from './app';
 import {
   type Application,
   applicationFieldOf,
+  type DeleteSummary,
   emptyApplicationForm,
   toApplicationForm,
   toApplicationInput,
@@ -51,8 +52,14 @@ function fakeApi(rows: Application[]) {
   let refuse: ErrorBody | undefined;
   let deleteFails: { status: number; error: string } | undefined;
   let nextId = 100;
-  let questionCount = 0;
-  let questionsFail = false;
+  let summary: DeleteSummary = {
+    questions: 0,
+    interviews: 0,
+    requirements: false,
+    resumeVersions: 0,
+    highlightedProjects: 0,
+  };
+  let summaryFails = false;
   const json = (body: unknown, status = 200) =>
     Promise.resolve(new Response(JSON.stringify(body), { status }));
   vi.stubGlobal(
@@ -67,7 +74,7 @@ function fakeApi(rows: Application[]) {
         (id !== null &&
           url === `/api/applications/${id}` &&
           (method === 'GET' || method === 'PUT' || method === 'DELETE')) ||
-        (method === 'GET' && /^\/api\/applications\/\d+\/questions$/.test(url));
+        (method === 'GET' && /^\/api\/applications\/\d+\/delete-summary$/.test(url));
       if (!known) return unexpectedRequest(request);
       calls.push({ method, url, body });
       if (refuse && (method === 'POST' || method === 'PUT')) {
@@ -76,12 +83,10 @@ function fakeApi(rows: Application[]) {
         return json(refused, 400);
       }
       const index = store.findIndex((row) => row.id === id);
-      // The delete dialog counts the application's questions (#51).
-      if (url.endsWith('/questions')) {
-        if (questionsFail) return json({ error: 'Cannot connect to the database' }, 503);
-        return json({
-          questions: Array.from({ length: questionCount }, (_, n) => ({ id: n + 1 })),
-        });
+      // The delete dialog counts what goes with the application (#51, #532).
+      if (url.endsWith('/delete-summary')) {
+        if (summaryFails) return json({ error: 'Cannot connect to the database' }, 503);
+        return json({ summary });
       }
       // GET one record (#356), as the server answers it.
       if (method === 'GET' && id !== null) {
@@ -119,11 +124,11 @@ function fakeApi(rows: Application[]) {
     failDeletes: (status: number, error: string) => {
       deleteFails = { status, error };
     },
-    setQuestionCount: (count: number) => {
-      questionCount = count;
+    setSummary: (counts: Partial<DeleteSummary>) => {
+      summary = { ...summary, ...counts };
     },
-    failQuestions: () => {
-      questionsFail = true;
+    failSummary: () => {
+      summaryFails = true;
     },
   };
 }
@@ -279,43 +284,55 @@ test('clearing the deadline and the link stores no deadline and no link', async 
   expect(within(item).queryByRole('link', { name: /Job posting/ })).not.toBeInTheDocument();
 });
 
-test('the delete dialog counts the cover letter questions that go with the application', async () => {
+test('the delete dialog names everything that goes with the application, and how to keep the record', async () => {
   const api = fakeApi([cloud]);
-  api.setQuestionCount(3);
+  api.setSummary({
+    questions: 3,
+    interviews: 2,
+    requirements: true,
+    resumeVersions: 1,
+    highlightedProjects: 2,
+  });
   open('/applications');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 구름데이터' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this application?' });
-  // The questions written for it go too (#37), so the dialog counts them when it opens (#51).
-  expect(
-    await within(dialog).findByText(
-      "'구름데이터' and its 3 cover letter questions will be deleted. This cannot be undone.",
+  await waitFor(() =>
+    expect(dialog).toHaveTextContent(
+      "'구름데이터' will be deleted with its 3 cover letter questions, 2 interviews with their notes, saved requirements, 1 tailored resume version, 2 project highlights, and status history. This cannot be undone.",
     ),
-  ).toBeInTheDocument();
-  expect(api.calls.some((call) => call.url === '/api/applications/1/questions')).toBe(true);
+  );
+  expect(dialog).toHaveTextContent('To keep the record, move it to Rejected or Withdrawn instead.');
+  expect(api.calls.some((call) => call.url === '/api/applications/1/delete-summary')).toBe(true);
 });
 
-test('the delete dialog says when there are no questions, and falls back when it cannot count', async () => {
-  const api = fakeApi([cloud, { ...cloud, id: 2, companyName: '바다물류' }]);
+test('the delete dialog never implies an application is empty, and names every kind when it cannot count', async () => {
+  const api = fakeApi([
+    cloud,
+    { ...cloud, id: 2, companyName: '바다물류', status: 'rejected' as const },
+  ]);
+  api.setSummary({ interviews: 1 });
   open('/applications');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 구름데이터' }));
   const dialog = await screen.findByRole('dialog', { name: 'Delete this application?' });
-  expect(
-    await within(dialog).findByText(
-      "'구름데이터' will be deleted. It has no cover letter questions. This cannot be undone.",
+  await waitFor(() =>
+    expect(dialog).toHaveTextContent(
+      "'구름데이터' will be deleted with its 1 interview with its notes and status history.",
     ),
-  ).toBeInTheDocument();
+  );
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-  api.failQuestions();
+  api.failSummary();
   fireEvent.click(screen.getByRole('button', { name: 'Delete 바다물류' }));
   const second = await screen.findByRole('dialog', { name: 'Delete this application?' });
   await waitFor(() =>
-    expect(api.calls.filter((call) => call.url.endsWith('/questions'))).toHaveLength(2),
+    expect(api.calls.filter((call) => call.url.endsWith('/delete-summary'))).toHaveLength(2),
   );
   expect(second).toHaveTextContent(
-    "'바다물류' and its cover letter questions will be deleted. This cannot be undone.",
+    "'바다물류' will be deleted with its cover letter questions, interviews with their notes, saved requirements, tailored resume versions, project highlights, and status history. This cannot be undone.",
   );
+  // Already rejected: the record is where the advice would put it.
+  expect(second).not.toHaveTextContent('To keep the record');
 });
 
 test('cancelling the delete dialog keeps the application', async () => {
