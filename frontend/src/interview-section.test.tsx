@@ -188,3 +188,31 @@ test('an interview is edited and deleted after a confirmation', async () => {
   expect(await within(section).findByText('No interviews yet')).toBeInTheDocument();
   expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
 });
+
+test('typed notes survive a mistaken Edit or Cancel, and Discard lets them go', async () => {
+  serve([first, { ...first, id: 2, round: 2, date: '2026-11-04' }]);
+  const user = userEvent.setup();
+  const section = await openPage();
+  await user.click(await within(section).findByRole('button', { name: 'Edit round 1' }));
+  const notes = () => within(section).getByLabelText('Retrospective');
+  await user.type(notes(), ' 메모');
+
+  // The form of the same round is already open, so there is nothing to ask.
+  await user.click(within(section).getByRole('button', { name: 'Edit round 1' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  for (const name of ['Edit round 2', 'Cancel']) {
+    await user.click(within(section).getByRole('button', { name }));
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(notes()).toHaveValue('답변이 길었다 메모');
+  }
+
+  await user.click(within(section).getByRole('button', { name: 'Edit round 2' }));
+  await user.click(await screen.findByRole('button', { name: 'Discard' }));
+  expect(notes()).toHaveValue('답변이 길었다');
+  expect(within(section).getByLabelText('Round')).toHaveValue('2');
+
+  // Nothing typed: Cancel closes the form at once.
+  await user.click(within(section).getByRole('button', { name: 'Cancel' }));
+  expect(within(section).queryByRole('form')).not.toBeInTheDocument();
+});

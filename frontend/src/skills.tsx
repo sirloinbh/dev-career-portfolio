@@ -257,6 +257,7 @@ function SkillFields({
     skillFieldOf,
     {
       conflictField: 'name',
+      value: form,
     },
   );
   const set = (field: keyof SkillForm) => (value: string) =>

@@ -145,7 +145,7 @@ function EducationFields({
 }) {
   const [form, setForm] = useState(initial);
   const { fieldId, describe, errorFor, clearError, clearOnEdit, submit, actions, pending } =
-    useServerForm(educationFieldOf);
+    useServerForm(educationFieldOf, { value: form });
   const set = (field: keyof EducationForm) => (value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
 
