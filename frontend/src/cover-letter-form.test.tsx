@@ -350,6 +350,8 @@ test('a failed save keeps everything typed on screen and says why', async () => 
   await openForm();
   type(fieldIn(1, 'Answer'), '고친 답변');
   fireEvent.click(screen.getByRole('button', { name: 'Add question' }));
+  // The new question takes focus in the next frame; saving before that would leave focus there (#583).
+  await waitFor(() => expect(fieldIn(3, 'Question')).toHaveFocus());
   type(fieldIn(3, 'Question'), '새 문항');
   api.refuseNext(503, 'Cannot connect to the database');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
