@@ -176,6 +176,38 @@ test('an answer the AI did not finish is an error, also when its text reads as l
   );
 });
 
+test('a used-up AI limit shows its message, and a stream without an end is reported as cut off', async () => {
+  const streaming = (events: Row[]): AiService => ({
+    baseUrl: 'http://shared-ai-api:3111',
+    token: 'secret-token',
+    fetch: () =>
+      Promise.resolve(
+        new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')),
+      ),
+  });
+  const cases: [Row[], number, string][] = [
+    [[{ type: 'limit', message: 'Monthly limit reached' }], 429, 'Monthly limit reached'],
+    // The text reads as lists, but the stream closed before `done`.
+    [[{ type: 'text', delta: answer }], 502, 'The AI answer was cut off. Try again.'],
+    [[], 502, 'The AI answer was cut off. Try again.'],
+  ];
+  for (const [events, expected, message] of cases) {
+    const { pool } = fakePool({ postingUrl: null });
+    await withApi(
+      pool,
+      async (call) => {
+        const { status, data } = await call('/api/applications/7/tailoring/read', {
+          method: 'POST',
+          body: { text: 'posting' },
+        });
+        assert.equal(status, expected);
+        assert.equal(data['error'], message);
+      },
+      { aiService: streaming(events) },
+    );
+  }
+});
+
 test('read errors: no AI service, no link and no text, unknown application, unreadable page, blocked address', async () => {
   const { pool } = fakePool({ postingUrl: null });
   await withApi(pool, async (call) => {

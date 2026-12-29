@@ -9,6 +9,7 @@ import { actingUser } from './user-scope.js';
 
 const TIMEOUT_MS = 120_000;
 const MAX_ANSWER_CHARS = 200_000;
+const cutOff = 'The AI answer was cut off. Try again.';
 
 /** The text of one chat answer: every `text` event of the event stream joined in order. */
 export async function askAi(service: AiService | undefined, prompt: string, page: string) {
@@ -55,6 +56,7 @@ export async function askAi(service: AiService | undefined, prompt: string, page
     const reader = upstream.body.getReader();
     let buffer = '';
     let answer = '';
+    let done = false;
     const take = (line: string) => {
       if (!line.startsWith('data:')) return;
       let event: unknown;
@@ -68,20 +70,27 @@ export async function askAi(service: AiService | undefined, prompt: string, page
           type: z.string(),
           delta: z.string().optional(),
           stopped: z.string().optional().catch(undefined),
+          message: z.string().optional().catch(undefined),
         })
         .safeParse(event);
       if (!parsed.success) return;
+      // The usage limit is used up: trying again at once cannot help, so its own message is shown (#520).
+      if (parsed.data.type === 'limit')
+        throw new HttpError(429, parsed.data.message ?? 'The AI usage limit is reached');
       if (parsed.data.type === 'error')
         throw new HttpError(502, 'The AI service reported an error');
       // `stopped` (max_tokens or refusal) means the AI did not finish: the lists would miss items (#566).
-      if (parsed.data.type === 'done' && parsed.data.stopped)
-        throw new HttpError(502, 'The AI did not finish its answer. Try again.');
+      if (parsed.data.type === 'done') {
+        if (parsed.data.stopped)
+          throw new HttpError(502, 'The AI did not finish its answer. Try again.');
+        done = true;
+      }
       if (parsed.data.type === 'text' && parsed.data.delta) answer += parsed.data.delta;
     };
     try {
       for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
+        const { done: closed, value } = await reader.read();
+        if (closed) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
@@ -91,8 +100,10 @@ export async function askAi(service: AiService | undefined, prompt: string, page
       take(buffer);
     } catch (error) {
       if (error instanceof HttpError) throw error;
-      throw new HttpError(502, 'The AI answer was cut off. Try again.');
+      throw new HttpError(502, cutOff);
     }
+    // A stream that closes without `done` was cut off (a restart, a proxy timeout): the text may be incomplete.
+    if (!done) throw new HttpError(502, cutOff);
     return answer;
   } finally {
     clearTimeout(timer);
