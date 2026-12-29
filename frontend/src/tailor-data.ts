@@ -34,6 +34,12 @@ export const cleanLists = (lists: TailorLists): TailorLists => ({
   duties: lists.duties.map((item) => item.trim()).filter(Boolean),
 });
 
+/** True when both hold the same items in the same order. */
+export const sameLists = (a: TailorLists, b: TailorLists) =>
+  tailorSections.every(
+    ({ key }) => a[key].length === b[key].length && a[key].every((item, i) => item === b[key][i]),
+  );
+
 /** Moves an item one place up (-1) or down (1); at an end the list stays as it is. */
 export function moveItem(items: string[], index: number, step: -1 | 1): string[] {
   const target = index + step;
