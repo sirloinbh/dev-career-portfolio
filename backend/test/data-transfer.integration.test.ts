@@ -418,7 +418,7 @@ test(
 );
 
 test(
-  'an export with 100 attachments round-trips to identical tables (#359)',
+  'an export with 100 attachments and 7 files of 5 MB round-trips to identical tables (#359, #541)',
   { skip: !url },
   async (t) => {
     const pool = await createSchema();
@@ -436,9 +436,18 @@ test(
         [`file-${String(index)}.pdf`, bytes.length, bytes],
       );
     }
+    // Files at the size limit, more than one import statement carries.
+    for (let index = 0; index < 7; index += 1) {
+      const bytes = Buffer.alloc(5 * 1024 * 1024, index + 100);
+      await pool.query(
+        `INSERT INTO attachments (certification_id, filename, content_type, size_bytes, data)
+         VALUES ((SELECT id FROM certifications LIMIT 1), $1, 'application/pdf', $2, $3)`,
+        [`large-${String(index)}.pdf`, bytes.length, bytes],
+      );
+    }
     await withApi(pool, async (call) => {
       const before = await exportAll(call);
-      assert.equal(before.tables['attachments']?.length, 102);
+      assert.equal(before.tables['attachments']?.length, 109);
       await pool.query(
         `TRUNCATE ${dataTables.map((table) => table.name).join(', ')} RESTART IDENTITY`,
       );

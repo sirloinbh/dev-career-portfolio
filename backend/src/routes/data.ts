@@ -148,11 +148,11 @@ export function withoutRetiredColumns(
   );
 }
 
-// Rows per FETCH. A table with files holds up to 5 MB (6.7 MB as base64) per row, so it reads few rows at a time:
+// Rows per FETCH and per INSERT. A table with files holds up to 5 MB (6.7 MB as base64) per row, so it reads few rows at a time:
 // the peak is about one batch (5 x 6.7 MB = 34 MB for files, 200 small rows for the rest).
 const exportBatchSize = 200;
-const exportBinaryBatchSize = 5;
 const importBatchSize = 500;
+const binaryBatchSize = 5;
 
 /** Writes one chunk and waits for the socket to drain, so a slow client never makes the server buffer the file. */
 async function write(res: Response, chunk: string) {
@@ -201,7 +201,7 @@ async function streamExport(pool: Pool, res: Response) {
       let firstRow = true;
       for (;;) {
         const { rows: batch } = await client.query<{ record: unknown }>(
-          `FETCH ${String(binary ? exportBinaryBatchSize : exportBatchSize)} FROM export_cursor`,
+          `FETCH ${String(binary ? binaryBatchSize : exportBatchSize)} FROM export_cursor`,
         );
         if (batch.length === 0) break;
         await write(
@@ -344,8 +344,10 @@ async function replaceAll(
       const all = tables[table.name] ?? [];
       imported[table.name] = all.length;
       // Batches keep each statement's JSON text small instead of serialising a whole table at once (#359).
-      for (let start = 0; start < all.length; start += importBatchSize) {
-        const records = fromBase64(table.name, all.slice(start, start + importBatchSize), start);
+      // File rows go a few at a time: one statement with every file would run into the statement timeout (#541).
+      const batchSize = binaryColumns[table.name] ? binaryBatchSize : importBatchSize;
+      for (let start = 0; start < all.length; start += batchSize) {
+        const records = fromBase64(table.name, all.slice(start, start + batchSize), start);
         // jsonb_populate_recordset turns each JSON value into the column's own type, and the
         // table's constraints decide whether the row is accepted.
         // A table whose rows lack a nullable or defaulted column names the columns the file has, so the others
@@ -402,6 +404,7 @@ export function registerDataTransferRoutes(app: Express, pool: Pool) {
 
   // A whole export is bigger than the 256 kB every other route accepts, so this route has its own
   // limit. app.ts leaves this path out of the shared parser, and the sign-in check runs before this.
+  // Settings warns when an export is larger than this limit (`importLimitBytes` in frontend/src/settings-data.ts).
   app.post(importPath, express.json({ limit: '100mb' }), async (req, res) => {
     const file = importFile.parse(req.body);
     const tables = withoutRetiredColumns(file.tables);

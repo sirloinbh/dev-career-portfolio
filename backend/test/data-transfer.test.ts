@@ -233,3 +233,46 @@ test('an old-shape file leaves its missing optional columns out of the INSERT an
     assert.match(String(mixed.data['error']), /row 2: has different columns from row 1/);
   });
 });
+
+test('the import sends file rows a few at a time and other rows in large batches (#541)', async () => {
+  const columnRows = dataTables.flatMap((table) => [
+    { table: table.name, column: 'id', optional: false },
+    { table: table.name, column: 'data', optional: true },
+  ]);
+  const batches = new Map<string, number[]>();
+  const client = {
+    release: () => undefined,
+    query: async (sql: string, params: unknown[] = []) => {
+      const table = /^\s*INSERT INTO (\w+)/.exec(sql)?.[1];
+      if (table) {
+        const count = (JSON.parse(String(params[0])) as unknown[]).length;
+        batches.set(table, [...(batches.get(table) ?? []), count]);
+      }
+      return { rows: [], rowCount: 0 };
+    },
+  };
+  const pool = {
+    query: async () => ({ rows: columnRows }),
+    connect: async () => client,
+  } as unknown as Pool;
+  const rows = (count: number, extra: object = {}) =>
+    Array.from({ length: count }, (_, index) => ({ id: index + 1, ...extra }));
+  await withApi(pool, async (call) => {
+    const { status, data } = await call('/api/data/import', {
+      method: 'POST',
+      body: {
+        ...valid(),
+        tables: {
+          ...emptyTables(),
+          skills: rows(12),
+          attachments: rows(12, { data: 'AAAA' }),
+          application_forms: rows(6, { data: 'AAAA' }),
+        },
+      },
+    });
+    assert.equal(status, 200, JSON.stringify(data));
+  });
+  assert.deepEqual(batches.get('skills'), [12]);
+  assert.deepEqual(batches.get('attachments'), [5, 5, 2]);
+  assert.deepEqual(batches.get('application_forms'), [5, 1]);
+});

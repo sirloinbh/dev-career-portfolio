@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, useRef, useState } from 'react';
 
+import { formatSize } from './attachment-data';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
@@ -13,9 +14,11 @@ import { serviceToday } from './lib/format';
 import { DownloadIcon, UploadIcon } from './lib/icons';
 import { useNotice } from './lib/use-notice';
 import {
-  downloadJson,
+  downloadFile,
   exportFileName,
   type ExportSummary,
+  fetchExport,
+  importLimitBytes,
   recordsText,
   summarizeExport,
 } from './settings-data';
@@ -34,11 +37,17 @@ export function SettingsScreen({ health }: { health: Health }) {
     exportNotice.clear();
     setExporting(true);
     try {
-      const file = await requestJson<unknown>('/api/data/export');
+      const file = await fetchExport();
       const name = exportFileName(serviceToday());
-      downloadJson(JSON.stringify(file, null, 2), name);
-      const total = summarizeExport(file)?.total ?? 0;
-      exportNotice.status(`Saved ${recordsText(total)} to ${name}`);
+      downloadFile(file, name);
+      const saved = `Saved ${name} (${formatSize(file.size)})`;
+      if (file.size > importLimitBytes) {
+        exportNotice.error(
+          `${saved}, but Import accepts at most ${formatSize(importLimitBytes)}, so the app cannot restore this file. Keep a database backup as well.`,
+        );
+      } else {
+        exportNotice.status(saved);
+      }
     } catch (error) {
       exportNotice.error(error, 'Could not export the data');
     } finally {

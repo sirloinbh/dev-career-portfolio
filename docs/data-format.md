@@ -72,13 +72,14 @@ An optional top-level key `level` carries the 7 Level tables (`goal_settings`, `
 1. The file is parsed and checked with Zod first: format, version, that every table is a list of rows, and that every row is an object. Then each row's keys are checked against the table's columns (#419): a key the table does not have is refused; a missing column that is nullable or has a default is allowed (the import leaves it out of the INSERT, so it gets `null` or its default), and a missing column that is `NOT NULL` without a default is refused (`Table skills, row 1: missing column name`). Rows of one table must leave out the same columns.
 2. One transaction empties every table (`TRUNCATE ... RESTART IDENTITY`), inserts the rows (the database's own constraints still apply), and moves each id sequence past the highest imported id. Any error, including a row the database refuses, rolls the whole transaction back.
 3. In the same transaction, the importing user's active share links are revoked (#518): a link names records by id, and the file may put other records at those ids. The answer is `{ imported, revokedShareLinks }`, and the Settings page says how many links were turned off. Create new links after an import.
-4. The request body limit for this one route is 100 MB (other routes: 256 kB).
+4. The request body limit for this one route is 100 MB (other routes: 256 kB). That is about 14 files of 5 MB. The export has no limit, so Settings checks the size after the download and warns when the file is larger than the import accepts (#541); `scripts/backup.ps1` and `deploy/backup.sh` have no such limit.
 
 ## Streaming (#359)
 
 - Export is written while it is read. One `REPEATABLE READ` snapshot opens a SQL cursor per table, fetches 200 rows at a time (5 for `attachments` and `application_forms`, whose rows hold up to 6.7 MB of base64) and writes each batch to the response, waiting for the socket to drain. The server holds about one batch, not the file. The bytes are the same JSON document, `version` stays 1, and the key order is `format`, `version`, `exportedAt`, `tables`, `level`.
 - If the read fails after the first bytes are sent, the connection is cut so the download fails instead of looking like a whole file.
-- Import still receives one JSON body (up to 100 MB; no new parser package), but inserts 500 rows per statement inside the one transaction, so no statement carries a whole table.
+- Import still receives one JSON body (up to 100 MB; no new parser package), but inserts 500 rows per statement (5 for `attachments` and `application_forms`, #541) inside the one transaction, so no statement carries a whole table.
+- Settings saves the export exactly as the server sent it, waits up to 15 minutes for it, and saves nothing when the download was cut off (#541).
 - Base64 without line breaks (#359): PostgreSQL's `encode(..., 'base64')` wraps lines every 76 characters, which made any file over about 57 bytes fail to re-import (found by the 100-attachment round trip). The export now strips the line breaks, and the import ignores `\r` and `\n` in a base64 column so files exported earlier still restore.
 - Not exported: share links (`share_links`), the audit log and the migration table. The Settings page says so. An import revokes the importing user's links (see Import rules).
 
