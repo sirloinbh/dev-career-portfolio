@@ -215,7 +215,7 @@ function ProjectFields({
   // An empty end date is a project still running, shown as Ongoing; the switch locks the end date while it is on.
   const [ongoing, setOngoing] = useState(initial.endDate === '');
   const { fieldId, describe, errorFor, clearError, clearOnEdit, submit, actions, pending } =
-    useServerForm(projectFieldOf);
+    useServerForm(projectFieldOf, { value: form });
   // Values already used, suggested while typing; a new value is still accepted (#247).
   const known: Partial<Record<string, readonly string[]>> = {
     organization: useKnownValues(projectList, pickOrganization),

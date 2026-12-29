@@ -38,17 +38,22 @@ export const flatFieldOf =
  * Form state for one item form. `fieldOf` maps the path of a 400 body's `fields` entry to the form field it is
  * about. `submit(save)` runs the save, and on failure shows each message under its field and focuses the first
  * one in the page; a message that names no field goes in the notice below the form. A 409 has no paths:
- * `conflictField` (a taken skill name) is the field its message belongs under.
+ * `conflictField` (a taken skill name) is the field its message belongs under. `value` is the form's state (plain
+ * JSON): the form also counts as changed when it differs from the first one, which catches changes that raise no
+ * change event, such as a removed tag or a day picked in the calendar (#529).
  */
 export function useServerForm<F extends string>(
   fieldOf: (path: string) => F | undefined,
-  options: { conflictField?: F | undefined } = {},
+  options: { conflictField?: F | undefined; value?: unknown } = {},
 ) {
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   // True once the person has changed something; the browser asks before a reload or a closed tab loses it, and
   // Cancel asks first (#197). Following an in-app link is not blocked: BrowserRouter has no blocker.
-  const [dirty, setDirty] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const current = JSON.stringify(options.value);
+  const [saved, setSaved] = useState(current);
+  const dirty = touched || current !== saved;
   const [errors, setErrors] = useState<Partial<Record<F, string>>>({});
   const notice = useNotice();
   const submitButton = useRef<HTMLButtonElement>(null);
@@ -87,7 +92,7 @@ export function useServerForm<F extends string>(
    * fieldset) counts as one field when the group has the field's id.
    */
   const clearOnEdit = (event: FormEvent<HTMLFormElement>) => {
-    setDirty(true);
+    setTouched(true);
     const target = event.target as Node;
     for (const field of Object.keys(errors) as F[]) {
       const element = document.getElementById(fieldId(field));
@@ -102,7 +107,10 @@ export function useServerForm<F extends string>(
     setErrors({});
     notice.clear();
     save().then(
-      () => setDirty(false),
+      () => {
+        setTouched(false);
+        setSaved(current);
+      },
       (error: unknown) => {
         setPending(false);
         const message = errorText(error, 'Could not save');
@@ -191,10 +199,11 @@ export function useServerForm<F extends string>(
   };
 
   /** For changes that raise no change event, such as adding, moving or removing a cover letter question. */
-  const markDirty = () => setDirty(true);
+  const markDirty = () => setTouched(true);
 
   return {
     pending,
+    dirty,
     fieldId,
     describe,
     errorFor,
