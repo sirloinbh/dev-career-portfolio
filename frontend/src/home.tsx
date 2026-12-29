@@ -13,6 +13,8 @@ import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { Textarea } from './components/ui/textarea';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { type Home, type HomeInput, homeKey, homeLimits, homePath, isEmptyHome } from './home-data';
 import { EditIcon, HomeIcon } from './lib/icons';
 import { useApiMutation, useApiQuery } from './lib/query';
@@ -136,11 +138,17 @@ const fieldLabels: Record<keyof Form, string> = {
 
 function HomeForm({ home, homePath: back }: { home: Home; homePath: string }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState<Form>({
+  // The texts as they were when the form opened; a later refetch changes neither them nor what was typed.
+  const [initial] = useState<Form>({
     headline: home.headline ?? '',
     introduction: home.introduction ?? '',
     resume: home.resume ?? '',
   });
+  const [form, setForm] = useState(initial);
+  const dirty = (Object.keys(fieldLabels) as (keyof Form)[]).some(
+    (name) => form[name] !== initial[name],
+  );
+  const { guard, dialogProps } = useUnsavedChanges({ dirty });
   const save = useApiMutation<Home, HomeInput>(
     (input) => ({ path: homePath, method: 'PUT', body: input }),
     { invalidate: [homeKey], onSuccess: () => void navigate(back) },
@@ -218,9 +226,19 @@ function HomeForm({ home, homePath: back }: { home: Home; homePath: string }) {
           {save.isPending ? 'Saving…' : 'Save'}
         </Button>
         <Button asChild variant="outline">
-          <Link to={back}>Cancel</Link>
+          <Link
+            to={back}
+            onClick={(event) => {
+              if (!dirty) return;
+              event.preventDefault();
+              guard(() => void navigate(back));
+            }}
+          >
+            Cancel
+          </Link>
         </Button>
       </div>
+      <UnsavedChangesDialog {...dialogProps} />
     </form>
   );
 }
@@ -233,7 +251,8 @@ export function EditHome({ homePath: back }: { homePath: string }) {
       <PageHeader title="Edit Home" backTo={{ to: back, label: 'Home' }} />
       {query.isPending ? (
         <SkeletonList />
-      ) : query.isError ? (
+      ) : query.data === undefined ? (
+        // Only without data: a failed background refetch keeps the form and what was typed in it (#528).
         <LoadFailed
           message={`Could not load the Home page: ${query.error.message}`}
           onRetry={() => void query.refetch()}

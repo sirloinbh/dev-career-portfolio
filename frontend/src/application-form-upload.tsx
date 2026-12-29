@@ -45,6 +45,12 @@ function FormCard({
   const linkId = useId();
   const { rows: applications } = useListQuery(applicationList);
   const [text, setText] = useState(form.extractedText);
+  // The card stays mounted when the form changes (#527), so new stored text goes into a box nobody has edited.
+  const [stored, setStored] = useState(form.extractedText);
+  if (stored !== form.extractedText) {
+    setStored(form.extractedText);
+    if (text === stored) setText(form.extractedText);
+  }
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
   const changed = text !== form.extractedText;
@@ -54,7 +60,9 @@ function FormCard({
     setProblem('');
     setSaving(true);
     try {
-      await applicationFormApi.saveText(form.id, text);
+      const { applicationForm } = await applicationFormApi.saveText(form.id, text);
+      // The server may tidy the text, for example trim it; the box shows what is stored.
+      setText(applicationForm.extractedText);
       await onSaved();
       toast.success('Saved the form text');
     } catch (error) {
@@ -142,6 +150,7 @@ function FormCard({
           value={text}
           limit={maxFormTextChars}
           rows={8}
+          readOnly={saving}
           onChange={(event) => setText(event.target.value)}
         />
         <Notice notice={noticeOf(problem)} />
@@ -239,7 +248,8 @@ export function ApplicationFormUpload({ draftStream }: { draftStream?: DraftStre
         <ul aria-label="Application forms" className="flex flex-col gap-3">
           {list.map((form) => (
             <FormCard
-              key={`${String(form.id)}-${form.updatedAt}`}
+              // By id only: a key that changes on save would throw away an unsaved AI draft or a running stream (#527).
+              key={form.id}
               form={form}
               onSaved={refresh}
               onDelete={remove}
