@@ -198,12 +198,19 @@ const cssNames: Record<ColourKey, string> = {
 /**
  * The scoped CSS variables of a theme in one mode, for the `style` of one wrapper element. Only the tokens of the
  * decision record are set; status colours, touch target and motion keep the shared values.
+ * Each colour is set twice: the utilities read `--foreground`, but the base styles (headings, borders, focus rings) read
+ * `--color-foreground`, which is already computed at the root in the app's own mode (#536).
  */
 export function themeStyle(tokens: ThemeTokens, mode: Mode): CSSProperties {
   const scale = densityScale[tokens.density];
   const font = tokens.font.name === null ? '' : `"${tokens.font.name}", `;
   const variables: Record<string, string> = {
-    ...Object.fromEntries(colourKeys.map((key) => [cssNames[key], tokens[mode][key]])),
+    ...Object.fromEntries(
+      colourKeys.flatMap((key) => [
+        [cssNames[key], tokens[mode][key]],
+        [cssNames[key].replace('--', '--color-'), tokens[mode][key]],
+      ]),
+    ),
     '--radius': `${String(tokens.radius)}px`,
     '--font-family-sans': `${font}${genericStack[tokens.font.generic]}`,
     '--page-x': `${String(scale)}rem`,

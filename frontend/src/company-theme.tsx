@@ -59,8 +59,8 @@ function ThemePreview({ tokens, mode }: { tokens: ThemeTokens; mode: Mode }) {
       style={themeStyle(tokens, mode)}
       className="flex flex-col gap-4 rounded-xl border bg-background p-4 font-sans text-foreground"
     >
-      {/* Plain elements on purpose: the shared Button and heading styles read the app's own mode, not this wrapper's. */}
-      <h2 className="text-xl font-bold text-[var(--foreground)]">Your name</h2>
+      {/* Plain elements on purpose: the shared Button's dark: styles read the app's own mode, not this wrapper's. */}
+      <h2 className="text-xl font-bold">Your name</h2>
       <p className="text-body-sm text-muted-foreground">
         One line about what you do, then a short introduction.
       </p>

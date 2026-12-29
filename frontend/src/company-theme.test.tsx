@@ -156,6 +156,12 @@ test('a theme becomes scoped CSS variables and one font stylesheet', () => {
   >;
   expect(style['--background']).toBe('#101010');
   expect(style['--primary']).toBe('#0a66ff');
+  // The base styles read the --color-* names (#536).
+  const dark = tokens.dark;
+  expect(style['--color-foreground']).toBe(dark.foreground);
+  expect(style['--color-muted-foreground']).toBe(dark.mutedForeground);
+  expect(style['--color-border']).toBe(dark.border);
+  expect(style['--color-ring']).toBe(dark.ring);
   expect(style['--radius']).toBe('12px');
   expect(style['--font-family-sans']).toMatch(/^"Inter", /);
   expect(style['--section-gap']).toBe('1.875rem');
