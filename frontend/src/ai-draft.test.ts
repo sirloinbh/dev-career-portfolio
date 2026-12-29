@@ -95,6 +95,15 @@ test('a stream that ends without done is reported as cut off', async () => {
   );
 });
 
+test('an answer the AI did not finish is an error, although the stream ended with done', async () => {
+  const text = { type: 'text', delta: 'half' };
+  const done = (stopped: string) => ({ type: 'done', conversationId: 'c', stopped });
+  await expect(run([text, done('max_tokens')]).done).rejects.toThrow(
+    new DraftError('The answer was cut off. Try again.'),
+  );
+  await expect(run([text, done('refusal')]).done).rejects.toThrow('The AI declined to finish');
+});
+
 test('the stream posts the prompt to the backend, never to shared-ai', async () => {
   const { done } = run([{ type: 'done', conversationId: 'c' }]);
   await done;

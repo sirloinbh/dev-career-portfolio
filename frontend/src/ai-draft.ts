@@ -18,6 +18,18 @@ export type DraftStream = (
   },
 ) => Promise<void>;
 
+/**
+ * Why shared-ai says the AI did not finish (shared-ai#108): `stopped` on the `done` event, for example `max_tokens` or
+ * `refusal`. Undefined for a finished answer. The shared ChatEvent type does not have the field yet.
+ */
+function unfinishedMessage(event: ChatEvent): string | undefined {
+  const { stopped } = event as { stopped?: unknown };
+  if (typeof stopped !== 'string' || stopped === '') return undefined;
+  return stopped === 'refusal'
+    ? 'The AI declined to finish this answer. Try again.'
+    : 'The answer was cut off. Try again.';
+}
+
 const questionMark = '### ';
 
 /** The instruction for one form: read the stored data first, then answer each question under its own heading. */
@@ -98,7 +110,10 @@ export function serviceDraftStream(url = '/api/ai-draft'): DraftStream {
       else if (event.type === 'limit' || event.type === 'error') {
         failure = event.message;
         ended = true;
-      } else if (event.type === 'done') ended = true;
+      } else if (event.type === 'done') {
+        failure = unfinishedMessage(event);
+        ended = true;
+      }
     };
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
