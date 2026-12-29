@@ -70,20 +70,68 @@ test('the Settings page offers export and import', async () => {
   expect(screen.getByRole('heading', { level: 2, name: 'Import from a file' })).toBeInTheDocument();
 });
 
-test('Export downloads the JSON file and says how much it saved', async () => {
+test('Export saves the file exactly as the server sent it and says how large it is', async () => {
   const calls = serve();
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
   const create = vi.fn(() => 'blob:export');
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
   fireEvent.click(await screen.findByRole('button', { name: 'Export data' }));
   expect(
-    await screen.findByText(/Saved 2 records to dev-career-portfolio-\d{4}-\d{2}-\d{2}\.json/),
+    await screen.findByText(/^Saved dev-career-portfolio-\d{4}-\d{2}-\d{2}\.json \(\d+ B\)$/),
   ).toBeInTheDocument();
   expect(calls.some((call) => call.path === '/api/data/export')).toBe(true);
   expect(click).toHaveBeenCalledOnce();
   const blob = (create.mock.calls[0] as unknown as [Blob])[0];
-  expect(JSON.parse(await blob.text())).toEqual(exportFile);
+  expect(await blob.text()).toBe(JSON.stringify(exportFile));
   click.mockRestore();
+});
+
+/** Presses Export with this answer for the export request; tells how often a file was offered to save. */
+async function exportWith(answer: Response | Error) {
+  serve();
+  const api = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/data/export') return api(input, init);
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    }),
+  );
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: () => 'blob:export', revokeObjectURL: vi.fn() }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Export data' }));
+  const alert = await findLive('alert');
+  const saves = click.mock.calls.length;
+  click.mockRestore();
+  return { text: alert.textContent, saves };
+}
+
+test('an export larger than the import accepts is saved with a warning (#541)', async () => {
+  const response = new Response(JSON.stringify(exportFile));
+  const large = new Blob([JSON.stringify(exportFile)]);
+  Object.defineProperty(large, 'size', { value: 120 * 1024 * 1024 });
+  Object.defineProperty(large, 'slice', { value: () => new Blob(['}}']) });
+  response.blob = () => Promise.resolve(large);
+  const { text, saves } = await exportWith(response);
+  expect(text).toMatch(/120(\.0)? MB.*Import accepts at most 100(\.0)? MB.*cannot restore/);
+  expect(saves).toBe(1);
+});
+
+test('an export that was cut off or failed saves nothing and says so (#541)', async () => {
+  const cut = await exportWith(
+    new Response('{"format":"dev-career-portfolio-export","tables":{"sk'),
+  );
+  expect(cut.text).toContain('The export was cut off');
+  expect(cut.saves).toBe(0);
+});
+
+test('an export the server cannot answer saves nothing (#541)', async () => {
+  const lost = await exportWith(new TypeError('Failed to fetch'));
+  expect(lost.text).toContain('the server cannot be reached');
+  expect(lost.saves).toBe(0);
 });
 
 test('Import asks for confirmation, then replaces the data', async () => {
