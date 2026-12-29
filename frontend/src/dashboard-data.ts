@@ -4,8 +4,8 @@ import {
   applicationStatuses,
   applicationStatusLabels,
 } from './application-data';
+import { closingDays, closingState, serviceTime } from './deadline';
 import { formatDate } from './lib/format';
-import { daysUntil } from './service-date';
 import { skillCategories, skillCategoryLabels, type SkillWithUsage } from './skill-data';
 import type { DonutSlice, DonutTone } from './ui-local/donut-chart';
 
@@ -30,6 +30,8 @@ export type Dashboard = {
     companyName: string;
     position: string | null;
     deadline: string;
+    /** HH:MM in the service time zone, or null for a day without a time. */
+    deadlineTime: string | null;
   }[];
   /** Postings that close from today to the day after tomorrow, soonest first (#443). */
   closingPostings: {
@@ -69,6 +71,15 @@ function countdownText(days: number) {
   return `D-${String(days)}`;
 }
 
+/** "Nov 20, 2026 · D-4 · 18:00" for a deadline, counted to the day it closes (#522). */
+export function deadlineWithCountdown(
+  row: { deadline: string; deadlineTime: string | null },
+  today: string,
+) {
+  const text = dateWithCountdown(row.deadline, closingDays(row, today) ?? 0);
+  return row.deadlineTime ? `${text} · ${row.deadlineTime}` : text;
+}
+
 /** "November 20, 2026 · D-4". */
 export function dateWithCountdown(date: string, days: number) {
   return `${formatDate(date)} · ${countdownText(days)}`;
@@ -89,12 +100,17 @@ export function activeApplications(rows: readonly Application[]) {
   );
 }
 
-/** Drafts whose deadline falls from today to `days` days ahead (overdue ones are not counted). */
-export function deadlinesWithin(rows: readonly Application[], today: string, days: number) {
+/** Drafts whose deadline closes from now to `days` days ahead (overdue ones are not counted). */
+export function deadlinesWithin(
+  rows: readonly Application[],
+  today: string,
+  days: number,
+  time = serviceTime(),
+) {
   return rows.filter((row) => {
-    if (row.status !== 'drafting' || row.deadline === null) return false;
-    const left = daysUntil(row.deadline, today);
-    return left >= 0 && left <= days;
+    if (row.status !== 'drafting') return false;
+    const left = closingDays(row, today);
+    return left !== null && left <= days && closingState(row, today, time) !== 'closed';
   });
 }
 

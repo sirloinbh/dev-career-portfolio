@@ -160,34 +160,112 @@ export function parseDeadline(value: Cell): Deadline {
   };
 }
 
-/** "3~10년" is 3 to 10, "3년 이상" is at least 3, "5년 이하" is at most 5. No number means no range. */
-export function parseYears(value: Cell): { minYears: number | null; maxYears: number | null } {
-  const raw = text(value);
+// A number of a range cell, with where it stands in the text (`end` is after its unit).
+type Amount = { value: number; start: number; end: number };
+type Range = { min: number | null; max: number | null };
+
+const rangeSign = '[~\\-–—∼～〜]';
+const between = new RegExp(`^원? ?(?:이상|부터)? ?${rangeSign} ?(?:최대)? ?$`);
+const atLeastThen = /^원? ?(?:이상|부터),? ?(?:최대)? ?$/;
+
+/** What the amounts of one cell say; undefined when they do not form one range in the right order. */
+function toRange(raw: string, amounts: Amount[]): Range | undefined {
+  const [first, second] = amounts;
+  if (!first || amounts.length > 2) return undefined;
+  if (second) {
+    const gap = raw.slice(first.end, second.start);
+    const upTo = /^원? ?(?:이하|미만|까지)/.test(raw.slice(second.end));
+    if (!between.test(gap) && !(upTo && atLeastThen.test(gap))) return undefined;
+    return first.value <= second.value ? { min: first.value, max: second.value } : undefined;
+  }
+  const { value } = first;
+  const opensBefore = /[~∼～〜] ?$/.test(raw.slice(0, first.start));
+  if (opensBefore || /이하|미만|까지|최대|↓/.test(raw)) return { min: null, max: value };
+  const opensAfter = /^원? ?[~∼～〜]/.test(raw.slice(first.end));
+  if (opensAfter || /이상|부터|최소|↑|\+/.test(raw)) return { min: value, max: null };
+  return { min: value, max: value };
+}
+
+const oneSpaced = (value: Cell) => text(value)?.replace(/\s+/g, ' ') ?? null;
+const notUsed = (label: string, raw: string) =>
+  `${label} "${raw}" has a number that was not understood; the range was left empty`;
+
+const maxYears = 60;
+
+/**
+ * "3~10년" and "3년 ~ 10년" are 3 to 10, "3년 이상" is at least 3, "5년 이하" is at most 5. No number means no range; a
+ * number that does not fit a range of years leaves it empty with a warning.
+ */
+export function parseYears(value: Cell): {
+  minYears: number | null;
+  maxYears: number | null;
+  warning?: string;
+} {
+  const raw = oneSpaced(value);
   const empty = { minYears: null, maxYears: null };
-  if (raw === null) return empty;
-  const range = /(\d+)\s*[~\-–]\s*(\d+)/.exec(raw);
-  if (range) return { minYears: Number(range[1]), maxYears: Number(range[2]) };
-  const single = /(\d+)\s*년/.exec(raw);
-  if (!single) return empty;
-  const years = Number(single[1]);
-  if (/이하|미만/.test(raw)) return { minYears: null, maxYears: years };
-  return { minYears: years, maxYears: /이상|↑|\+/.test(raw) ? null : years };
+  if (raw === null || !/\d/.test(raw)) return empty;
+  const found = [...raw.matchAll(/(\d+) ?(년 ?차?)?/g)];
+  const range = toRange(
+    raw,
+    found.map((match) => ({
+      value: Number(match[1]),
+      start: match.index,
+      end: match.index + match[0].length,
+    })),
+  );
+  // The unit is needed once, on the last number: "3~10년".
+  if (!range || !found.at(-1)?.[2] || Math.max(range.min ?? 0, range.max ?? 0) > maxYears) {
+    return { ...empty, warning: notUsed('Experience', raw) };
+  }
+  return { minYears: range.min, maxYears: range.max };
 }
 
 const toNumber = (digits: string) => Number(digits.replace(/,/g, ''));
 
-/** "4,000~6,000만원" is 4000 to 6000 (man-won, 만원); "5,000만원 이상" is at least 5000. Other units are left as text. */
-export function parseSalary(value: Cell): { salaryMin: number | null; salaryMax: number | null } {
-  const raw = text(value);
+// "1억 2,000만", "1억 2천", "8천만", "6,000만" or a bare number. A number after 억 that counts something else (10%, 3년) is
+// left for the next match.
+const salaryAmount =
+  /(\d[\d,]*(?:\.\d+)?) ?(?:(억)(?: ?(\d[\d,]*)(?![\d,.]| ?[%년월개회]) ?(천)? ?만?)?|(천) ?만?|(만))?/g;
+
+/**
+ * Amounts in man-won (만원): "4,000~6,000만원" is 4000 to 6000, "1억 2,000만원" is 12000, "5,000만원 이상" is at least 5000.
+ * An amount without a unit takes the other one's. Other units are kept as text only, with a warning.
+ */
+export function parseSalary(value: Cell): {
+  salaryMin: number | null;
+  salaryMax: number | null;
+  warning?: string;
+} {
+  const raw = oneSpaced(value);
   const empty = { salaryMin: null, salaryMax: null };
-  if (raw === null || !raw.includes('만')) return empty;
-  const range = /(\d[\d,]*)\s*[~\-–]\s*(\d[\d,]*)\s*만/.exec(raw);
-  if (range) return { salaryMin: toNumber(range[1] ?? ''), salaryMax: toNumber(range[2] ?? '') };
-  const single = /(\d[\d,]*)\s*만/.exec(raw);
-  if (!single) return empty;
-  const amount = toNumber(single[1] ?? '');
-  if (/이하|미만/.test(raw)) return { salaryMin: null, salaryMax: amount };
-  return { salaryMin: amount, salaryMax: /이상/.test(raw) ? null : amount };
+  if (raw === null || !/\d/.test(raw)) return empty;
+  const found = [...raw.matchAll(salaryAmount)].map((match) => {
+    const [whole, digits = '', eok, rest, restThousand, thousand, man] = match;
+    const unit = eok ? 10_000 : thousand ? 1000 : man ? 1 : undefined;
+    const extra = rest ? toNumber(rest) * (restThousand ? 1000 : 1) : 0;
+    return {
+      number: toNumber(digits),
+      unit,
+      extra,
+      start: match.index,
+      end: match.index + whole.length,
+    };
+  });
+  const shared = found.find((item) => item.unit !== undefined)?.unit;
+  const range =
+    shared === undefined
+      ? undefined
+      : toRange(
+          raw,
+          found.map(({ number, unit, extra, start, end }) => ({
+            // "1~2억" shares the unit; "8,000~1억" does not, because 8,000 is already an amount in man-won.
+            value: Math.round(number * (unit ?? (number < 100 ? shared : 1)) + extra),
+            start,
+            end,
+          })),
+        );
+  if (!range) return { ...empty, warning: notUsed('Salary', raw) };
+  return { salaryMin: range.min, salaryMax: range.max };
 }
 
 export const parseTechnologies = (value: Cell): string[] =>
@@ -230,12 +308,22 @@ function parseFit(value: Cell): { fit: string | null; watch: 'interest' | 'simil
   return { fit: fitWords.find(([pattern]) => pattern.test(raw))?.[1] ?? null, watch: null };
 }
 
-function parseTest(selection: string | null): 'none' | 'has_test' | 'unknown' {
-  if (selection === null) return 'unknown';
-  if (/시험|테스트|코딩|과제/.test(selection)) {
-    return /없음|무/.test(selection) && !/있음/.test(selection) ? 'none' : 'has_test';
-  }
-  return 'unknown';
+const testWord = '(?:시험|테스트|코딩|과제)';
+// A few words at most ("코딩 테스트/과제"), so a long cell is still read in one pass.
+const testWords = `${testWord}(?:[ ·/]?${testWord}){0,4}`;
+// "코딩테스트 없음", "시험: 무", "무시험". The 무 of 실무, 직무 and 업무 belongs to another word.
+const noTest = new RegExp(
+  `${testWords}(?:은|는|이|가|도)? ?(?:전형|절차)? ?[:：()（）-]? ?(?:없|무(?![가-힣]))|(?<![가-힣])무 ?${testWords}`,
+  'g',
+);
+
+/** Only a negation next to the test word means there is no test; a second test that is not negated still counts. */
+export function parseTest(selection: string | null): 'none' | 'has_test' | 'unknown' {
+  const raw = oneSpaced(selection);
+  if (raw === null) return 'unknown';
+  const rest = raw.replace(noTest, ' ');
+  if (new RegExp(testWord).test(rest)) return 'has_test';
+  return rest === raw ? 'unknown' : 'none';
 }
 
 export type ParsedRow = {
@@ -283,6 +371,10 @@ export function parseSheet({ sheet, data }: SheetRows): ParsedSheet {
     }
     const salary = text(at(cells, 'salary'));
     const experience = text(at(cells, 'experience'));
+    const years = parseYears(experience);
+    if (years.warning) warnings.push(years.warning);
+    const amounts = parseSalary(salary);
+    if (amounts.warning) warnings.push(amounts.warning);
     const input: Record<string, unknown> = {
       companyName: company ?? '',
       position: text(at(cells, 'position')),
@@ -297,12 +389,12 @@ export function parseSheet({ sheet, data }: SheetRows): ParsedSheet {
       selectionProcess: selection,
       testStatus: parseTest(selection),
       experience,
-      ...parseYears(experience),
+      ...years,
       duties: text(at(cells, 'duties')),
       technologies: parseTechnologies(at(cells, 'technologies')),
       location: text(at(cells, 'location')),
       salary,
-      ...parseSalary(salary),
+      ...amounts,
       salaryTag: text(at(cells, 'salaryTag')),
       source: detectSource(url),
     };

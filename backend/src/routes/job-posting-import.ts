@@ -8,7 +8,7 @@ import { checkUpload } from '../standard/files.js';
 import { HttpError } from '../standard/http.js';
 import { applicationInput, insertApplication } from './applications.js';
 import { maxAttachmentBytes, receiveFile } from './attachments.js';
-import { type ParsedRow, parseSheet } from './job-posting-import-parse.js';
+import { type ParsedRow, parseSheet, type SheetRows } from './job-posting-import-parse.js';
 
 // Import the job posting workbook (#445, epic #439): every posting sheet becomes `considering` applications. The same
 // route previews (default) or saves (`?commit=true`); a posting link that is already saved, or that appears in two sheets,
@@ -48,11 +48,34 @@ const isEmpty = (value: unknown) =>
   value === 'unknown' ||
   (Array.isArray(value) && value.length === 0);
 
-/** The kept row takes what it lacks from the same posting's row in another sheet (the watch list has few columns). */
+// A range is one fact in two fields: taking only the missing half from another sheet could make "at least 5, at most 3".
+const ranges = [
+  { label: 'Experience', min: 'minYears', max: 'maxYears' },
+  { label: 'Salary', min: 'salaryMin', max: 'salaryMax' },
+] as const;
+const rangeKeys: string[] = ranges.flatMap(({ min, max }) => [min, max]);
+
+/**
+ * The kept row takes what it lacks from the same posting's row in another sheet (the watch list has few columns).
+ * Returns the labels of the ranges that both rows have and that differ; the kept row's own range stays.
+ */
 function fillGaps(kept: Record<string, unknown>, other: Record<string, unknown>) {
+  const differ: string[] = [];
+  for (const { label, min, max } of ranges) {
+    if (isEmpty(other[min]) && isEmpty(other[max])) continue;
+    if (isEmpty(kept[min]) && isEmpty(kept[max])) {
+      kept[min] = other[min];
+      kept[max] = other[max];
+    } else if (
+      (kept[min] ?? null) !== (other[min] ?? null) ||
+      (kept[max] ?? null) !== (other[max] ?? null)
+    ) {
+      differ.push(label);
+    }
+  }
   const noDeadline = kept['deadlineKind'] === 'date' && kept['deadline'] === null;
   for (const [key, value] of Object.entries(other)) {
-    if (key === 'status' || key.startsWith('deadline')) continue;
+    if (key === 'status' || key.startsWith('deadline') || rangeKeys.includes(key)) continue;
     if (isEmpty(kept[key]) && !isEmpty(value)) kept[key] = value;
   }
   if (noDeadline) {
@@ -60,6 +83,7 @@ function fillGaps(kept: Record<string, unknown>, other: Record<string, unknown>)
     kept['deadline'] = other['deadline'];
     kept['deadlineTime'] = other['deadlineTime'];
   }
+  return differ;
 }
 
 // The type comes from the bytes (#503). A zip the helper does not see as a workbook is left to the reader to refuse.
@@ -77,7 +101,11 @@ async function readWorkbook(bytes: Buffer) {
 
 /** Reads, validates and sorts the rows into importable, duplicate and refused; nothing is written. */
 export async function planImport(pool: Pick<Pool, 'query'>, bytes: Buffer) {
-  const workbook = await readWorkbook(bytes);
+  return planSheets(pool, await readWorkbook(bytes));
+}
+
+/** The plan for sheets that are already read. */
+export async function planSheets(pool: Pick<Pool, 'query'>, workbook: SheetRows[]) {
   const reports: SheetReport[] = [];
   const errors: RowProblem[] = [];
   const duplicates: RowProblem[] = [];
@@ -130,6 +158,30 @@ export async function planImport(pool: Pick<Pool, 'query'>, bytes: Buffer) {
       const url = checked.data.postingUrl;
       const earlier = url ? byUrl.get(url) : undefined;
       if (earlier) {
+        // Checked again after the merge, so a row the database would refuse never reaches the save, where it would undo
+        // every other row.
+        const merged = { ...earlier.input };
+        const differ = fillGaps(merged, checked.data);
+        const recheck = applicationInput.safeParse(merged);
+        if (!recheck.success) {
+          report.errors += 1;
+          errors.push({
+            sheet: raw.sheet,
+            row: item.row,
+            company,
+            message: `Could not be combined with sheet "${earlier.sheet}": ${recheck.error.issues[0]?.message ?? 'the rows do not fit'}`,
+          });
+          continue;
+        }
+        earlier.input = recheck.data;
+        for (const label of differ) {
+          warnings.push({
+            sheet: raw.sheet,
+            row: item.row,
+            company,
+            message: `${label} differs from sheet "${earlier.sheet}"; the range of "${earlier.sheet}" was kept`,
+          });
+        }
         // The same posting in a second sheet: kept once. It may carry what the first sheet lacked (the watch kind from
         // the watch list, the size from a size sheet).
         report.duplicates += 1;
@@ -139,7 +191,6 @@ export async function planImport(pool: Pick<Pool, 'query'>, bytes: Buffer) {
           company,
           message: `Also in sheet "${earlier.sheet}"`,
         });
-        fillGaps(earlier.input, checked.data);
         continue;
       }
       const candidate = { sheet: raw.sheet, item, input: checked.data };

@@ -198,6 +198,11 @@ export const operations: Record<string, Operation> = {
   },
   'DELETE /api/applications/:id': { summary: 'Delete a job application', status: [204, 400, 404] },
 
+  'GET /api/applications/:id/delete-summary': {
+    summary:
+      'Count what is deleted with an application: questions, interviews, requirements, tailored resume versions and highlighted projects',
+    status: [200, 400, 404],
+  },
   'GET /api/applications/:id/status-history': {
     summary: 'List the hiring stage changes of an application, oldest first, each with its day',
     status: [200, 400, 404],

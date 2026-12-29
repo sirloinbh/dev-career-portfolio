@@ -18,8 +18,14 @@ const summary: Dashboard = {
   windows: { deadlineDays: 14, interviewDays: 14, expiryDays: 90, postingDays: 2 },
   counts: { educations: 1, careers: 2, projects: 3, skills: 4, certifications: 5, applications: 6 },
   upcomingDeadlines: [
-    { id: 1, companyName: '구름데이터', position: '백엔드 개발', deadline: '2026-11-16' },
-    { id: 2, companyName: '바다물류', position: null, deadline: '2026-11-20' },
+    {
+      id: 1,
+      companyName: '구름데이터',
+      position: '백엔드 개발',
+      deadline: '2026-11-16',
+      deadlineTime: '18:00',
+    },
+    { id: 2, companyName: '바다물류', position: null, deadline: '2026-11-20', deadlineTime: null },
   ],
   closingPostings: [
     {
@@ -138,7 +144,7 @@ test('the dashboard shows counts, deadlines, expiries and recent changes with li
 
   const deadlines = screen.getByRole('region', { name: 'Upcoming deadlines' });
   expect(within(deadlines).getByText(/구름데이터 · 백엔드 개발/)).toBeInTheDocument();
-  expect(within(deadlines).getByText('Nov 16, 2026 · Today')).toBeInTheDocument();
+  expect(within(deadlines).getByText('Nov 16, 2026 · Today · 18:00')).toBeInTheDocument();
   expect(within(deadlines).getByText('Nov 20, 2026 · D-4')).toBeInTheDocument();
 
   const interviews = screen.getByRole('region', { name: 'Upcoming interviews' });
