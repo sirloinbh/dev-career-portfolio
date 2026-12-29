@@ -37,7 +37,7 @@ This skill applies to change work in `sirloinbh/dev-career-portfolio`. Do not ap
 
 - Before you create or update a PR, run the related tests and the required checks on the final changes. Record in the docs and the PR the test code you added or changed, the behavior you verified, and the commands you actually ran with pass/fail/skip. Follow the project `AGENTS.md` for the required commands and the DB integration test conditions. Do not add app tests that a plain docs or skill change does not need.
 - Fix failures, and record in the docs and the PR separately the checks you could not run, the DB tests that were skipped, and the browser verification that is not done. If needed verification is blocked, make the PR a draft.
-- Push only the work branch. The PR target is `main` of `sirloinbh/dev-career-portfolio`. The subtree sync script pushes main and the sub-repositories, so do not use it in this step.
+- Push only the work branch. The PR target is `main` of `sirloinbh/dev-career-portfolio`.
 - If a PR for the same head branch exists, update it and do not create a duplicate.
 - Pass the PR body as a UTF-8 file. Include the problem and the behavior after the change, the main changes, the actual check commands and results, evidence for screen changes where possible, and `Closes #<number>`. If there are no images, write why and the limits of the verification.
 - Check the GitHub Actions results and fix related failures. Say that a check still running is running. If you changed code after creating the PR, re-run the affected checks and update the docs and PR results.
@@ -68,7 +68,7 @@ After you open the PR, review it yourself 1 or 2 times (more only while blocking
 - After merging, check that the linked issue is closed, and report the issue URL, the branch name, the PR URL, the merge commit, the verification results, and the remaining work.
 - Merge consecutive and stacked PRs in order. After the earlier PR merges, merge `origin/main` into the next PR's branch and resolve conflicts, re-run the related tests, push normally (no force), confirm CI passes, and then merge.
 - **Prohibited:** merging a PR that has a failing or running check, bypassing branch protection or using `--admin`, replacing review by approving your own PR, pushing directly to `main`, and force pushing.
-- In this project a `main` merge does not trigger an automatic deploy. Syncing the sub-repositories (`scripts/push-repositories.ps1`) happens only on a separate request.
+- **A merge to `main` is a production deploy:** the server's autodeploy (`deploy/autodeploy.sh`, every 2 minutes) deploys the newest `main` commit once its CI is green, and runs its migrations. So list anything the server needs first (an env value, a database setting, a dump) under "Check before merging", and do not merge until it is done. After the merge, check that `/api/health` on the deployed site answers with the merge commit in `commit`, or that GitHub has a `production` deployment record for it (autodeploy writes one after the health check passes).
 
 ## Authentication and failure handling
 

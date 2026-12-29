@@ -13,7 +13,7 @@ At the repository owner's request (2026-10-21), change the policy "only the user
 - The merge sentences in the source skills under `skills/`: implementation (the YAML description, the introduction, and all of section 5), foundation (the introduction and step 7), and testing (the introduction and the run standard). Refreshed `.claude/skills/` with `npm run skills:sync`.
 - New policy: when all required CI checks pass, the agent (the main agent and the local worker) runs `pr merge <url> --merge --match-head-commit <the head SHA you checked>` with the project wrapper and confirms that the linked issue is closed. Consecutive and stacked PRs go in this order: after the earlier PR merges, merge `origin/main` and resolve conflicts → re-run the related tests → push normally → CI passes → merge.
 - Still prohibited: merging a PR that has a failing or running check, bypassing branch protection or using `--admin`, replacing review by approving your own PR, pushing directly to `main`, and force pushing.
-- In this project a `main` merge does not trigger an automatic deploy (CI only verifies and builds Docker, and the sub-repositories are synced only on request). This is written in the implementation skill and `AGENTS.md`.
+- Wrote the deploy rule of that time into the implementation skill and `AGENTS.md`. (Edited 2026-12-29, #544: that rule is out of date. The server's autodeploy now deploys every green merge to `main`.)
 - Changed the squash merge recommendation in `docs/project-setup.md` to the merge commit policy. Past records (`docs/changes/bootstrap.md`) are left as they are.
 
 ## Verification
