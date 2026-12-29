@@ -268,6 +268,25 @@ test(
         assert.equal(await dueOn('2026-11-16', null), '5');
         // Only Applied: the 11-17 00:00 one closed at the end of 11-16.
         assert.equal(await dueOn('2026-11-17', null), '1');
+
+        // today_summary counts every stage that is still going, and no shortlist or ended row (#538).
+        await client.query('DELETE FROM applications');
+        const stages =
+          'considering drafting submitted document_passed first_interview second_interview offer';
+        for (const status of `${stages} rejected withdrawn`.split(' ')) {
+          await posting(status, { status });
+        }
+        const summary = () => todaySummary(shim, '2026-11-16', '10:00');
+        assert.equal((await summary()).headline, '1 drafting, 1 submitted, 4 in progress');
+        await client.query(`DELETE FROM applications WHERE status IN ('drafting', 'submitted')`);
+        assert.deepEqual(
+          [(await summary()).headline, (await summary()).empty],
+          ['4 in progress', false],
+        );
+        await client.query(
+          `DELETE FROM applications WHERE status NOT IN ('considering', 'rejected', 'withdrawn')`,
+        );
+        assert.equal((await summary()).empty, true);
       },
       { today: () => '2026-11-16', time: () => '10:00' },
     );
