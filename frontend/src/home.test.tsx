@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { EditHome, HomeScreen } from './home';
 import { TestQueryProvider } from './test/query';
@@ -13,6 +14,11 @@ const saved = {
   resume: '# Demo Person\n\n## Career\n\n- Company A',
   updatedAt: '2026-12-16T00:00:00.000Z',
 };
+afterEach(() => {
+  vi.useRealTimers();
+  focusManager.setFocused(undefined);
+});
+
 const empty = { headline: null, introduction: null, resume: null, updatedAt: null };
 
 const json = (body: object, status = 200) =>
@@ -140,4 +146,63 @@ test('the one-line introduction counter is linked to the field and marks it over
   fireEvent.change(headline, { target: { value: 'a'.repeat(203) } });
   expect(headline).toHaveAccessibleDescription('203/200 · 3 over the limit');
   expect(headline).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('typing survives a background refetch that fails', async () => {
+  const fetchMock = vi.fn(() => json(saved));
+  vi.stubGlobal('fetch', fetchMock);
+  renderAt('/home/edit');
+  const resume = await screen.findByLabelText('Resume');
+  fireEvent.change(resume, { target: { value: 'A long new resume' } });
+
+  // The window gets focus again after the data went stale (30 s), while the API is down.
+  fetchMock.mockImplementation(() => json({ error: 'Database down' }, 500));
+  vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ['Date'] });
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  // Let the failed answer reach the screen.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.queryByText(/Could not load the Home page/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Resume')).toHaveValue('A long new resume');
+});
+
+test('Edit Home without data still shows the failed load', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => json({ error: 'Database down' }, 500)),
+  );
+  renderAt('/home/edit');
+  expect(
+    await screen.findByText(/Could not load the Home page: Database down/),
+  ).toBeInTheDocument();
+});
+
+test('Cancel and a reload ask before changed text is lost, and not without a change', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => json(saved)),
+  );
+  renderAt('/home/edit');
+  const introduction = await screen.findByLabelText('Introduction');
+  const warns = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(warns()).toBe(false);
+  fireEvent.change(introduction, { target: { value: 'New text' } });
+  expect(warns()).toBe(true);
+  fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+  expect(await screen.findByRole('dialog', { name: 'Discard unsaved changes?' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(introduction).toHaveValue('New text');
+
+  fireEvent.change(introduction, { target: { value: saved.introduction } });
+  expect(warns()).toBe(false);
+  fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+  expect(await screen.findByRole('heading', { level: 1, name: saved.headline })).toBeVisible();
 });
