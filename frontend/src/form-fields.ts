@@ -3,7 +3,7 @@
 
 /** Classes for native select and textarea, matching components/ui/input. */
 export const controlClass =
-  'flex w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none pointer-coarse:min-h-11 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-body-sm dark:bg-input/30';
+  'flex w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none pointer-coarse:min-h-11 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-body-sm dark:bg-foreground/5';
 
 // Plain decimals only: Number() also reads "Infinity" (sent as null by JSON), "0x4" and "1e1".
 const decimal = /^[+-]?(\d+\.?\d*|\.\d+)$/;
