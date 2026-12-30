@@ -82,7 +82,7 @@ export function DonutChart({
                 />
               ))}
             </svg>
-            <span className="text-stat absolute inset-0 flex items-center justify-center">
+            <span className={cn('text-stat', 'absolute inset-0 flex items-center justify-center')}>
               {total}
             </span>
           </div>
